@@ -32,7 +32,9 @@ export async function verifyEventEntry({site,operator,desk}) {
     await entry.selectOption('external');
     assert.equal(await page.getByRole('heading',{name:'报名问题',exact:true}).count(),0);
     const externalUrl='https://example.test/enroll?event=01';
+    const detailUrl='https://example.test/event-details';
     await page.getByLabel('外部报名链接',{exact:true}).fill(externalUrl);
+    await page.getByLabel('详情跳转链接（选填）',{exact:true}).fill(detailUrl);
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     const id=new URL(page.url()).searchParams.get('edit');assert.ok(id);
@@ -41,6 +43,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('button',{name:'预览活动',exact:true}).click();
     await page.getByRole('heading',{name:'外部报名',exact:true}).waitFor();
     await page.getByText(externalUrl,{exact:true}).waitFor();
+    await page.locator('.event-preview').getByText(detailUrl).waitFor();
 
     console.log('活动入口浏览器：检查活动详情与固定布局…');
     await page.goto(site+'/players?event='+id);
@@ -50,6 +53,12 @@ export async function verifyEventEntry({site,operator,desk}) {
     const participation=page.locator('.event-entry-facts .event-entry-participation');
     assert.equal(await participation.locator('dt').innerText(),'参与方式');
     assert.equal(await participation.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).getAttribute('href'),externalUrl);
+    const details = page.getByRole('link', { name: '详情', exact: true });
+    await context.route(detailUrl, route => route.fulfill({ contentType: 'text/html', body: '<h1>Event details</h1>' }));
+    const [detailsTab] = await Promise.all([page.waitForEvent('popup'), details.click()]);
+    await detailsTab.getByRole('heading', { name: 'Event details' }).waitFor();
+    assert.equal(detailsTab.url(), detailUrl);
+    await detailsTab.close();
     const fonts=await page.locator('.event-entry-facts dt').evaluateAll(els=>els.map(el=>[getComputedStyle(el).fontSize,getComputedStyle(el).fontWeight].join('/')));
     assert.equal(new Set(fonts).size,1);
     const team=page.locator('.detail-section-actions').getByRole('link',{name:'组队招募',exact:true});await team.waitFor();
@@ -99,11 +108,15 @@ export async function verifyEventEntry({site,operator,desk}) {
     // Check both kinds of registration with the actual editor and business API.
     await page.goto(site+'/admin/operations?tab=events&edit='+id);
     await entry.selectOption('website');
+    const detailField = page.getByLabel('详情跳转链接（选填）', { exact: true });
+    assert.equal(await detailField.inputValue(), detailUrl);
+    await detailField.fill('');
     assert.equal(await page.getByLabel('报名确认方式',{exact:true}).inputValue(),'review');
     await page.getByRole('heading',{name:'报名问题',exact:true}).waitFor();
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     await page.goto(site+'/players?event='+id);
+    assert.equal(await details.count(), 0);
     await page.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).click();
     await page.getByRole('button',{name:'提交报名',exact:true}).waitFor();
     await page.getByText('主办方审核后确认报名。',{exact:false}).waitFor();
@@ -123,12 +136,12 @@ export async function verifyEventEntry({site,operator,desk}) {
     assert.equal(await page.locator('.community-form-action-note').count(),0);
     assert.equal(await page.getByLabel('项目简介',{exact:false}).getAttribute('maxlength'),'30');
     await publishButton.click();
-    await page.locator('.community-team-project').filter({hasText:'组队验收项目'}).waitFor();
+    await page.locator('.community-team-project').filter({hasText:'报名期的组队招募'}).waitFor();
     const card=page.locator('.community-team-link').first();
-    assert.equal(await card.locator('.community-team-project').innerText(),'组队验收项目');
-    assert.equal(await card.locator('h3').innerText(),'组队验收项目');
-    assert.equal(await card.getByText('报名期的组队招募',{exact:true}).count(),0);
-    assert.ok(Array.from(await card.locator('.community-team-summary').innerText()).length<=30);
+    assert.equal(await card.locator('.community-team-project').innerText(),'报名期的组队招募');
+    assert.equal(await card.locator('h3').innerText(),'报名期的组队招募');
+    assert.equal(await card.getByText('组队验收项目',{exact:true}).count(),0);
+    assert.equal(await card.locator('.community-team-summary').count(), 0);
     await card.click();
     await page.locator('.recruitment-detail h1').waitFor();
     const publisher=page.locator('.recruitment-detail-meta a').first();

@@ -107,8 +107,8 @@ async function checkSearch(route, width, touch) {
   if(width<=760) await page.getByRole('button',{name:'关闭搜索',exact:true}).click();
   await card.first().click();
   await page.getByRole('navigation',{name:route === 'players' ? '活动详情目录' : '项目详情目录'}).waitFor();
-  assert.equal(await page.locator('.detail-share-return').getByRole('link',{name:'返回',exact:true}).count(),1);
-  await page.locator('.detail-share-return').getByRole('link',{name:'返回',exact:true}).click();
+  assert.equal(await page.locator('.site-nav-return').count(),1);
+  await page.locator('.site-nav-return').click();
   await card.first().waitFor();
   if(width<=760) await page.getByRole('button',{name:route==='players'?'搜索玩家计划':'搜索项目或作者',exact:true}).click();
   assert.equal(await search.inputValue(),width<=760?'':query);

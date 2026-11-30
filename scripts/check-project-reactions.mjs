@@ -68,9 +68,9 @@ try {
       assert.equal(await page.locator('.plaza-results .community-list-card-title').first().textContent(), 'Project a');
       await card.getByRole('link', { name: 'Project c', exact: true }).click();
       const reactions = page.locator('.community-reactions');
-      for (const [label, expected] of [['点赞', 'rgb(239, 68, 68)'], ['收藏', 'rgb(234, 179, 8)']]) {
+      for (const [kind, label, expected] of [['like', '点赞', 'rgb(239, 68, 68)'], ['save', '收藏', 'rgb(234, 179, 8)']]) {
         await reactions.getByRole('button', { name: new RegExp('^' + label) }).click();
-        const active = reactions.locator('[aria-pressed="true"]').filter({ hasText: label });
+        const active = reactions.locator(`[data-reaction="${kind}"][aria-pressed="true"]`);
         await active.waitFor();
         await waitColor(active, expected);
         assert.deepEqual(await color(active), { color: expected, fill: expected });

@@ -25,6 +25,11 @@
   .image-lightbox__figure figcaption .image-lightbox__organization { font-size: 13px; }
   .image-lightbox__media { width: min(calc(100vw - 24px), calc((100dvh - 230px) * var(--lightbox-aspect))); }
 }
+@media (max-width: 760px) {
+  .image-lightbox__brand { width: var(--mobile-header-brand); }
+  .image-lightbox__header .image-lightbox__close { min-height: var(--mobile-header-control-height); font-size: var(--mobile-header-control-font); }
+  .image-lightbox__close svg { width: var(--mobile-header-icon); height: var(--mobile-header-icon); }
+}
 @media (prefers-reduced-motion: reduce) { .image-lightbox__full { transition: none; } }
 
 .image-lightbox--qr { padding-bottom: 104px; }

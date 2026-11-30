@@ -141,7 +141,7 @@ a.home-explore-social::before { position: absolute; inset: -2px -4px; content: '
   .home-explore-links { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .home-explore-bento { --explore-title-size: 16px; --explore-folder-height: 116px; --explore-gap: 10px; --explore-inset: 12px; --explore-entry-height: 72px; --explore-card-inset-block: 6px; container-type: inline-size; }
+  .home-explore-bento { --explore-title-size: 18px; --explore-folder-height: 116px; --explore-gap: 10px; --explore-inset: 12px; --explore-entry-height: 72px; --explore-card-inset-block: 6px; container-type: inline-size; }
   .home-explore-link { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 24px 1fr; align-items: center; justify-items: center; gap: 4px; padding: 10px 4px; text-align: center; }
   .home-explore-resources { --explore-resource-icon-size: 30px; }
   .home-explore-resources .home-explore-link {
@@ -247,9 +247,9 @@ html[lang='en'] .home-about-people .home-explore-link h3 { font-size: clamp(20px
   .home-explore-resources > .home-explore-entry-frame--archive { grid-area: 2 / 2; }
   .home-explore-resources > .home-explore-entry-frame--media { grid-area: 1 / 3 / 3 / 4; }
   .home-explore-resources .home-explore-link { align-items: center; justify-content: center; padding: 8px 6px; text-align: center; }
-  .home-how-section .home-explore-resources .home-explore-link h3 { justify-content: center; font-size: 14px; line-height: 1.3; }
+  .home-how-section .home-explore-resources .home-explore-link h3 { justify-content: center; font-size: 16px; line-height: 1.3; }
   .home-explore-resources .home-explore-media-card { display: grid; grid-template-columns: minmax(0,1fr) 28px; grid-template-rows: 1fr; align-items: center; justify-items: center; gap: 4px; padding: 10px 6px; }
-  .home-how-section .home-explore-media-card h3 { grid-area: 1 / 1; align-self: center; font-size: 14px; writing-mode: vertical-rl; text-orientation: mixed; letter-spacing: .06em; }
+  .home-how-section .home-explore-media-card h3 { grid-area: 1 / 1; align-self: center; font-size: 16px; writing-mode: vertical-rl; text-orientation: mixed; letter-spacing: .06em; }
   .home-explore-media-card h3 > span { writing-mode: inherit; }
   .home-explore-media-card .home-explore-socials { grid-area: 1 / 2; flex-direction: column; align-self: center; justify-self: end; width: auto; gap: 4px; }
   .home-explore-social { min-width: 28px; min-height: 36px; }

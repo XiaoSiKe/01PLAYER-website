@@ -21,7 +21,8 @@ try {
   const url = 'http://127.0.0.1:' + server.address().port + '/site-content/earth-guide.json';
   const first = await fetch(url), tag = first.headers.get('etag');
   const content = await first.json();
-  assert.equal(Object.keys(content.articles).length, 60);
+  for (const chapter of rows[0].chapters) assert.equal(content.articles[chapter.id]?.body, chapter.body);
+  assert.ok(content.articles.overview && content.articles.skill);
   const timings = [];
   for (let i = 0; i < 100; i++) {
     const start = performance.now();
@@ -32,7 +33,8 @@ try {
     if (i >= 10) timings.push(performance.now() - start);
   }
   timings.sort((a, b) => a - b);
-  console.log(JSON.stringify({ articles: 60, bodyBytes: Buffer.byteLength(rows[0].chapters[0].body) * 60,
+  console.log(JSON.stringify({ articles: Object.keys(content.articles).length,
+    bodyBytes: Object.values(content.articles).reduce((size, article) => size + Buffer.byteLength(article.body || ''), 0),
     samples: timings.length, conditionalP50Ms: +timings[45].toFixed(2),
     conditionalP95Ms: +timings[Math.floor(timings.length * .95)].toFixed(2), revision: content.revision }));
 } finally {

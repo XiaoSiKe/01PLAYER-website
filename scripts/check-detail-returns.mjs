@@ -16,17 +16,18 @@ try {
    return route.fulfill({json:data});
   });
   async function assertActions() {
-   const group=page.locator('.detail-share-return');await group.getByRole('link',{name:'返回',exact:true}).waitFor();
-   const share=await group.getByRole('button',{name:'分享',exact:true}).boundingBox(),back=await group.getByRole('link',{name:'返回',exact:true}).boundingBox();
-   assert.ok(back.x>=share.x+share.width && Math.abs(back.y+back.height/2-share.y-share.height/2)<2);
-   const styles=await group.evaluate(group=>{
-    const controls=[group.querySelector('button'),group.querySelector('a')];
-    return controls.map(control=>{const style=getComputedStyle(control);return ['borderRadius','borderColor','backgroundColor','fontSize','fontWeight','padding','height'].map(key=>style[key]);});
-   });assert.deepEqual(styles[0],styles[1]);
-
+   await page.locator('.discovery-detail').waitFor();
+   const back = page.locator('.site-nav-return');
+   await back.waitFor();
+   const button = await back.boundingBox(), nav = await page.locator('.sm-toggle').boundingBox();
+   assert.ok(button.x + button.width <= nav.x && Math.abs(button.y + button.height / 2 - nav.y - nav.height / 2) < 2);
+   const actions = page.locator('.detail-section-actions');
+   assert.equal(await actions.getByRole('link', { name: '返回', exact: true }).count(), 0);
+   if (await page.locator('.discovery-detail--event').count())
+     await actions.getByRole('link', { name: '我的报名', exact: true }).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
-  const goBack=()=>page.locator('.detail-share-return').getByRole('link',{name:'返回',exact:true}).click();
+  const goBack=()=>page.getByRole('link',{name:'返回',exact:true}).click();
   await page.goto(origin+'/players?category=competition&q='+encodeURIComponent('返回'));
   await page.locator('.calendar-lead').click();await assertActions();
   const eventUrl=page.url();
@@ -56,9 +57,9 @@ try {
   await page.locator('.registration-receipt-status').getByRole('link',{name:'返回',exact:true}).click();await page.waitForURL(/view=tickets/);
   for(const suffix of ['', '&from=https%3A%2F%2Fother.test']) {
    await page.goto(origin+'/plaza?project='+project.id+suffix);await assertActions();
-   assert.equal(await page.locator('.detail-share-return').getByRole('link',{name:'返回',exact:true}).getAttribute('href'),'/plaza');
+   assert.equal(await page.getByRole('link',{name:'返回',exact:true}).getAttribute('href'),'/plaza');
   }
   assert.deepEqual(errors,[]);await page.close();
-  console.log('通过 分享右侧返回、活动/项目/票根逐层来源、筛选与刷新、无来源回退、无顶部票根返回',width);
+  console.log('通过 活动与项目返回在导航左边、票根逐层来源、筛选与刷新、无来源回退、无顶部票根返回',width);
  }
 }finally{await browser.close()}

@@ -1,9 +1,21 @@
 import * as migration_20261122_090742_initial from './20261122_090742_initial';
+import * as migration_20261129_022130_player_profiles from './20261129_022130_player_profiles';
+import * as migration_20261129_032053_community_login from './20261129_032053_community_login';
 
 export const migrations = [
   {
     up: migration_20261122_090742_initial.up,
     down: migration_20261122_090742_initial.down,
-    name: '20261122_090742_initial'
+    name: '20261122_090742_initial',
+  },
+  {
+    up: migration_20261129_022130_player_profiles.up,
+    down: migration_20261129_022130_player_profiles.down,
+    name: '20261129_022130_player_profiles',
+  },
+  {
+    up: migration_20261129_032053_community_login.up,
+    down: migration_20261129_032053_community_login.down,
+    name: '20261129_032053_community_login'
   },
 ];

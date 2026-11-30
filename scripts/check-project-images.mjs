@@ -81,7 +81,7 @@ try {
     const nav = await page.locator('.sm-toggle').boundingBox();
     assert.ok(back.x + back.width <= nav.x && Math.abs(back.y + back.height / 2 - nav.y - nav.height / 2) < 2);
   } else {
-    const back = await page.locator('.public-player-page').getByRole('link',{name:'返回',exact:true}).boundingBox();
+    const back = await page.locator('.site-nav-return').boundingBox();
     const section = await page.locator('.public-player-page').boundingBox();
     assert.ok(back.x > section.x + section.width / 2);
   }

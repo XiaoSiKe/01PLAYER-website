@@ -63,7 +63,7 @@ export default function GuideEditor() {
       if (!response.ok) throw Error(data.error || '保存失败，请重试。');
       setSaved(data); setRows(data.rows);
       setMessage(status === 'published' ? '攻略已发布，官网内容已更新。' : '草稿已保存。');
-      if (tab) tab.location = '/earth?editPreview=earthGuide' + (selected && !selected.startsWith('reading-') ? '#' + selected : '');
+      if (tab) tab.location = '/earth?editPreview=earthGuide' + (selected ? '#' + selected : '');
     } catch (error) { tab?.close(); setError(error.message); }
     finally { pending.current = false; setBusy(false); }
   }

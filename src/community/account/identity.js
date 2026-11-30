@@ -9,3 +9,13 @@ export function playerIdentityForRole(role) {
   if (role === 'operator') return 'pioneer';
   return 'player';
 }
+
+export function playerIdentityForAccount(account) {
+  return Object.hasOwn(playerIdentityLabels, account.identity) ? account.identity : playerIdentityForRole(account.role);
+}
+
+export function communityStaffRole(identity) {
+  if (identity === 'head') return 'owner';
+  if (identity === 'pioneer') return 'operator';
+  return null;
+}

@@ -125,7 +125,14 @@ export interface StaffAuthOperations {
  */
 export interface Staff {
   id: number;
-  role: 'operator' | 'owner';
+  communityUserId?: string | null;
+  profile?: {
+    name?: string | null;
+    university?: string | null;
+    publicContact?: string | null;
+    avatar?: string | null;
+  };
+  role: 'player' | 'operator' | 'owner';
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -296,6 +303,15 @@ export interface PayloadMigration {
  * via the `definition` "staff_select".
  */
 export interface StaffSelect<T extends boolean = true> {
+  communityUserId?: T;
+  profile?:
+    | T
+    | {
+        name?: T;
+        university?: T;
+        publicContact?: T;
+        avatar?: T;
+      };
   role?: T;
   updatedAt?: T;
   createdAt?: T;

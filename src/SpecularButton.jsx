@@ -90,6 +90,7 @@ const SpecularButton = (buttonProps) => {
     ariaLabel,
     ref,
     className = '',
+    style,
     type = 'button',
     ...elementProps
   } = buttonProps;
@@ -450,7 +451,8 @@ const SpecularButton = (buttonProps) => {
         '--sb-blur': `${blur}px`,
         '--sb-text-color': textColor,
         '--sb-line-color': lineColor,
-        '--sb-base-color': baseColor
+        '--sb-base-color': baseColor,
+        ...style
       }}
     >
       <span ref={fxRef} className="specular-button__fx" aria-hidden="true" />

@@ -268,7 +268,7 @@ html[data-theme="light"] :is(.calendar-lead, .event-entry) { --featured-open-ink
 }
 .detail-hero-attribution { display: grid; flex-shrink: 0; gap: 5px; max-width: min(30%, 26ch); text-align: end; overflow-wrap: anywhere; }
 .detail-hero-attribution .community-source { color: #dedee2; font-size: 14px; }
-.community-page:has(.discovery-detail) .homepage-background { opacity: .10; }
+.community-page--detail .homepage-background { opacity: .10; }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.discovery-detail) { scroll-behavior: smooth; }
 }
@@ -400,9 +400,6 @@ html[data-theme="light"] :is(.calendar-lead, .event-entry) { --featured-open-ink
 .community-page .fixed-wrapper:not([data-open]) > .staggered-menu-header {
   background: transparent;
 }
-.community-page:has(.discovery-detail) .fixed-wrapper:not([data-open]) > .staggered-menu-header {
-  background: transparent;
-}
 .community-page #community-main :is(button, a, input, summary) { scroll-margin-block-start: 88px; }
 .community-page #community-main .discovery-detail :is(.event-detail-layout, .project-detail-layout, .event-linked) :is(button, a, input, summary) {
   scroll-margin-block-start: calc(var(--detail-header-height) + var(--detail-menu-height) + 12px);
@@ -422,9 +419,10 @@ html[data-theme="light"] :is(.calendar-lead, .event-entry) { --featured-open-ink
   .calendar-tools { gap: 10px; }
   .calendar-tools > .calendar-head, .plaza-results-heading { width: 100%; }
   .calendar-filter-row { width: 100%; flex-wrap: nowrap; gap: 4px; }
-  .calendar-filter-row .calendar-categories { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 3px; }
-  .community-page .calendar-filter-row .filter-choice { flex: 1; min-width: 0; min-height: 38px; padding: 0 6px; font-size: 12px; }
-  .calendar-filter-row .calendar-controls { flex: none; width: auto; margin-left: 0; flex-wrap: nowrap; gap: 4px; }
+  .calendar-filter-row .calendar-categories { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; gap: 3px; }
+  .community-page .calendar-filter-row .filter-choice { flex: 0 1 44px; width: 44px; min-width: 0; min-height: 38px; padding: 0 6px; font-size: 12px; }
+  .community-page .calendar-filter-row .filter-choice:first-child { flex-basis: 54px; width: 54px; }
+  .calendar-filter-row .calendar-controls { flex: none; width: auto; margin-left: auto; flex-wrap: nowrap; gap: 4px; }
   .community-page .calendar-controls .language-switcher__trigger { min-height: 38px; padding: 0 7px; font-size: 12px; }
   .calendar-controls .language-switcher__trigger .specular-button__label { gap: 4px; }
   .community-page .community-search-toggle { flex: none; width: 36px; min-width: 36px; min-height: 38px; padding: 0; }
@@ -435,7 +433,7 @@ html[data-theme="light"] :is(.calendar-lead, .event-entry) { --featured-open-ink
   .plaza-tools .community-search-toggle { margin-left: auto; }
   .plaza-tools .community-filter-controls .specular-button__label { gap: 4px; }
   .plaza-tools .choice-menu__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .community-page .plaza-publish-button { flex: none; min-height: 38px; padding: 0 7px; font-size: 12px; }
+  .community-page .plaza-publish-button { flex: none; min-width: 78px; min-height: 38px; padding: 0 12px; font-size: 12px; }
   .plaza-popular .community-list-card-cover { min-height: 54px; max-height: 176.4px; aspect-ratio: 3.222222; }
   .plaza-popular .community-list-card-content { padding: 8px 9px; gap: 4.5px; }
 }
@@ -467,16 +465,13 @@ html[data-theme="light"] :is(.calendar-lead, .event-entry) { --featured-open-ink
 }
 .plaza-search-result .community-art { width: 48px; height: 48px; min-height: 0; border-radius: 6px; overflow: hidden; }
 .community-search-author, .community-search-description { color: var(--community-muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-@media(min-width:761px) {
-  .community-page:is(.community-page--listing,.community-page--tickets):has(.site-nav-return) .community-shell { padding-top: max(132px,clamp(100px,8.3vw,138px)); }
-}
 @media(max-width:760px) {
   .calendar-filter-row { gap: 3px; }
   .calendar-filter-row .calendar-categories { gap: 2px; }
   .community-page .calendar-filter-row .filter-choice { padding-inline: 2px; }
   .calendar-filter-row .calendar-controls { gap: 3px; }
-  .community-page .calendar-controls .language-switcher__trigger { padding-inline: 3px; }
-  .calendar-controls .language-switcher__trigger .specular-button__label { gap: 2px; }
+  .community-page .calendar-controls .language-switcher__trigger { width: clamp(56px, calc(100vw - 264px), 88px); padding-inline: 8px; }
+  .calendar-controls .language-switcher__trigger .specular-button__label { width: 100%; justify-content: space-between; gap: 6px; }
   .community-page .calendar-program > .calendar-tickets-link { display: flex; width: 100%; min-height: 48px; margin-bottom: 18px; }
   .community-page .calendar-controls .community-search-toggle { width: 30px; min-width: 30px; }
   .event-participation-actions { display: flex; flex-direction: row; align-items: center; width: 100%; gap: 8px; }

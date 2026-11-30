@@ -4,6 +4,9 @@ import { zh } from '@payloadcms/translations/languages/zh';
 import sharp from 'sharp';
 import { resolve } from 'node:path';
 import { playerIdentityLabels } from '../../src/community/account/identity.js';
+import { AVATAR_DATA_LIMIT } from '../../src/community/account/profile.js';
+import { parseAccountAvatar } from '../../server/account-avatar.mjs';
+import { authenticateCommunity, isOperationsUser } from './community-session.mjs';
 import { operationsName } from './branding.mjs';
 import { dir, localSecret } from './env.mjs';
 import catalog from './content/catalog.json';
@@ -16,9 +19,9 @@ import {
   restorePublishedContent,
 } from './content/model.mjs';
 import { validateRows, mergeCatalogDefaults } from './content/rules.mjs';
-const staff = ({ req }: any) =>
-  req.user?.collection === 'staff' && ['owner', 'operator'].includes(req.user.role);
-const owner = ({ req }: any) => req.user?.collection === 'staff' && req.user.role === 'owner';
+const staff = ({ req }: any) => isOperationsUser(req.user);
+const owner = ({ req }: any) => staff({ req }) && req.user.role === 'owner';
+const legacyOwner = (args: any) => owner(args) && { communityUserId: { exists: false } };
 export default buildConfig({
   secret: localSecret('payload.key', 'PAYLOAD_SECRET'),
   sharp,
@@ -57,17 +60,43 @@ export default buildConfig({
     {
       slug: 'staff',
       labels: { singular: '运营账号', plural: '运营账号' },
-      auth: { maxLoginAttempts: 8, lockTime: 600000 },
+      auth: { maxLoginAttempts: 8, lockTime: 600000,
+        strategies: [{ name: 'community-session', authenticate: authenticateCommunity }] },
       admin: { useAsTitle: 'email', hidden: true },
       access: {
         admin: staff,
         create: owner,
         read: ({ req }: any) =>
           owner({ req }) || (staff({ req }) ? { id: { equals: req.user.id } } : false),
-        update: owner,
-        delete: owner,
+        update: legacyOwner,
+        delete: legacyOwner,
       },
       fields: [
+        {
+          name: 'communityUserId', type: 'text', unique: true,
+          admin: { hidden: true },
+          access: { create: () => false, update: () => false },
+        },
+        {
+          name: 'profile',
+          type: 'group',
+          label: '玩家资料',
+          fields: [
+            { name: 'name', type: 'text', maxLength: 40 },
+            { name: 'university', type: 'text', maxLength: 100 },
+            { name: 'publicContact', type: 'text', maxLength: 200 },
+            {
+              name: 'avatar',
+              type: 'text',
+              maxLength: AVATAR_DATA_LIMIT,
+              validate: (value: unknown) => {
+                if (value == null || value === '') return true;
+                try { parseAccountAvatar(value); return true; }
+                catch (error) { return error instanceof Error ? error.message : '头像格式无效'; }
+              },
+            },
+          ],
+        },
         {
           name: 'role',
           type: 'select',
@@ -76,12 +105,20 @@ export default buildConfig({
           admin: { hidden: true },
           required: true,
           options: [
+            { label: playerIdentityLabels.player, value: 'player' },
             { label: playerIdentityLabels.pioneer, value: 'operator' },
             { label: playerIdentityLabels.head, value: 'owner' },
           ],
         },
       ],
       hooks: {
+        afterMe: [({ req, response }) => req.user?.communityUserId && isOperationsUser(req.user)
+          ? { user: req.user, collection: 'staff', strategy: 'community-session' }
+          : response],
+        beforeLogin: [({ user }) => {
+          if (user.communityUserId || user.role === 'player') throw new APIError('此账号当前没有运营后台权限。', 403);
+          return user;
+        }],
         beforeOperation: [
           ({ args, operation, req }) => {
             if (operation === 'forgotPassword' && !args.disableEmail && req.payload.email.name === 'console')
@@ -94,13 +131,16 @@ export default buildConfig({
           },
         ],
         beforeChange: [
-          ({ data, originalDoc, req }) => {
+          ({ data, originalDoc, req, context }) => {
+            if (context.staffProfileVersion && originalDoc?.updatedAt !== context.staffProfileVersion)
+              throw new APIError('玩家资料已更新，请读取最新资料后再保存。', 409);
             if (
               originalDoc?.role === 'owner' &&
               String(originalDoc.id) === String(req.user?.id) &&
-              data.role === 'operator'
+              data.role && data.role !== 'owner'
             )
               throw new APIError('不能撤销自己的头号玩家权限。', 400);
+            if (originalDoc?.role && data.role && data.role !== originalDoc.role) data.sessions = [];
             return data;
           },
         ],

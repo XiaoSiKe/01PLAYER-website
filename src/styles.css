@@ -399,6 +399,14 @@ a {
 
 .hero-meta-row .hero-founded-button {
   width: auto;
+  min-height: 44px;
+  padding-block: 10px;
+  font-family: "Helvetica Neue", "PingFang SC", var(--site-font-family);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.025em;
+  line-height: 1.3;
 }
 
 .hero-proof {
@@ -1214,7 +1222,9 @@ html[data-theme='light'] .home-footer-club-mark img { filter: invert(1); }
 .home-footer-copyright { margin-top: 20px; padding-top: 12px; gap: 6px; }
 @media(max-width:760px) {
   .hero-actions { grid-template-columns: minmax(0,1fr); width: min(100%,360px); gap: 8px; margin-top: 16px; }
-  .hero-actions .hero-button, .hero-meta-row .hero-founded-button { min-height: 48px; padding-block: 12px; font-size: 14px; }
+  .hero-actions .hero-button { min-height: 48px; padding-block: 12px; font-size: 14px; }
+  .hero-entry:is([data-entry='players'], [data-entry='plaza']) .hero-button { font-size: 17px; letter-spacing: 0.06em; }
+  .hero-meta-row .hero-founded-button { font-size: 0.75rem; }
   .home-business-carousel { --business-placeholder-height: 300px; }
   .home-sections { padding-bottom: 32px; }
   .home-recruitment { margin-top: 24px; }

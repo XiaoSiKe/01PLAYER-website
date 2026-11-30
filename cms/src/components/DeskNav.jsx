@@ -9,6 +9,8 @@ import { operationsName } from '../branding.mjs';
 import { ClubBrand, ThemeSwitch } from './OfficialUI';
 import { deskHref, deskSections, deskTabs, sectionForTab } from './desk';
 import { useDeskLanguage } from './DeskLanguage';
+import { communityApi } from '../../../src/community/api';
+import { announceSessionChange } from '../../../src/community/account/navigation';
 
 const icons = { events: FiCalendar, projects: FiLayers, photos: FiImage, status: FiActivity };
 
@@ -78,16 +80,35 @@ export function DeskAccountControls() {
   const { language, t, toggleLanguage } = useDeskLanguage();
   const languageLabel = language === 'en' ? t('切换到中文') : '切换到英文';
   const changeNav = useChangeNav();
+  const [loggingOut, setLoggingOut] = React.useState(false);
+  const [logoutError, setLogoutError] = React.useState('');
+  const profileHref = user?.communityUserId ? '/admin/community-users?user=' + encodeURIComponent(user.communityUserId)
+    : user?.id ? '/admin/community-users?admin=' + encodeURIComponent(user.id) : '/admin/community-users';
+  async function signOutCommunity() {
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await communityApi('logout', {}, user.communityUserId);
+      announceSessionChange();
+      location.replace('/admin/login');
+    } catch (error) {
+      setLogoutError(error.message);
+      setLoggingOut(false);
+    }
+  }
   return (
     <div className="op-nav__account">
-      <a href={user?.id ? '/admin/community-users?admin=' + encodeURIComponent(user.id) : '/admin/community-users'}
+      <a href={profileHref}
         className="op-nav__link op-nav__profile">
         <FiUser aria-hidden="true" />
         <span>{user?.email || t('我的账号')}</span>
       </a>
-      <Link className="nav__log-out" href="/admin/logout" prefetch={false} aria-label={t('登出')}>
+      {user?.communityUserId ? <button type="button" className="nav__log-out" disabled={loggingOut}
+        onClick={signOutCommunity} aria-label={t('登出')}><FiLogOut aria-hidden="true" /></button>
+      : <Link className="nav__log-out" href="/admin/logout" prefetch={false} aria-label={t('登出')}>
         <FiLogOut aria-hidden="true" />
-      </Link>
+      </Link>}
+      {logoutError && <p role="alert">{t(logoutError)}</p>}
       <div className="op-nav__footer">
         <button className="op-nav__link op-nav__collapse" type="button"
           onClick={() => changeNav(false, '.op-nav__expand')}>

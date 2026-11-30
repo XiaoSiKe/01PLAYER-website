@@ -21,7 +21,7 @@
   };
   try {
     window.scrollTo({ top: 0, behavior: 'instant' });
-    const about = [...document.querySelectorAll('.hero-button')].find(button => button.textContent.trim() === '关于我们');
+    const about = document.querySelector('.hero-founded-button');
     await waitFor(() => about.querySelector('canvas'));
     const canvas = about.querySelector('canvas');
     const rect = about.getBoundingClientRect();
@@ -40,7 +40,7 @@
     const focusUpdates = document.activeElement === about && (draws.get(canvas) || 0) > settled;
     about.blur();
     const style = getComputedStyle(about);
-    const expected = ['--sb-radius', '--sb-tint', '--sb-tint-opacity', '--sb-blur', '--sb-text-color', '--sb-line-color', '--sb-base-color', 'border-radius', 'background-color', 'font-weight', 'box-shadow']
+    const expected = ['--sb-radius', '--sb-tint', '--sb-tint-opacity', '--sb-blur', '--sb-text-color', '--sb-line-color', '--sb-base-color', 'border-radius', 'background-color', 'box-shadow']
       .map(name => [name, style.getPropertyValue(name)]);
     const samples = [];
     for (const id of ['business', 'partners', 'cooperation', 'join']) {

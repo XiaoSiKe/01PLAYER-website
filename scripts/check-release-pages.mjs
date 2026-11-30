@@ -119,6 +119,15 @@ try {
   assert.equal(startup.snapshotTransfers, 1, JSON.stringify(startup));
   assert.equal(startup.photos, 1);
   await page.close();
+  for (const script of ['check-community-header-loading', 'check-player-space-sections', 'check-startup-recovery']) {
+    await new Promise((resolve, reject) => {
+      const check = spawn(process.execPath, ['scripts/' + script + '.mjs'], {
+        cwd: root, env: { ...process.env, COMMUNITY_PREVIEW_URL: origin }, stdio: 'inherit',
+      });
+      check.once('error', reject);
+      check.once('exit', code => code === 0 ? resolve() : reject(Error(script + ' exited with ' + code)));
+    });
+  }
   console.log('通过：生产制品公共路由、资源、桌面与手机、冷启动以及弱网提前获取并采用完整发布快照。');
 } finally {
   await browser?.close();

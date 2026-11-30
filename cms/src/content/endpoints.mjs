@@ -1,12 +1,13 @@
 import { guideEndpoints, researchEndpoints } from './section-editor.mjs';
 import { business, allowedRoute, isUserActivityRoute, ownerAction } from '../bridge.mjs';
 import { manifest, mergeSection } from './model.mjs';
-import { readPlayerDirectory } from './player-directory.mjs';
+import { readPlayerDirectory, staffPlayerProfile } from './player-directory.mjs';
 import { readSiteTraffic } from '../ops/site-traffic.mjs';
+import { generateExpiredPayloadCookie } from 'payload';
+import { communityStaffUser, isOperationsUser, operationsActorId, verifyCommunitySession } from '../community-session.mjs';
 const json = (v, status = 200) =>
   Response.json(v, { status, headers: { 'Cache-Control': 'private, no-store' } });
-const staff = (req) =>
-  req.user?.collection === 'staff' && ['owner', 'operator'].includes(req.user.role);
+const staff = (req) => isOperationsUser(req.user);
 const queryKeys = new Map([
   ['staff/users', ['q', 'status', 'page', 'pageSize']],
   ['staff/registrations', ['event', 'status', 'page', 'pageSize', 'summary']],
@@ -15,6 +16,38 @@ const queryKeys = new Map([
 export const endpoints = [
   ...guideEndpoints,
   ...researchEndpoints,
+  {
+    path: '/community-sign-in', method: 'post',
+    handler: async req => {
+      if (req.headers.get('x-01-desk') !== '1') return json({ error: '请求来源无效' }, 403);
+      try {
+        if (req.user?._strategy !== 'community-session') {
+          const account = await verifyCommunitySession(req.headers);
+          if (!account) return json({ error: '先锋玩家和头号玩家可用官网账号登录运营后台。' }, 403);
+          await communityStaffUser(req.payload, account);
+        }
+        const config = req.payload.config;
+        const oldCookie = generateExpiredPayloadCookie({
+          collectionAuthConfig: req.payload.collections.staff.config.auth,
+          config, cookiePrefix: config.cookiePrefix,
+        });
+        const response = json({ ok: true });
+        response.headers.set('Set-Cookie', oldCookie);
+        return response;
+      } catch {
+        return json({ error: '暂时无法验证官网账号，请稍后重试。' }, 503);
+      }
+    },
+  },
+  ...[['get', '', 'read'], ['patch', '', 'profile'], ['patch', '/level', 'level']].map(([method, suffix, action]) => ({
+    path: '/player-directory/staff/:id' + suffix,
+    method,
+    handler: async req => {
+      if (!staff(req)) return json({ error: '请登录运营后台' }, 403);
+      const { status, data } = await staffPlayerProfile(req, action);
+      return json(data, status);
+    },
+  })),
   {
     path: '/project-media/:filename', method: 'get',
     handler: async req => {
@@ -106,7 +139,11 @@ export const endpoints = [
       if (!input || !['GET', 'POST'].includes(input.method) || !allowedRoute(input.path, input.method))
         return json({ error: '未知运营操作' }, 400);
       if (ownerAction(input.path) && req.user.role !== 'owner')
-        return json({ error: '仅头号玩家可以管理官网账号状态和登录会话。' }, 403);
+        return json({ error: input.path.endsWith('/edit') ? '仅头号玩家可以修改玩家记录。'
+          : input.path.endsWith('/level') ? '仅头号玩家可以调整玩家级别。'
+          : input.path.endsWith('/profile')
+          ? '仅头号玩家可以编辑玩家资料。'
+          : '仅头号玩家可以管理官网账号状态和登录会话。' }, 403);
       const qs = new URLSearchParams();
       for (const key of isUserActivityRoute(input.path) ? ['kind', 'page'] : queryKeys.get(input.path) ?? ['event', 'status'])
         if (typeof input.query?.[key] === 'string') qs.set(key, input.query[key]);
@@ -115,7 +152,7 @@ export const endpoints = [
           method: input.method,
           body: input.method === 'POST' ? input.data : undefined,
           query: qs.toString(),
-          actorId: req.user.id,
+          actorId: operationsActorId(req.user),
           role: req.user.role,
           signal: req.signal,
         });

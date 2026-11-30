@@ -17,9 +17,9 @@ const time = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 
-export default function UserActivity({ person }) {
+export default function UserActivity({ person, onEdit, initialKind }) {
   const { t } = useDeskLanguage();
-  const [kind, setKind] = useState('registrations');
+  const [kind, setKind] = useState(Object.hasOwn(sections, initialKind) ? initialKind : 'registrations');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -74,6 +74,14 @@ export default function UserActivity({ person }) {
                   <div className="cu-activity-meta">
                     {item.status && <span>{t(statuses[item.status] || item.status)}</span>}
                     {Number.isFinite(date) && <time dateTime={item.date}>{time.format(date)}</time>}
+                    {onEdit && (registration || kind === 'projects') && <a className="cu-record-edit" href={'/admin/community-users?' +
+                      new URLSearchParams({ user: person.id, edit: kind, record: item.id })} onClick={event => {
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        onEdit(kind, item.id);
+                      }}>
+                      {t(registration ? '修改报名' : '修改作品')}
+                    </a>}
                   </div>
                 </div>
                 {item.summary && <p>{item.summary}</p>}

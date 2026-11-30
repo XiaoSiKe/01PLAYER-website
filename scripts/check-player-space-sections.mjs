@@ -5,7 +5,8 @@ const origin = process.env.COMMUNITY_PREVIEW_URL || 'http://127.0.0.1:5173';
 const user = { id: 'space-preview', name: '资料预览玩家', role: 'player', university: '预览大学', publicContact: '公开联系方式', avatar: '/images/branches/fzu-crest.png' };
 const event = { id: 'space-event', name: '已报名的活动', status: 'open', type: '赛事', category: 'competition', date: '2035.12.01' };
 const mine = { projects: [{ id: 'mine-project', name: '我的项目名称', summary: '手机不应显示这段项目简介', status: 'pending', reviewNote: '审核修改建议' }],
-  registrations: [{ id: 'private-receipt-number', eventId: event.id, status: 'approved' }], recruitments: [] };
+  registrations: [{ id: 'private-receipt-number', eventId: event.id, status: 'approved' }],
+  recruitments: [{ id: 'mine-team', eventId: event.id, projectId: 'mine-project', ownerId: user.id, author: user.name, title: '我的招募标题', description: '招募伙伴' }] };
 const projects = [{ id: 'saved-project', name: '收藏项目', author: '收藏作者', saved: true, liked: false },
   { id: 'liked-project', name: '喜欢项目', author: '喜欢作者', saved: false, liked: true }];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -16,32 +17,61 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/api/community/**', route => {
       const path = new URL(route.request().url()).pathname.split('/api/community/')[1];
-      return route.fulfill({ json: path === 'session' ? { user, demo: true } : path === 'mine' ? mine : path === 'projects' ? projects : path === 'events' ? [event] : [] });
+      return route.fulfill({ json: path === 'session' ? { user, demo: true, eventReceiptId: null } : path === 'mine' ? mine : path === 'projects' ? projects : path === 'events' ? [event] : path === 'events/' + event.id ? event : path === 'recruitments' ? mine.recruitments : [] });
     });
-    await page.goto(origin + '/plaza?view=account');
+    const source = '/players?category=salon';
+    await page.goto(origin + '/plaza?view=account&from=' + encodeURIComponent(source));
     await page.getByRole('heading', { name: '我的项目', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '我的招募', exact: true }).waitFor();
+    assert.equal(await page.locator('.player-record-registration-id').count(), 0);
     const sidebar = page.getByRole('complementary', { name: '玩家信息' });
     assert.deepEqual(await sidebar.locator('.player-space-shortcuts button').allTextContents(), ['我的收藏','我的喜欢','玩家资料','账号设置']);
     if (width <= 760) {
       assert.equal(await page.locator('.player-record-project-summary').isVisible(), false);
       assert.equal(await page.locator('.player-record-project-status').isVisible(), false);
-      assert.equal(await page.locator('.player-record-registration-id').isVisible(), false);
+      const modules = page.locator('.player-space-records > section');
+      const boxes = await modules.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x:r.x,y:r.y,width:r.width }; }));
+      assert.equal(boxes[0].y, boxes[1].y);
+      assert.ok(boxes[2].y > boxes[0].y && Math.abs(boxes[2].width - (boxes[1].x + boxes[1].width - boxes[0].x)) < 1);
       const profile = sidebar.locator('.account-identity'), shortcuts = sidebar.locator('.player-space-shortcuts');
       const left = await profile.boundingBox(), right = await shortcuts.boundingBox();
       assert.ok(left.x + left.width <= right.x);
       assert.equal(await profile.evaluate(el => getComputedStyle(el).textAlign), 'left');
-    } else assert.equal(await page.locator('.player-record-registration-id').isVisible(), true);
-    const back = () => page.locator('.player-space-content').getByRole('button', { name: '返回', exact: true }).click();
+      const buttons = await shortcuts.getByRole('button').evaluateAll(nodes => nodes.map(node => {
+        const { x, y } = node.getBoundingClientRect();
+        return { x, y };
+      }));
+      assert.equal(buttons[0].y, buttons[1].y);
+      assert.equal(buttons[2].y, buttons[3].y);
+      assert.ok(buttons[0].x < buttons[1].x && buttons[0].y < buttons[2].y);
+      const identity = await sidebar.locator('.player-space-identity').boundingBox();
+      assert.ok(Math.abs(right.y - identity.y) < 1 && Math.abs(right.height - identity.height) < 1);
+      assert.ok(await shortcuts.getByRole('button').evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().height >= 56)));
+      assert.equal(await page.locator('.player-space-toolbar h2').evaluate(el => getComputedStyle(el).fontSize), '22px');
+      assert.equal(await page.locator('.player-record-group h3').first().evaluate(el => getComputedStyle(el).fontSize), '18px');
+      assert.equal(await page.locator('.player-record-group h4').first().evaluate(el => getComputedStyle(el).fontSize), '15px');
+      const header = page.locator('.staggered-menu-header');
+      const returnLink = header.getByRole('link', { name: '返回', exact: true });
+      const [returnBox, nav] = await Promise.all([returnLink.boundingBox(), header.locator('.sm-toggle').boundingBox()]);
+      assert.ok(returnBox.x + returnBox.width <= nav.x && Math.abs(returnBox.y - nav.y) < 2);
+      assert.equal(await returnLink.getAttribute('href'), source);
+      assert.equal(await page.locator('.player-space-content').getByRole('link', { name: '返回' }).count(), 0);
+    }
+    if (width > 760) {
+      const header = page.locator('.staggered-menu-header');
+      await header.getByRole('link', { name: '发布项目', exact: true }).waitFor();
+      await header.getByRole('link', { name: '参与活动', exact: true }).waitFor();
+      assert.equal(await page.locator('.player-space-content').getByRole('link', { name: /^(发布项目|参与活动|返回)$/ }).count(), 0);
+      const back = await header.locator('.site-nav-return').boundingBox(), nav = await header.locator('.sm-toggle').boundingBox();
+      assert.ok(back.x + back.width <= nav.x && Math.abs(back.y + back.height / 2 - nav.y - nav.height / 2) < 2);
+    }
+    const returnButton = page.locator('.staggered-menu-header').getByRole('button', { name: '返回', exact: true });
+    const back = () => returnButton.click();
     async function checkSettingsReturn(panelSelector) {
-      const control = page.locator('.player-space-content').getByRole('button', { name: '返回', exact: true });
+      const control = returnButton;
       assert.equal(await control.count(), 1);
       const panel = page.locator(panelSelector);
-      assert.equal(await panel.getByRole('button', { name: '返回', exact: true }).count(), width > 760 ? 1 : 0);
-      if (width > 760) {
-        const button = await control.boundingBox(), frame = await panel.boundingBox();
-        assert.ok(button.x > frame.x + frame.width / 2 && button.x + button.width < frame.x + frame.width);
-        assert.ok(button.y >= frame.y && button.y < frame.y + 32);
-      }
+      assert.equal(await panel.getByRole('button', { name: '返回', exact: true }).count(), 0);
     }
     for (const [label, tab, included, excluded] of [['我的收藏','saved','收藏项目','喜欢项目'],['我的喜欢','liked','喜欢项目','收藏项目']]) {
       await sidebar.getByRole('button', { name: label, exact: true }).click();

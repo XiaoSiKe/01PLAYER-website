@@ -3,15 +3,20 @@ import { useDeskLanguage } from './DeskLanguage';
 import { Action, DeskBack, DeskTitle } from './OfficialUI';
 import React, { useEffect, useRef, useState } from 'react';
 import { Field, Form } from '../../../src/community/CommunityUi';
-import { playerIdentityForRole, playerIdentityLabels } from '../../../src/community/account/identity';
+import { playerIdentityForAccount, playerIdentityLabels } from '../../../src/community/account/identity';
+import { communityApi } from '../../../src/community/api';
+import { prepareAvatar } from '../../../src/community/account/profile';
 import { desk, readDeskJson } from './desk';
 import UserActivity from './UserActivity';
+import PlayerRecordEditor from './PlayerRecordEditor';
 
 const directoryPath = '/admin/community-users';
 const staffPrefix = 'staff:';
 const statusLabel = { active: '正常', disabled: '已停用' };
 const actionLabel = { disable: '停用账号', restore: '恢复账号', 'revoke-sessions': '退出全部设备' };
 const auditLabel = {
+  profile: '更新了玩家资料',
+  level: '调整了玩家级别',
   disable: '停用了账号',
   restore: '恢复了账号',
   'revoke-sessions': '撤销了所有登录会话',
@@ -189,7 +194,31 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
     </>
   );
 }
-function UserDetail({ id, isOwner }) {
+function UserProfile({ person, isOwner, onSave }) {
+  const { t } = useDeskLanguage();
+  const avatar = person.avatar && <img className="cu-profile-avatar" src={person.avatar} alt={t('玩家头像')} width="64" height="64" />;
+  if (!isOwner) {
+    return <>
+      {avatar}
+      <dl className="cu-facts">
+        <div><dt>{t('昵称')}</dt><dd>{(person.profileName ?? person.name) || t('未填写')}</dd></div>
+        <div><dt>{t('大学')}</dt><dd>{person.university || t('未填写')}</dd></div>
+        <div><dt>{t('公开联系方式')}</dt><dd>{person.publicContact || t('未填写')}</dd></div>
+      </dl>
+    </>;
+  }
+  return (
+    <Form key={person.profileRevision} submit={t('保存资料')} onSubmit={onSave}>
+      {avatar}
+      <Field name="avatar" label={t('更换头像')} type="file" accept="image/jpeg,image/png,image/webp" />
+      <Field name="name" label={t('昵称')} defaultValue={person.profileName ?? person.name} required maxLength={40} />
+      <Field name="university" label={t('大学')} defaultValue={person.university} maxLength={100} />
+      <Field name="publicContact" label={t('公开联系方式')} defaultValue={person.publicContact} maxLength={200} />
+    </Form>
+  );
+}
+
+function UserDetail({ id, staffAccount, viewerId, viewerCommunityId, isOwner, activity, onEdit }) {
   const { t } = useDeskLanguage();
   const [person, setPerson] = useState(null),
     [revision, setRevision] = useState(0),
@@ -197,13 +226,18 @@ function UserDetail({ id, isOwner }) {
   const [pending, setPending] = useState(''),
     [notice, setNotice] = useState(null);
   const [confirm, setConfirm] = useState('');
+  const [settings, setSettings] = useState('account');
   const changing = useRef(false);
   const endpoint = 'staff/users/' + encodeURIComponent(id);
+  const staffDetailUrl = '/cms-api/player-directory/staff/' + encodeURIComponent(id);
   useEffect(() => {
     const controller = new AbortController();
     setLoadError('');
     setPerson(null);
-    desk(endpoint, undefined, undefined, controller.signal)
+    const detail = staffAccount
+      ? readDeskJson(staffDetailUrl, {}, controller.signal)
+      : desk(endpoint, undefined, undefined, controller.signal);
+    detail
       .then((data) => {
         if (!controller.signal.aborted) setPerson(data);
       })
@@ -211,7 +245,7 @@ function UserDetail({ id, isOwner }) {
         if (!controller.signal.aborted) setLoadError(e.message);
       });
     return () => controller.abort();
-  }, [endpoint, revision]);
+  }, [endpoint, revision, staffAccount, staffDetailUrl]);
   async function perform(action) {
     if (changing.current) return;
     changing.current = true;
@@ -235,6 +269,73 @@ function UserDetail({ id, isOwner }) {
       setPending('');
     }
   }
+  async function saveProfile({ name, university, publicContact, avatar }) {
+    if (changing.current) return;
+    changing.current = true;
+    setPending('profile');
+    setNotice(null);
+    try {
+      const image = avatar?.size ? await prepareAvatar(avatar) : undefined;
+      const profile = {
+        name, university, publicContact, avatar: image, expectedProfileRevision: person.profileRevision,
+      };
+      if (!isOwner && !staffAccount && id === viewerCommunityId) {
+        await communityApi('account/profile', profile, id);
+        setRevision(value => value + 1);
+        setNotice({ text: '玩家资料已保存。' });
+        return;
+      }
+      const updated = staffAccount ? await readDeskJson(staffDetailUrl, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', 'x-01-desk': '1' },
+        body: JSON.stringify(profile),
+      }) : await desk(endpoint + '/profile', profile);
+      setPerson(updated);
+      setNotice({ text: '玩家资料已保存。' });
+    } catch (error) {
+      setNotice({ error: true, stale: error.status === 409,
+        text: error instanceof DOMException ? '头像图片无法读取。' : error.message });
+    } finally {
+      changing.current = false;
+      setPending('');
+    }
+  }
+  async function saveCredentials(values) {
+    if (changing.current) return;
+    changing.current = true;
+    setPending('credentials');
+    setNotice(null);
+    try {
+      await writeStaffAccount(id, values);
+      setRevision(value => value + 1);
+      setNotice({ text: '运营账号已更新。' });
+    } catch (error) {
+      setNotice({ error: true, text: error.message });
+    } finally {
+      changing.current = false;
+      setPending('');
+    }
+  }
+  async function saveLevel({ identity }) {
+    if (changing.current) return;
+    changing.current = true;
+    setPending('level');
+    setNotice(null);
+    try {
+      const updated = staffAccount ? await readDeskJson(staffDetailUrl + '/level', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', 'x-01-desk': '1' },
+        body: JSON.stringify({ identity, expectedProfileRevision: person.profileRevision }),
+      }) : await desk(endpoint + '/level', { identity, expectedRevision: person.accountRevision });
+      setPerson(updated);
+      setNotice({ text: '玩家级别已保存。' });
+    } catch (error) {
+      setNotice({ error: true, stale: error.status === 409, text: error.message });
+    } finally {
+      changing.current = false;
+      setPending('');
+    }
+  }
   if (loadError)
     return (
       <div role="alert">
@@ -243,13 +344,16 @@ function UserDetail({ id, isOwner }) {
       </div>
     );
   if (!person) return <p role="status">{t("正在读取用户资料…")}</p>;
+  const identity = playerIdentityForAccount(person);
+  const isSelf = staffAccount ? id === viewerId : id === viewerCommunityId;
+  const canEditLevel = isOwner && !isSelf;
   const facts = [
     ['账号 ID', person.id],
-    ['身份', t(playerIdentityLabels[playerIdentityForRole(person.role)])],
+    ['身份', t(playerIdentityLabels[identity])],
     ['大学', person.university || t('未填写')],
     ['注册时间', t(prettyTime(person.createdAt))],
     ['最近登录', t(prettyTime(person.lastLoginAt))],
-    ['有效登录会话', person.activeSessions],
+    ['有效登录会话', person.activeSessions ?? t('暂无记录')],
   ];
   if (person.status === 'disabled') facts.push(['停用时间', t(prettyTime(person.disabledAt))]);
   const descriptions = {
@@ -262,7 +366,7 @@ function UserDetail({ id, isOwner }) {
       <div className="cu-detail-head">
         <div>
           <h2>{person.name}</h2>
-          <p>{person.email}</p>
+          {person.email !== person.name && <p>{person.email}</p>}
         </div>
         <Status value={person.status} />
       </div>
@@ -276,55 +380,82 @@ function UserDetail({ id, isOwner }) {
           ))}
         </dl>
       </section>
-      <UserActivity person={person} />
-      <section className="cu-section">
-        <h2>{t("账号操作")}</h2>
-        {isOwner ? (
-          <>
-            {!confirm ? (
-              <div className="op-line">
-                <Action
-                  onClick={() => {
-                    setNotice(null);
-                    setConfirm(person.status === 'disabled' ? 'restore' : 'disable');
-                  }}
-                >
-                  {person.status === 'disabled' ? t("恢复账号") : t("停用账号")}
-                </Action>
-                {person.activeSessions > 0 && (
-                  <Action
-                    onClick={() => {
-                      setNotice(null);
-                      setConfirm('revoke-sessions');
-                    }}
-                  >{t("退出全部设备")}</Action>
-                )}
-              </div>
-            ) : (
-              <div className="cu-confirm">
-                <p>{t(descriptions[confirm])}</p>
+      {staffAccount ? <section className="cu-section">
+        <h2>{t('玩家记录')}</h2>
+        <p>{t('暂无关联的社区参与记录。')}</p>
+      </section> : <UserActivity person={person} onEdit={isOwner ? onEdit : undefined} initialKind={activity} />}
+      <section className="cu-section" aria-labelledby="cu-account-actions-title">
+        <h2 id="cu-account-actions-title">{t("账号操作")}</h2>
+        <div className="op-tabs" role="group" aria-labelledby="cu-account-actions-title">
+          {[['profile', '玩家资料'], ['account', '账号设置']].map(([key, label]) => (
+            <button type="button" key={key} id={'cu-action-' + key} aria-controls={'cu-settings-' + key}
+              aria-pressed={settings === key} disabled={Boolean(pending)} onClick={() => {
+                if (settings === key) return;
+                setSettings(key);
+                setConfirm('');
+                setNotice(null);
+              }}>{t(label)}</button>
+          ))}
+        </div>
+        <div id="cu-settings-profile" role="region" aria-labelledby="cu-action-profile" hidden={settings !== 'profile'}>
+          <UserProfile person={person} isOwner={isOwner || isSelf} onSave={saveProfile} />
+        </div>
+        <div id="cu-settings-account" role="region" aria-labelledby="cu-action-account" hidden={settings !== 'account'}>
+          {canEditLevel ? <Form key={identity} submit={t('保存级别')} onSubmit={saveLevel}>
+            <label className="community-field">
+              <span>{t('玩家级别')}</span>
+              <select name="identity" defaultValue={identity} disabled={Boolean(pending)}>
+                {Object.entries(playerIdentityLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+              </select>
+            </label>
+          </Form> : <p>{t('玩家级别')} · {t(playerIdentityLabels[identity])}</p>}
+          {isOwner && staffAccount && <StaffAccountForm account={person} onSubmit={saveCredentials} />}
+          {isOwner && !staffAccount && (
+            !confirm ? (
                 <div className="op-line">
-                  <button
-                    className="discovery-action"
-                    disabled={Boolean(pending) || Boolean(notice?.stale)}
-                    onClick={() => perform(confirm)}
-                  >
-                    {pending ? t('处理中…') : t('确认{0}', [t(actionLabel[confirm])])}
-                  </button>
-                  <Action
-                    disabled={Boolean(pending)}
+                  {!isSelf && <Action
                     onClick={() => {
-                      setConfirm('');
                       setNotice(null);
+                      setConfirm(person.status === 'disabled' ? 'restore' : 'disable');
                     }}
-                  >{t("取消")}</Action>
+                  >
+                    {person.status === 'disabled' ? t("恢复账号") : t("停用账号")}
+                  </Action>}
+                  {person.activeSessions > 0 && (
+                    <Action
+                      onClick={() => {
+                        setNotice(null);
+                        setConfirm('revoke-sessions');
+                      }}
+                    >{t("退出全部设备")}</Action>
+                  )}
                 </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <p>{t("先锋玩家可查看用户资料。账号状态与登录设备由头号玩家管理。")}</p>
-        )}
+              ) : (
+                <div className="cu-confirm">
+                  <p>{t(descriptions[confirm])}</p>
+                  <div className="op-line">
+                    <button
+                      className="discovery-action"
+                      disabled={Boolean(pending) || Boolean(notice?.stale)}
+                      onClick={() => perform(confirm)}
+                    >
+                      {pending ? t('处理中…') : t('确认{0}', [t(actionLabel[confirm])])}
+                    </button>
+                    <Action
+                      disabled={Boolean(pending)}
+                      onClick={() => {
+                        setConfirm('');
+                        setNotice(null);
+                      }}
+                    >{t("取消")}</Action>
+                  </div>
+                </div>
+              )
+          )}
+          {!isOwner && <p>{t(staffAccount
+            ? '运营账号的登录设置由头号玩家管理。'
+            : '先锋玩家可查看用户资料。账号状态与登录设备由头号玩家管理。')}</p>}
+        </div>
         {notice && <p role={notice.error ? 'alert' : 'status'}>{t(notice.text)}</p>}
         {notice?.stale && (
           <Action
@@ -357,67 +488,52 @@ function UserDetail({ id, isOwner }) {
   );
 }
 
-function AdministratorDetail({ id, isOwner, onCreated }) {
+function writeStaffAccount(id, { email, password, role }) {
+  const endpoint = '/cms-api/staff' + (id ? '/' + encodeURIComponent(id) : '');
+  const data = { email: email.trim(), ...(password ? { password } : {}), ...(role ? { role } : {}) };
+  return readDeskJson(endpoint, {
+    method: id ? 'PATCH' : 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+function StaffAccountForm({ account, onSubmit }) {
   const { t } = useDeskLanguage();
-  const creating = id === 'new';
-  const endpoint = creating ? '/cms-api/staff' : '/cms-api/staff/' + encodeURIComponent(id);
-  const [account, setAccount] = useState(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  useEffect(() => {
-    if (creating) return;
-    const controller = new AbortController();
-    readDeskJson(endpoint, {}, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setAccount(data); })
-      .catch(error => { if (!controller.signal.aborted) setError(error.message); });
-    return () => controller.abort();
-  }, [creating, endpoint]);
-  if (creating && !isOwner) return <p role="alert">{t('请联系头号玩家新增零一账号。')}</p>;
-  if (error) return <p role="alert">{t(error)}</p>;
-  if (!creating && !account) return <p role="status">{t("正在读取运营账号资料…")}</p>;
+  const creating = !account;
   return (
-    <>
-      <div className="cu-detail-head"><h2>{creating ? t('新增零一账号') : account.email}</h2></div>
-      {!creating && <dl className="cu-facts">
-        <div><dt>{t('身份')}</dt><dd>{t(playerIdentityLabels[playerIdentityForRole(account.role)])}</dd></div>
-        <div><dt>{t('账号 ID')}</dt><dd>{account.id}</dd></div>
-        <div><dt>{t('创建时间')}</dt><dd>{t(prettyTime(account.createdAt))}</dd></div>
-      </dl>}
-      {isOwner && <section className="cu-section">
-        <h2>{creating ? t("账号信息") : t("更新账号")}</h2>
-        <Form submit={creating ? t('创建零一账号') : t('保存账号')} onSubmit={async ({ email, password, role }) => {
-          setNotice('');
-          const data = { email: email.trim(), ...(password ? { password } : {}), ...(role ? { role } : {}) };
-          const result = await readDeskJson(endpoint, {
-            method: creating ? 'POST' : 'PATCH',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(data),
-          });
-          if (creating) onCreated(staffPrefix + result.doc.id);
-          else {
-            setAccount(result.doc);
-            setNotice('运营账号已更新。');
-          }
-        }}>
-          <Field label={t("邮箱")} name="email" type="email" autoComplete="off" required defaultValue={account?.email} />
-          {creating && <label className="community-field">
-            <span id="cu-staff-role-label">{t("运营身份")}</span>
-            <select name="role" aria-labelledby="cu-staff-role-label" defaultValue="operator">
-              <option value="operator">{t(playerIdentityLabels.pioneer)}</option>
-              <option value="owner">{t(playerIdentityLabels.head)}</option>
-            </select>
-          </label>}
-          <Field label={creating ? t("密码") : t("新密码（可选）")} name="password" type="password" autoComplete="new-password" required={creating} key={account?.updatedAt} />
-        </Form>
-        {notice && <p role="status">{t(notice)}</p>}
-      </section>}
-    </>
+    <Form submit={creating ? t('创建零一账号') : t('保存账号')} onSubmit={onSubmit}>
+      <Field label={t('邮箱')} name="email" type="email" autoComplete="off" required defaultValue={account?.email} />
+      {creating && <label className="community-field">
+        <span id="cu-staff-role-label">{t('运营身份')}</span>
+        <select name="role" aria-labelledby="cu-staff-role-label" defaultValue="operator">
+          <option value="operator">{t(playerIdentityLabels.pioneer)}</option>
+          <option value="owner">{t(playerIdentityLabels.head)}</option>
+        </select>
+      </label>}
+      <Field label={creating ? t('密码') : t('新密码（可选）')} name="password" type="password"
+        autoComplete="new-password" required={creating} />
+    </Form>
   );
 }
 
-export default function CommunityUsers({ isOwner }) {
+function NewStaffAccount({ isOwner, onCreated }) {
+  const { t } = useDeskLanguage();
+  if (!isOwner) return <p role="alert">{t('请联系头号玩家新增零一账号。')}</p>;
+  return <section className="cu-section">
+    <h2>{t('新增零一账号')}</h2>
+    <StaffAccountForm onSubmit={async values => {
+      const result = await writeStaffAccount(null, values);
+      onCreated(staffPrefix + result.doc.id);
+    }} />
+  </section>;
+}
+
+export default function CommunityUsers({ isOwner, viewerId, viewerCommunityId }) {
   const { t } = useDeskLanguage();
   const [selected, setSelected] = useState(undefined);
+  const [record, setRecord] = useState(null);
+  const [activity, setActivity] = useState('');
   const [filters, setFilters] = useState({ q: '', status: 'all', role: 'all', page: 1 });
   const returnFocus = useRef('');
   useEffect(() => {
@@ -425,6 +541,11 @@ export default function CommunityUsers({ isOwner }) {
       const query = new URLSearchParams(location.search);
       const admin = query.get('admin');
       setSelected(admin ? staffPrefix + admin : query.get('user') || '');
+      const kind = query.get('edit');
+      const id = query.get('record');
+      setRecord(!admin && query.get('user') && ['projects', 'registrations'].includes(kind) &&
+        /^[A-Za-z0-9_-]{1,120}$/.test(id || '') ? { kind, id } : null);
+      setActivity(query.get('activity') || '');
     };
     read();
     window.addEventListener('popstate', read);
@@ -434,6 +555,8 @@ export default function CommunityUsers({ isOwner }) {
     returnFocus.current = id;
     history.pushState({ ...history.state, communityUsersDrilldown: true }, '', listPath(id));
     setSelected(id);
+    setRecord(null);
+    setActivity('');
     window.scrollTo(0, 0);
   }
   function back(e) {
@@ -443,12 +566,29 @@ export default function CommunityUsers({ isOwner }) {
     else {
       history.replaceState(history.state, '', directoryPath);
       setSelected('');
+      setRecord(null);
+    }
+  }
+  function openRecord(kind, id) {
+    history.replaceState(history.state, '', listPath(selected) + '&activity=' + kind);
+    const query = new URLSearchParams({ user: selected, edit: kind, record: id });
+    history.pushState({ ...history.state, communityUsersRecord: true }, '', directoryPath + '?' + query);
+    setActivity(kind);
+    setRecord({ kind, id });
+    window.scrollTo(0, 0);
+  }
+  function closeRecord() {
+    if (history.state?.communityUsersRecord) history.back();
+    else {
+      history.replaceState(history.state, '', listPath(selected) + '&activity=' + record.kind);
+      setActivity(record.kind);
+      setRecord(null);
     }
   }
   return (
     <main className="community-page op-shell cu-shell">
       <DeskTitle title={t("玩家管理")}>
-        {selected ? (
+        {selected && !record ? (
           <DeskBack href={directoryPath} onClick={back} />
         ) : isOwner && selected === '' ? (
           <Action href={listPath(staffPrefix + 'new')} onClick={(e) => {
@@ -460,14 +600,22 @@ export default function CommunityUsers({ isOwner }) {
       </DeskTitle>
       {selected === undefined ? (
         <p role="status">{t("正在读取…")}</p>
-      ) : selected?.startsWith(staffPrefix) ? (
-        <AdministratorDetail key={selected} id={selected.slice(staffPrefix.length)} isOwner={isOwner}
+      ) : selected === staffPrefix + 'new' ? (
+        <NewStaffAccount isOwner={isOwner}
           onCreated={(key) => {
             history.replaceState(history.state, '', listPath(key));
             setSelected(key);
           }} />
+      ) : record ? (
+        isOwner ? <PlayerRecordEditor key={record.kind + '/' + record.id} user={selected} kind={record.kind} id={record.id}
+          onReturn={closeRecord} /> : <>
+          <DeskBack href={listPath(selected)} />
+          <p role="alert">{t('仅头号玩家可以修改玩家记录。')}</p>
+        </>
       ) : selected ? (
-        <UserDetail key={selected} id={selected} isOwner={isOwner} />
+        <UserDetail key={selected} id={selected.startsWith(staffPrefix) ? selected.slice(staffPrefix.length) : selected}
+          staffAccount={selected.startsWith(staffPrefix)} viewerId={viewerId} viewerCommunityId={viewerCommunityId}
+          isOwner={isOwner} activity={activity} onEdit={openRecord} />
       ) : (
         <UsersList filters={filters} changeFilters={setFilters} open={open} returnFocus={returnFocus} />
       )}

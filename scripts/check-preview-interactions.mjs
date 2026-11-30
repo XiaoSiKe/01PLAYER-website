@@ -19,8 +19,7 @@ try{
   const facts=page.locator('.project-detail-facts');
   await facts.getByRole('link',{name:project.author,exact:true}).click();
   await page.getByRole('heading',{name:project.author,exact:true,level:1}).waitFor();
-  const back = width <= 760 ? page.locator('.site-nav-return')
-    : page.locator('.public-player-page').getByRole('link',{name:'返回',exact:true});
+  const back = page.locator('.site-nav-return');
   await back.click();
   const share=page.locator('.detail-section-actions').getByRole('button',{name:'分享',exact:true});
   await share.waitFor();assert.equal(await share.locator('svg').count(),0);

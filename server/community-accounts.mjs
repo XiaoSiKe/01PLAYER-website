@@ -1,25 +1,10 @@
 import { createHash } from 'node:crypto';
 import { fail, positiveInteger, text } from './community-input.mjs';
-import { AVATAR_DATA_LIMIT, AVATAR_EDGE } from '../src/community/account/profile.js';
+import { parseAccountAvatar } from './account-avatar.mjs';
 import { projectReactionsByUser, projectsByOwner, rowsById } from './community-indexes.mjs';
 import { pageBounds } from './community-registrations.mjs';
 import { isPublished } from './event-state.mjs';
-
-function isAvatarJpeg(bytes) {
-  if (bytes.length < 8 || bytes.readUInt16BE(0) !== 0xffd8 ||
-      bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return false;
-  for (let offset = 2; offset + 4 <= bytes.length && bytes[offset] === 0xff;) {
-    const marker = bytes[offset + 1];
-    const length = bytes.readUInt16BE(offset + 2);
-    if (marker === 0xda || marker === 0xd9 || length < 2 || offset + 2 + length > bytes.length) return false;
-    if ([0xc0, 0xc1, 0xc2].includes(marker)) {
-      return length >= 8 && bytes.readUInt16BE(offset + 5) === AVATAR_EDGE &&
-        bytes.readUInt16BE(offset + 7) === AVATAR_EDGE;
-    }
-    offset += 2 + length;
-  }
-  return false;
-}
+import { playerIdentityForAccount, playerIdentityLabels } from '../src/community/account/identity.js';
 
 export function updateAccountProfile(user, body) {
   const profile = {
@@ -31,12 +16,7 @@ export function updateAccountProfile(user, body) {
   if (body.avatar === '') {
     delete profile.avatar;
   } else if (body.avatar !== undefined) {
-    const input = text(body.avatar, '头像', AVATAR_DATA_LIMIT);
-    const data = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(input)?.[1];
-    const bytes = data && Buffer.from(data, 'base64');
-    if (!bytes || bytes.toString('base64') !== data || !isAvatarJpeg(bytes))
-      fail(400, '头像格式无效，请重新选择图片。');
-    profile.avatar = { data, version: createHash('sha256').update(bytes).digest('hex').slice(0, 20) };
+    profile.avatar = parseAccountAvatar(body.avatar);
   }
   return profile;
 }
@@ -57,7 +37,7 @@ function sessionCounts(db) {
 function accountRow(user, counts) {
   const status = accountStatus(user);
   return {
-    id: user.id, name: user.name, email: user.email, role: user.role, status,
+    id: user.id, name: user.name, email: user.email, role: user.role, identity: playerIdentityForAccount(user), status,
     createdAt: user.createdAt || null, lastLoginAt: user.lastLoginAt || null,
     disabledAt: status === 'disabled' ? user.disabledAt || null : null,
     activeSessions: status === 'active' ? counts.get(user.id) || 0 : 0,
@@ -74,6 +54,8 @@ function listAccounts(db, search) {
   if (!['all', 'active', 'disabled'].includes(status)) fail(400, '账号状态无效。');
   const role = search.get('role') || 'all';
   if (!['all', 'admin', 'player'].includes(role)) fail(400, '账号角色无效。');
+  const identity = search.get('identity') || 'all';
+  if (identity !== 'all' && !Object.hasOwn(playerIdentityLabels, identity)) fail(400, '玩家级别无效。');
   const pageSize = positiveInteger(search, 'pageSize', 20, 100);
   const requestedPage = positiveInteger(search, 'page', 1);
   const start = search.get('offset');
@@ -82,6 +64,7 @@ function listAccounts(db, search) {
   }
   const matched = db.users.filter(user => (status === 'all' || accountStatus(user) === status) &&
     (role === 'all' || user.role === role) &&
+    (identity === 'all' || playerIdentityForAccount(user) === identity) &&
     (!q || [user.name, user.email, user.id].some(field => typeof field === 'string' && searchText(field).includes(q))));
   matched.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '') || a.id.localeCompare(b.id));
   const total = matched.length;
@@ -97,6 +80,9 @@ function accountDetail(db, user, registrations) {
   return {
     ...accountRow(user, sessionCounts(db)),
     university: user.university || '',
+    publicContact: user.publicContact || '',
+    ...(user.avatar && { avatar: 'data:image/jpeg;base64,' + user.avatar.data }),
+    profileRevision: profileRevision(user),
     accountRevision: user.accountRevision ?? 0,
     projectCount: projectsByOwner(db.projects).get(user.id)?.length ?? 0,
     registrationCount: registrations.countForUser(user.id),
@@ -148,6 +134,16 @@ export function advanceAccountRevision(user) {
   user.accountRevision = (user.accountRevision ?? 0) + 1;
 }
 
+function profileRevision(user) {
+  return createHash('sha256').update(JSON.stringify([
+    user.name, user.university || '', user.publicContact || '', user.avatar?.version || '',
+  ])).digest('hex');
+}
+
+function recordAccountAction(user, kind, actorId, at = new Date().toISOString()) {
+  user.accountHistory = [{ kind, at, actorId }, ...(user.accountHistory || []).slice(0, 29)];
+}
+
 function manageAccount(db, user, kind, actorId) {
   const at = new Date().toISOString();
   if (kind === 'revoke-sessions') {
@@ -159,7 +155,7 @@ function manageAccount(db, user, kind, actorId) {
     user.status = status;
     user.disabledAt = status === 'disabled' ? at : null;
   }
-  user.accountHistory = [{ kind, at, actorId }, ...(user.accountHistory || []).slice(0, 29)];
+  recordAccountAction(user, kind, actorId, at);
   advanceAccountRevision(user);
   return true;
 }
@@ -167,14 +163,30 @@ function manageAccount(db, user, kind, actorId) {
 export function handleStaffAccounts({ db, registrations, staff, get, id, action, body, search, persist, send }) {
   if (staff.role !== 'operator' && staff.role !== 'owner') fail(403, '请使用运营后台账号查看官网用户。');
   if (get && !id && !action) { send(listAccounts(db, search)); return true; }
-  if (!id || (get ? Boolean(action && action !== 'activity') : !['disable', 'restore', 'revoke-sessions'].includes(action))) {
+  if (!id || (get ? Boolean(action && action !== 'activity') : !['profile', 'level', 'disable', 'restore', 'revoke-sessions'].includes(action))) {
     fail(404, '账号管理接口不存在。');
   }
+  if (!get && action === 'profile' && staff.role !== 'owner') fail(403, '仅头号玩家可以编辑玩家资料。');
   if (!get && staff.role !== 'owner') fail(403, '仅头号玩家可以管理用户状态与会话。');
   const index = db.users.findIndex(item => item.id === id);
   let user = db.users[index];
   if (!user) fail(404, '用户不存在。');
   if (get && action === 'activity') { send(accountActivity(db, user, registrations, search)); return true; }
+  if (!get && action === 'profile') {
+    const expected = body.expectedProfileRevision;
+    if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) fail(400, '玩家资料版本无效。');
+    const updated = updateAccountProfile(user, body);
+    const current = profileRevision(user);
+    if (profileRevision(updated) !== current) {
+      if (expected !== current) fail(409, '玩家资料已更新，请读取最新资料后再保存。');
+      recordAccountAction(updated, 'profile', staff.id);
+      db = { ...db, users: db.users.slice() };
+      db.users[index] = user = updated;
+      persist(db);
+    }
+    send(accountDetail(db, user, registrations));
+    return true;
+  }
   if (!get) {
     const expected = body.expectedRevision;
     if (expected !== undefined) {
@@ -184,7 +196,18 @@ export function handleStaffAccounts({ db, registrations, staff, get, id, action,
     user = structuredClone(user);
     db = { ...db, users: db.users.slice() };
     db.users[index] = user;
-    if (manageAccount(db, user, action, staff.id)) persist(db);
+    if (staff.id === 'community:' + user.id &&
+        (action === 'disable' || (action === 'level' && body.identity !== 'head')))
+      fail(400, '不能停用当前账号或撤销自己的头号玩家权限。');
+    if (action === 'level') {
+      if (typeof body.identity !== 'string' || !Object.hasOwn(playerIdentityLabels, body.identity)) fail(400, '玩家级别无效。');
+      if (user.identity !== body.identity) {
+        user.identity = body.identity;
+        recordAccountAction(user, 'level', staff.id);
+        advanceAccountRevision(user);
+        persist(db);
+      }
+    } else if (manageAccount(db, user, action, staff.id)) persist(db);
   }
   send(accountDetail(db, user, registrations));
   return true;

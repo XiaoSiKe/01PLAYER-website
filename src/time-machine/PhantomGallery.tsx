@@ -92,7 +92,7 @@ function calcArcTransform(opts: {
   }
 }
 
-export default function PhantomGallery({ items, tileScale = 1, bright = false }: { items: Item[]; tileScale?: number; bright?: boolean }) {
+export default function PhantomGallery({ items, tileScale = 1, mobile = false }: { items: Item[]; tileScale?: number; mobile?: boolean }) {
   const stageRef      = useRef<HTMLDivElement>(null);
   const gridRef       = useRef<HTMLDivElement>(null);
   const spotlightRef  = useRef<HTMLDivElement>(null);
@@ -116,8 +116,21 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       top: header?.getBoundingClientRect().bottom ?? 0,
     });
     let viewport = measureViewport();
-    const baseSize = () => Math.min(CFG.cellSize, Math.max(1, (viewport.w - 24) * 0.4928)) * tileScale;
-    const cellPadding = CFG.cellPadding * (bright ? Math.min(1, tileScale) : 1);
+    const mobileScale = mobile ? 0.8 : 1;
+    const mobileColumnGap = 8;
+    const galleryWidth = () => Math.max(1, viewport.w - 24);
+    const mobileColumns = () => Math.max(1,
+      Math.min(3, photos.length, Math.floor((galleryWidth() + mobileColumnGap) / (104 + mobileColumnGap))));
+    const baseSize = () => {
+      if (mobile) {
+        const columns = mobileColumns();
+        return (galleryWidth() - (columns - 1) * mobileColumnGap) / columns;
+      }
+      return Math.min(CFG.cellSize, Math.max(1, (viewport.w - 24) * 0.4928)) * tileScale;
+    };
+    const cellPadding = CFG.cellPadding * mobileScale;
+    const imageGap = CFG.gap * mobileScale;
+    const captionHeight = CFG.captionHeight * mobileScale;
 
     /* ------- Motion state ------- */
     let offset          = { x: 0, y: 0 };
@@ -157,7 +170,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       thumb.draggable = false;
       thumb.loading = "lazy";
       thumb.decoding = "async";
-      thumb.style.marginBottom = CFG.gap + "px";
+      thumb.style.marginBottom = imageGap + "px";
       const entry: Cell = { element: cell, thumb, ratio: validRatio(item.aspectRatio) ? item.aspectRatio : 1 };
       if (!validRatio(item.aspectRatio)) {
         thumb.addEventListener("load", () => {
@@ -171,7 +184,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       thumb.src = item.src;
       const meta = document.createElement("div");
       meta.className = "pg-meta";
-      meta.style.lineHeight = CFG.captionHeight + "px";
+      meta.style.lineHeight = captionHeight + "px";
       const title = document.createElement("span");
       title.textContent = item.title;
       const year = document.createElement("span");
@@ -184,39 +197,44 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
     const cellsByElement = new Map(cells.map(cell => [cell.element, cell]));
     grid.replaceChildren(...cells.map(cell => cell.element));
 
-    let cachedLayout: { key: string; placements: Placement[]; x: number; y: number; minX: number; minY: number } | null = null;
+    let cachedLayout: { key: string; placements: Placement[]; x: number; y: number; minX: number; minY: number; maxY: number } | null = null;
     function gridLayout(size: number) {
       const key = [size, viewport.w, viewport.h, viewport.top, ratioRevision].join(":");
       if (cachedLayout?.key === key) return cachedLayout;
-      const width = Math.max(1, viewport.w - 24);
+      const width = galleryWidth();
       const height = Math.max(1, viewport.h - viewport.top - 24);
-      const columnGap = Math.min(CFG.gap, width * 0.014);
+      const columnGap = mobile ? mobileColumnGap : Math.min(CFG.gap, width * 0.014);
       const maxColumns = Math.floor((width + columnGap) / (baseSize() + columnGap));
-      const columns = Math.max(1, Math.min(cells.length, maxColumns, Math.ceil(Math.sqrt(cells.length * width / height))));
+      const columns = mobile ? mobileColumns()
+        : Math.max(1, Math.min(cells.length, maxColumns, Math.ceil(Math.sqrt(cells.length * width / height))));
       const bottoms = Array<number>(columns).fill(0);
       const placements = cells.map(cell => {
         const top = Math.min(...bottoms);
         const column = bottoms.indexOf(top);
         const imageHeight = Math.max(1, size - cellPadding * 2) / cell.ratio;
-        const cellHeight = imageHeight + cellPadding * 2 + CFG.gap + CFG.captionHeight;
+        const cellHeight = imageHeight + cellPadding * 2 + imageGap + captionHeight;
         bottoms[column] = top + cellHeight + CFG.gap;
         return { left: column * (size + columnGap), top, height: cellHeight, imageHeight };
       });
       const gridWidth = columns * size + (columns - 1) * columnGap;
       const gridHeight = Math.max(0, Math.max(...bottoms) - CFG.gap);
+      const verticalSlack = height - gridHeight;
+      // Short albums can still pan vertically within the visible gallery.
+      const shortAlbumPan = mobile && verticalSlack >= 0 ? Math.min(64, verticalSlack / 2 + 12) : 0;
       cachedLayout = {
         key,
         placements,
         x: 12 + Math.max(0, (width - gridWidth) / 2),
-        y: viewport.top + 12 + Math.max(0, (height - gridHeight) / 2),
+        y: viewport.top + 12 + Math.max(0, verticalSlack / 2),
         minX: Math.min(0, width - gridWidth),
-        minY: Math.min(0, height - gridHeight),
+        minY: Math.min(0, verticalSlack) - shortAlbumPan,
+        maxY: shortAlbumPan,
       };
       return cachedLayout;
     }
 
     function boundPan(pan: { x: number; y: number }, layout = gridLayout(currentCellSize)) {
-      return { x: clamp(pan.x, layout.minX, 0), y: clamp(pan.y, layout.minY, 0) };
+      return { x: clamp(pan.x, layout.minX, 0), y: clamp(pan.y, layout.minY, layout.maxY) };
     }
 
     function zoomAtCenter(size: number) {
@@ -237,7 +255,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
         const { z, yawDeg, pitchDeg, edgeFactor } = calcArcTransform({
           cellCenterX: left + currentCellSize / 2, cellCenterY: top + placement.height / 2,
           viewportW: viewport.w, viewportH: viewport.h, arcAxis: CFG.arcAxis,
-          arcMaxAngleDeg: CFG.arcMaxAngleDeg, arcAmount: bright ? 0 : CFG.arcAmount,
+          arcMaxAngleDeg: CFG.arcMaxAngleDeg, arcAmount: mobile ? 0 : CFG.arcAmount,
         });
         const scale = 1 - CFG.edgeFade * edgeFactor * edgeFactor;
         cell.style.left = left + "px";
@@ -300,7 +318,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       return cell && grid.contains(cell) ? cell : null;
     };
     function updateSpotlight(x: number, y: number) {
-      if (bright) return;
+      if (mobile) return;
       spotlightEl.style.setProperty("--mx", x + "px");
       spotlightEl.style.setProperty("--my", y + "px");
     }
@@ -346,7 +364,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
         lastMove = { x: e.clientX, y: e.clientY, t: now };
       }
       if (!isPressing) {
-        if (bright) return;
+        if (mobile) return;
         if (cellAt(e.target)) targetMouseOff = { ...mouseOffset };
         else {
           targetMouseOff.x = (viewport.w / 2 - e.clientX) * CFG.parallaxStrength;
@@ -531,7 +549,8 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       focusCard.style.opacity = "0";
       focusDim.classList.remove("on");
       document.body.classList.remove("pg-focused");
-      closeTimer = window.setTimeout(() => focusCard.classList.remove("on"), 450);
+      if (mobile) focusCard.classList.remove("on");
+      else closeTimer = window.setTimeout(() => focusCard.classList.remove("on"), 450);
       stage.focus({ preventScroll: true });
       focusOn = false;
       focusCell = null;
@@ -546,7 +565,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
     /* 3D tilt on focus card */
     let tiltRX = 0, tiltRY = 0, tiltTX = 0, tiltTY = 0;
     function tiltTick() {
-      if (!focusOn || bright) return;
+      if (!focusOn || mobile) return;
       tiltRX += (tiltTX - tiltRX) * 0.14;
       tiltRY += (tiltTY - tiltRY) * 0.14;
       focusCard.style.transform =
@@ -554,7 +573,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       tiltFrame = requestAnimationFrame(tiltTick);
     }
     const onTiltMove = (e: MouseEvent) => {
-      if (!focusOn || bright) return;
+      if (!focusOn || mobile) return;
       const rect = focusCard.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top  + rect.height / 2;
@@ -572,6 +591,13 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
     stage.addEventListener("pointercancel", endPress      as any);
     stage.addEventListener("click", handleClick);
     const onPointerLeave = () => { targetMouseOff = { x: 0, y: 0 }; };
+    const onWheel = (event: WheelEvent) => {
+      if (focusOn || isPressing || event.ctrlKey) return;
+      event.preventDefault();
+      inertiaActive = false;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.h : 1;
+      targetOffset = boundPan({ x: targetOffset.x, y: targetOffset.y - event.deltaY * unit });
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (focusOn && (event.key === "Escape" || event.target === focusCard && ["Enter", " "].includes(event.key))) {
         event.preventDefault();
@@ -579,6 +605,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       }
     };
     stage.addEventListener("pointerleave", onPointerLeave);
+    if (mobile) stage.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown);
     focusImg.addEventListener("click", closeFocus);
     focusImg.addEventListener("load", fitFocusImage);
@@ -597,7 +624,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
 
     /* When focus opens, kick the tilt loop */
     const focusObserver = new MutationObserver(() => {
-      if (focusCard.classList.contains("on") && focusOn && !bright) {
+      if (focusCard.classList.contains("on") && focusOn && !mobile) {
         tiltRX = tiltRY = tiltTX = tiltTY = 0;
         tiltFrame = requestAnimationFrame(tiltTick);
       }
@@ -621,6 +648,7 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       window.removeEventListener("keydown", onKeyDown);
       focusDim.removeEventListener("click", closeFocus);
       stage.removeEventListener("pointerleave", onPointerLeave);
+      stage.removeEventListener("wheel", onWheel);
       stopTypewriter();
       focusObserver.disconnect();
       stage.removeEventListener("pointerdown",   onPointerDown as any);
@@ -633,11 +661,11 @@ export default function PhantomGallery({ items, tileScale = 1, bright = false }:
       headerObserver.disconnect();
       grid.replaceChildren();
     };
-  }, [items, tileScale, bright]);
+  }, [items, tileScale, mobile]);
 
   return (
     <>
-      <div id="pg-stage" ref={stageRef} data-presentation={bright ? 'bright' : 'spotlight'} role="region" aria-label="零一影像画廊" tabIndex={-1}>
+      <div id="pg-stage" ref={stageRef} data-presentation={mobile ? 'bright' : 'spotlight'} role="region" aria-label="零一影像画廊" tabIndex={-1}>
         <div id="pg-grid" ref={gridRef}></div>
       </div>
       <div id="pg-dim"></div>

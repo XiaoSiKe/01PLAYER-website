@@ -177,7 +177,7 @@ try {
   await sidebar.getByRole('button', { name: '我的收藏', exact: true }).waitFor();
   assert.equal(await sidebar.getByText(email, { exact: true }).count(), 0);
   assert.equal(await sidebar.getByText('零一玩家', { exact: true }).count(), 1);
-  assert.equal(await page.getByRole('heading', { name: '我的招募', exact: true }).count(), 0);
+  await page.getByRole('heading', { name: '我的招募', exact: true }).waitFor();
   assert.equal(await button('修改密码').count(), 0);
   assert.equal(await button('退出登录').count(), 0);
   assert.equal(await page.getByText(/返回原页面|返回主页面/).count(), 0);
@@ -324,8 +324,8 @@ try {
   await heading('玩家空间').waitFor();
   assert.ok(await page.getByRole('link', { name: '发布项目', exact: true }).isVisible());
   await page.getByRole('link', { name: '继续发布项目' }).click();
-  await heading('发布你的项目').waitFor();
-  assert.ok(await heading('发布你的项目').locator('.account-title-logo').isVisible());
+  await heading('发布项目').waitFor();
+  assert.ok(await heading('发布项目').locator('.account-title-logo').isVisible());
   await page.getByRole('link', { name: '返回', exact: true }).click();
   assert.equal(new URL(page.url()).searchParams.get('q'), 'AI');
   for (const width of [320, 390]) {
@@ -380,7 +380,7 @@ try {
   console.log('通过：前台停用账号 30 秒内隐藏私有身份，已撤销会话遇到 401 立即回到登录');
   await loginAs(email, replacement);
   await via('/plaza?view=publish');
-  await heading('发布你的项目').waitFor();
+  await heading('发布项目').waitFor();
   const title = page.locator('input[name=name]');
   await page.getByRole('radio', {name:'自主投稿'}).check();
   await title.fill('A 的私有草稿');
@@ -428,8 +428,8 @@ try {
   assert.ok(await actions.getByRole('button', { name: '分享', exact: true }).isVisible());
   assert.equal(await actions.getByRole('button',{name:'分享',exact:true}).locator('svg').count(),0);
   assert.equal(await actions.getByRole('link',{name:'修改',exact:true}).locator('svg').count(),0);
-  assert.equal(await actions.getByRole('link',{name:'返回',exact:true}).count(),1);
-  await actions.getByRole('link',{name:'返回',exact:true}).click();
+  assert.equal(await actions.getByRole('link',{name:'返回',exact:true}).count(),0);
+  await page.locator('.site-nav-return').click();
   await ownCard.click();
   await edit.click();
   await heading('修改项目').waitFor();

@@ -6,9 +6,11 @@ const patterns = [
 ];
 const userRead = /^staff\/users(?:\/[A-Za-z0-9_-]+)?$/;
 export const isUserActivityRoute = path => /^staff\/users\/[A-Za-z0-9_-]+\/activity$/.test(path);
-const userAction = /^staff\/users\/[A-Za-z0-9_-]+\/(?:disable|restore|revoke-sessions)$/;
+const userAction = /^staff\/users\/[A-Za-z0-9_-]+\/(?:profile|level|disable|restore|revoke-sessions)$/;
+const recordEditor = /^staff\/(?:registrations|projects)\/[A-Za-z0-9_-]+\/edit$/;
 export function allowedRoute(path, method = 'GET') {
   if (typeof path !== 'string') return false;
+  if (recordEditor.test(path)) return method === 'GET' || method === 'POST';
   if (/^staff\/home-pins\/(events|projects)$/.test(path)) return method === 'GET' || method === 'POST';
   if (/^project-media\/[a-f0-9]{64}\.jpg$/.test(path)) return method === 'GET';
   if (path === 'staff/projects') return method === 'GET' || method === 'POST';
@@ -18,7 +20,7 @@ export function allowedRoute(path, method = 'GET') {
   return patterns.some((re) => re.test(path));
 }
 export function ownerAction(path) {
-  return userAction.test(path);
+  return userAction.test(path) || recordEditor.test(path);
 }
 export async function business(path, { method = 'GET', body, query, actorId = 'operator', role = 'operator', signal } = {}) {
   if (!allowedRoute(path, method)) throw Error('未知运营请求');
@@ -36,7 +38,7 @@ export async function business(path, { method = 'GET', body, query, actorId = 'o
       'Content-Type': 'application/json',
       'x-community-request': '1',
       'x-01-staff-role':
-        role === 'owner' && (userRead.test(path) || userAction.test(path)) ? 'owner' : 'operator',
+        role === 'owner' && (userRead.test(path) || ownerAction(path)) ? 'owner' : 'operator',
       'x-01-staff-id': String(actorId),
       'x-01-staff-secret': localSecret('bridge.key', 'COMMUNITY_STAFF_BRIDGE_SECRET'),
     },

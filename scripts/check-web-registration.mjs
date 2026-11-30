@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCommunityApi } from '../server/community-api.mjs';
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const browserName = process.env.REGISTRATION_BROWSER || 'chromium';
+assert.ok(['chromium', 'firefox', 'webkit'].includes(browserName), '不支持的报名验收浏览器');
+const browserType = (await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core'))[browserName];
 const directory = await mkdtemp(join(tmpdir(), '01player-registration-'));
 const secret = 'local-test-only-bridge-secret';
 const api = createCommunityApi({ demo: true, dataFile: join(directory, 'community.json'), staffSecret: secret });
@@ -71,8 +73,8 @@ try {
   await event('web-race', 'direct');
   await event('web-account', 'direct');
   await event('web-offline','direct','线下，福州 · 福州大学旗山校区');
-  browser = await chromium.launch({ channel: 'chrome' });
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  browser = await browserType.launch(browserName === 'chromium' ? { channel: 'chrome' } : {});
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(browserName === 'firefox' ? {} : { isMobile: true }), hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -91,7 +93,10 @@ try {
   await page.unroute(signupSession);
   assert.equal(await page.getByText('查看我的报名',{exact:true}).count(),0);
   const submitRect=await page.getByRole('button',{name:'提交报名',exact:true}).boundingBox();
-  const returnRect=await page.locator('.registration-form-heading').getByRole('link',{name:'返回',exact:true}).boundingBox();
+  const returnRect=await page.locator('.site-nav-return').boundingBox();
+  const navRect=await page.locator('.sm-toggle').boundingBox();
+  assert.ok(returnRect.x+returnRect.width<=navRect.x && Math.abs(returnRect.y+returnRect.height/2-navRect.y-navRect.height/2)<2);
+  assert.equal(await page.locator('.registration-form-heading').getByRole('link',{name:'返回',exact:true}).count(),0);
   assert.ok(returnRect.y<submitRect.y);
   assert.equal(await page.locator('.registration-submit-row').getByRole('link',{name:'返回',exact:true}).count(),0);
   await page.getByRole('button', { name: '提交报名', exact: true }).click();
@@ -215,7 +220,7 @@ try {
   await accountPage.getByRole('button', { name: '提交报名', exact: true }).click();
   const accountId = await ticket(accountPage, '报名成功');
   assert.ok(Math.abs((await accountPage.locator('.registration-ticket').boundingBox()).width-552)<1);
-  assert.equal(await accountPage.locator('.registration-ticket h2').evaluate(el=>getComputedStyle(el).fontSize),'38.4px');
+  assert.ok(Math.abs(await accountPage.locator('.registration-ticket h2').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))-38.4)<.01);
   const mine = await accountContext.request.get(origin + '/api/community/mine').then(response => response.json());
   assert.ok(mine.registrations.some(row => row.id === accountId));
   await accountPage.evaluate(() => localStorage.clear());

@@ -6,7 +6,7 @@ export default function StaffLogin({ initPageResult, searchParams }) {
   const { req } = initPageResult;
   const { admin, routes } = req.payload.config;
   const redirectTo = getSafeRedirect({ fallbackTo: routes.admin, redirectTo: searchParams?.redirect });
-  if (req.user) redirect(redirectTo);
+  if (initPageResult.permissions.canAccessAdmin) redirect(redirectTo);
 
   return (
     <div className="community-page community-page--account-access" data-staff-login="">

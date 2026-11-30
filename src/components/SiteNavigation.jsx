@@ -7,15 +7,16 @@ import { useLanguage } from '../Language';
 import SpecularButton from '../SpecularButton';
 import { pageLocation, returnDestination } from '../community/account/navigation';
 
-const MENU_COLORS = ['var(--menu-layer-one)', 'var(--menu-layer-two)', 'var(--menu-layer-three)'];
+export const MENU_COLORS = ['var(--menu-layer-one)', 'var(--menu-layer-two)', 'var(--menu-layer-three)'];
 
-export function SiteReturn({ fallback = '/', className = '' }) {
+export function SiteReturn({ href, onBack, fallback = '/', className = '' }) {
   const { t } = useLanguage();
-  const href = returnDestination(new URLSearchParams(location.search).get('from'), fallback, pageLocation());
-  return <SpecularButton size="sm" shineOnInteraction className={`nav-control site-nav-return ${className}`} href={href}>{t('返回')}</SpecularButton>;
+  const target = href ?? returnDestination(new URLSearchParams(location.search).get('from'), fallback, pageLocation());
+  return <SpecularButton size="sm" shineOnInteraction className={`nav-control site-nav-return ${className}`}
+    href={onBack ? undefined : target} onClick={onBack}>{t('返回')}</SpecularButton>;
 }
 
-export default function SiteNavigation({ standalone = false, textOnly = false, accountUser, accountSection, accountSource, headerBrand, headerTools, backHref, mobileDetail = standalone }) {
+export default function SiteNavigation({ standalone = false, textOnly = false, accountUser, accountLoading = false, accountSection, accountSource, headerBrand, headerTools, headerReturn, headerTrailing, backHref, showMenu = true, mobileDetail = standalone }) {
   const items = menu.map(item => standalone && item.link.startsWith('#') ? { ...item, link: `/${item.link}` } : item);
   return (
     <StaggeredMenu
@@ -23,7 +24,9 @@ export default function SiteNavigation({ standalone = false, textOnly = false, a
       position="right"
       textOnly={textOnly}
       headerBrand={headerBrand}
-      headerReturn={backHref ? <SiteReturn fallback={backHref} /> : undefined}
+      headerReturn={headerReturn ?? (backHref ? <SiteReturn fallback={backHref} /> : undefined)}
+      headerTrailing={headerTrailing}
+      showMenu={showMenu}
       items={items}
       displaySocials={false}
       displayItemNumbering={false}
@@ -33,7 +36,7 @@ export default function SiteNavigation({ standalone = false, textOnly = false, a
       colors={MENU_COLORS}
       logoHref={standalone ? '/#top' : '#top'}
       accentColor="var(--site-ink)"
-      headerActions={<>{headerTools}<NavigationAccount user={accountUser} section={accountSection} fallbackSource={accountSource}/><LanguageSwitcher /><ThemeToggle /></>}
+      headerActions={<>{headerTools}<NavigationAccount user={accountUser} loading={accountLoading} section={accountSection} fallbackSource={accountSource}/><LanguageSwitcher /><ThemeToggle /></>}
       isFixed
     />
   );

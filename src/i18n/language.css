@@ -82,12 +82,13 @@ html[lang='en'] .project-feature-grid p { max-width: 65ch; text-wrap: pretty; }
 @media (max-width: 760px) {
   .staggered-menu-header .sm-header-actions { gap: 12px; }
   :is(.language-switcher, .sm-header-actions) .nav-control { min-height: 44px; padding-inline: 12px; font-size: 12px; }
+  .project-page-header :is(.project-back, .nav-control) { min-height: var(--mobile-header-control-height); font-size: var(--mobile-header-control-font); }
   .nav-control > .specular-button__label { gap: 6px; }
-  html[lang='en'] .home-how-section .home-explore-link h3 { font-size: 14px; }
+  html[lang='en'] .home-how-section .home-explore-link h3 { font-size: 16px; }
   html[lang='en'] .research-page__directions section { grid-template-columns: 48px minmax(0, 1fr); gap: 16px; }
   html[lang='en'] .home-explore-card-heading { width: 92px; }
-  html[lang='en'] .home-how-section .home-explore-card-heading h3 { font-size: 17px; }
-  html[lang='en'] .home-explore-media-card h3 { font-size: 14px; }
+  html[lang='en'] .home-how-section .home-explore-card-heading h3 { font-size: var(--explore-title-size); }
+  html[lang='en'] .home-explore-media-card h3 { font-size: 16px; }
   html[lang='en'] .branch-atlas__pin-label { max-width: 145px; }
 }
 @media (max-width: 359px) {

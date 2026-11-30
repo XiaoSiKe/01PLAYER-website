@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { FiArrowUpRight, FiCheck } from 'react-icons/fi';
 import PublicPlayer from './account/PublicPlayer';
 import SiteBackground from '../components/SiteBackground';
-import SiteNavigation from '../components/SiteNavigation';
+import SiteNavigation, { SiteReturn } from '../components/SiteNavigation';
 import useMediaQuery from '../components/useMediaQuery';
 import { communityApi as api, communityLink as link } from './api';
-import { Button, DetailBack, Empty, Field, Form, Frame, Heading, RecruitmentInfo, Source } from './CommunityUi';
+import { Button, Empty, Field, Form, Frame, Heading, RecruitmentActions, RecruitmentInfo, Source } from './CommunityUi';
 import RegistrationForm, { RegistrationList, RegistrationReceipt } from './players/Registration';
 import { nextCalendarChange } from './players/events';
 import { AccountHeading, AccountReturn, LoginForm, PlayerProfileSettings, PlayerSpace } from './account/AccountForms';
@@ -40,8 +40,8 @@ async function loadSession(knownSession, eventId) {
   return { ...session, eventReceiptId: registrations.find(row => row.eventId === eventId)?.id ?? null };
 }
 
-function RecordGroup({ title, empty, children, showTitle = true }) {
-  return <Frame as="section" className={`player-space-card player-record-group${showTitle ? '' : ' player-record-group--plain'}`} aria-label={title} radius={16} flush>
+function RecordGroup({ title, empty, children, showTitle = true, className = '' }) {
+  return <Frame as="section" className={`player-space-card player-record-group${showTitle ? '' : ' player-record-group--plain'}${className ? ` ${className}` : ''}`} aria-label={title} radius={16} flush>
     {showTitle && <h3>{title}</h3>}
     {children.length ? <ul>{children}</ul> : <p className="player-record-empty">{empty}</p>}
   </Frame>;
@@ -73,8 +73,8 @@ function PlayerAccount({ section, submitted, revision, user, back, tab, notice, 
     return () => controller.abort();
   }, [tab, retry, revision]);
   let content;
-  if (!recordsOpen && !collectionTab) content = returnAction => <PlayerProfileSettings user={user} back={back} section={section} mode={tab} notice={notice}
-    onSaved={onSaved} onLogout={onLogout} returnAction={returnAction} />;
+  if (!recordsOpen && !collectionTab) content = <PlayerProfileSettings user={user} back={back} section={section} mode={tab} notice={notice}
+    onSaved={onSaved} onLogout={onLogout} />;
   else if (error) content = <Frame className="player-space-card" radius={16} flush>
     <p role="alert">{error}</p><Button onClick={() => setRetry(value => value + 1)}>重试</Button>
   </Frame>;
@@ -120,19 +120,26 @@ function PlayerSpaceRecords({ submitted, result, spaceUrl }) {
                   <h4>{name || '历史活动'}</h4>
                   <span>{registrationStatuses[row.status] || '状态待确认'}</span>
                 </div>
-                <p className="player-record-registration-id">报名编号：{row.id}</p>
               </div>
               {name && <FiArrowUpRight aria-hidden="true" />}
             </RecordItem>
           </li>;
         })}
       </RecordGroup>
+      <RecordGroup title="我的招募" className="player-record-group--recruitments" empty="还没有发布组队招募。">
+        {(mine.recruitments || []).map(team => <li key={team.id}>
+          <RecordItem as="a" href={linkWithSource(link('players', { event: team.eventId, recruit: team.id }), spaceUrl)}>
+            <div><h4>{team.title || team.projectName || '组队招募'}</h4><p>{eventNames.get(team.eventId) || '历史活动'}</p></div>
+            <FiArrowUpRight aria-hidden="true" />
+          </RecordItem>
+        </li>)}
+      </RecordGroup>
     </div>
   </section>;
 }
 function RecruitmentFields({ value }) { return <fieldset><legend>招募信息</legend><Field label="希望招募的伙伴" name="roles" defaultValue={value?.roles} required maxLength={1500} placeholder="例如：1 位前端开发、1 位产品设计伙伴" /><Field label="参与内容" name="work" defaultValue={value?.work} multiline required maxLength={1500} /><Field label="具体要求" name="requirements" defaultValue={value?.requirements} multiline required maxLength={1500} /><Field label="公开联系方式" name="contact" defaultValue={value?.contact} required maxLength={1500} /><p className="community-muted">联系方式将公开展示，请填写你愿意公开的联系渠道。</p></fieldset>; }
 const recruitFrom = values => ({ roles: values.roles, work: values.work, requirements: values.requirements, contact: values.contact });
-function ProjectForm({ event, events, existing, user, onComplete, back }) {
+function ProjectForm({ event, events, existing, user, onComplete, back, mobile }) {
   const draftKey = `community-draft-${user.id}-${existing?.id || event?.id || 'independent'}`;
   const [draft] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey) || 'null'); }
@@ -154,7 +161,8 @@ function ProjectForm({ event, events, existing, user, onComplete, back }) {
   }
 
   return <div className="community-narrow"><Frame>
-    <div className="community-page-return"><AccountReturn href={back} /></div>
+    {mobile ? <Button className="community-editor-tickets" shineOnInteraction href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</Button>
+      : <div className="community-page-return"><AccountReturn href={back} /></div>}
     <Form draftKey={draftKey} submit="提交审核" onSubmit={submitProject}>
     {!existing && <fieldset className="project-submission-source">
       <legend>投稿类型</legend>
@@ -203,6 +211,10 @@ export default function CommunityPage({ section, Listing, Detail }) {
   const accountView = spaceView || view === 'login';
   const isProtected = accountView || ['publish','team','review'].includes(view);
   const isListing = !view && !eventId && !projectId;
+  const galleryDetail = !view && Boolean(eventId || projectId);
+  const recruitmentDetail = section === 'players' && galleryDetail && query.has('recruit');
+  const activityDetail = section === 'players' && galleryDetail && !query.has('recruit');
+  const projectDetail = section === 'plaza' && galleryDetail;
   const load = async (knownSession) => {
     const ticket = ++requestVersion.current;
     const commit = payload => {
@@ -261,6 +273,10 @@ export default function CommunityPage({ section, Listing, Detail }) {
   useEffect(() => {
     if(!data)return;
     return watchSession(data.user,isProtected,session=>{
+      if (data.user?.id === session.user?.id && data.user?.role === session.user?.role) {
+        setData(current => current ? { ...current, user: session.user } : current);
+        return;
+      }
       setData(null);
       setError('');
       setNotice('');
@@ -298,14 +314,14 @@ export default function CommunityPage({ section, Listing, Detail }) {
     };
   }, [section, view, data, calendarTime]);
   const event = data?.events.find(e => e.id === eventId), user = data?.user;
-  const showLogin = isProtected && !user;
+  const showLogin = isProtected && !user && (view === 'login' || data !== null);
   const register = query.get('mode') === 'signup';
   const sectionTitle = section === 'players' ? '玩家计划' : '共创广场';
-  const registrationTitle = { register: '活动报名', receipt: '报名票根', tickets: '我的报名' }[view];
+  const registrationTitle = { register: mobile ? '报名' : '活动报名', receipt: '报名票根', tickets: '我的报名' }[view];
   const headerTitle = registrationTitle || (showLogin && (data || view === 'login') ? (register ? '注册账号' : '登陆账号')
     : accountView ? '玩家空间'
-    : view === 'publish' ? (query.get('edit') ? '修改项目' : eventId ? '提交本场作品' : '发布你的项目')
-    : view === 'team' ? '发布组队招募'
+    : view === 'publish' ? (query.get('edit') ? '修改项目' : eventId ? (mobile ? '提交作品' : '提交本场作品') : mobile ? '发布项目' : '发布你的项目')
+    : view === 'team' ? (mobile ? '发布招募' : '发布组队招募')
     : view === 'player' ? '玩家主页'
     : view === 'review' ? '作品审核' : sectionTitle);
   useEffect(() => { document.title = `${headerTitle} · 零一玩家`; }, [headerTitle]);
@@ -408,7 +424,7 @@ export default function CommunityPage({ section, Listing, Detail }) {
       announceSessionChange();
     }} />;
   else if (eventId && !event && !['publish','team','register','receipt','tickets'].includes(view)) content = <div className="event-detail-meta">
-    <p>没有找到这场活动。</p><DetailBack href={link('players',listFilters('players',query))} inline>返回</DetailBack>
+    <p>没有找到这场活动。</p>
   </div>;
   else if (view === 'publish') {
     const existing = query.get('edit') ? data.mine.projects.find(p => p.id === query.get('edit')) : null;
@@ -417,13 +433,14 @@ export default function CommunityPage({ section, Listing, Detail }) {
       (!existing && eventId && !event && '没有找到这场活动。') ||
       (!existing && event && !acceptsProjectSubmissions(event) && '本场暂未开放作品提交。');
     content = blocked ? <div className="community-narrow">
-      <div className="community-page-return"><AccountReturn href={backUrl} /></div><Empty>{blocked}</Empty>
-    </div> : <ProjectForm key={user.id+':'+(existing?.id || event?.id || 'new')} event={projectEvent} events={data.events} existing={existing} user={user} back={backUrl} onComplete={project => location.assign(link(section, { view: 'account', submitted: project.id }))} />;
+      {!mobile && <div className="community-page-return"><AccountReturn href={backUrl} /></div>}<Empty>{blocked}</Empty>
+    </div> : <ProjectForm key={user.id+':'+(existing?.id || event?.id || 'new')} event={projectEvent} events={data.events} existing={existing} user={user} back={backUrl} mobile={mobile} onComplete={project => location.assign(link(section, { view: 'account', submitted: project.id }))} />;
   } else if (view === 'team') {
     content = <div className="community-narrow recruitment-editor">
       {acceptsRecruitment(event) ? <>
         <Frame>
-          {data.mine.projects.length ? <Form key={user.id} submit="发布招募" secondaryAction={<AccountReturn href={backUrl} />}
+          {mobile && <Button className="community-editor-tickets" shineOnInteraction href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</Button>}
+          {data.mine.projects.length ? <Form key={user.id} submit="发布招募" secondaryAction={!mobile && <AccountReturn href={backUrl} />}
             onSubmit={async values => {
             await api('recruitments', { ...values, eventId, recruitment: recruitFrom(values) }, user.id);
             const filters = listFilters('players', new URL(backUrl, location.origin).searchParams);
@@ -439,16 +456,15 @@ export default function CommunityPage({ section, Listing, Detail }) {
             <Field label="招募标题" name="title" required maxLength={100} />
             <Field label="项目简介" name="description" multiline required maxLength={30} placeholder="用不超过 30 个字介绍项目" />
             <RecruitmentFields />
-          </Form> : <><div className="community-page-return"><AccountReturn href={backUrl} /></div><Empty>先发布一个项目，再为它寻找队友。<Button href={link('plaza', { view: 'publish' })}>创建我的项目</Button></Empty></>}
+          </Form> : <>{!mobile && <div className="community-page-return"><AccountReturn href={backUrl} /></div>}<Empty>先发布一个项目，再为它寻找队友。<Button href={link('plaza', { view: 'publish' })}>创建我的项目</Button></Empty></>}
         </Frame>
-      </> : <><div className="community-page-return"><AccountReturn href={backUrl} /></div><Empty>{eventId && !event ? '没有找到这场活动。' : '本场暂不接受组队招募。'}</Empty></>}
+      </> : <>{!mobile && <div className="community-page-return"><AccountReturn href={backUrl} /></div>}<Empty>{eventId && !event ? '没有找到这场活动。' : '本场暂不接受组队招募。'}</Empty></>}
     </div>;
   } else if (view === 'player') {
-    content = <PublicPlayer profile={data.profile} events={data.events} back={backUrl} />;
+    content = <PublicPlayer profile={data.profile} events={data.events} mobile={mobile} />;
   } else if (view === 'register') {
-    const back = <DetailBack href={event ? backUrl : link('players', listFilters('players',query))} inline>返回</DetailBack>;
     content = event ? <RegistrationForm key={event.id} event={event} user={user} existingReceiptId={data.eventReceiptId} />
-      : <div className="event-detail-meta"><p>{eventId ? '没有找到这场活动。' : '请选择想报名的活动。'}</p>{back}</div>;
+      : <div className="event-detail-meta"><p>{eventId ? '没有找到这场活动。' : '请选择想报名的活动。'}</p></div>;
   } else if (view === 'receipt') {
     content = <RegistrationReceipt key={query.get('receipt')} id={query.get('receipt')} event={event} user={user} />;
   } else if (view === 'tickets') {
@@ -469,13 +485,30 @@ export default function CommunityPage({ section, Listing, Detail }) {
   } else {
     content = <Listing data={data} isReactionPending={isReactionPending} reactToProject={reactToProject} />;
   }
-  const galleryDetail = !view && Boolean(eventId || projectId);
-  return <div className={`community-page community-page--${section} ${showLogin ? 'community-page--account-access' : 'community-page--branded'}${isListing ? ' community-page--listing' : ''}${view === 'tickets' ? ' community-page--tickets' : ''}${view === 'receipt' ? ' community-page--receipt' : ''}${galleryDetail ? ' community-page--detail' : ''}`}>
+  const recruitmentBack = recruitmentDetail && returnDestination(query.get('from'),
+    link('players', { event: eventId, ...listFilters('players', query) }) + '#event-teams', pageLocation());
+  const navTickets = <Button size="sm" shineOnInteraction className={`nav-control site-tickets-link${isListing ? ' site-tickets-link--listing' : ''}`} href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</Button>;
+  const headerReturn = spaceView && !showLogin ? (tab === 'records'
+    ? <SiteReturn href={backUrl} /> : <SiteReturn onBack={() => changeTab('records')} />)
+    : view === 'register' ? (mobile ? <div className="registration-header-actions">{navTickets}<SiteReturn href={backUrl} /></div> : <SiteReturn href={backUrl} />)
+    : mobile && ['team', 'publish'].includes(view) && !showLogin ? <SiteReturn href={backUrl} />
+    : recruitmentDetail ? <RecruitmentActions mobile={mobile}
+      team={data?.recruitments.find(team => team.eventId === eventId && team.id === query.get('recruit'))}
+      back={recruitmentBack} returnControl={mobile ? <SiteReturn href={recruitmentBack} /> : undefined} />
+    : projectDetail
+      ? <SiteReturn href={returnDestination(query.get('from'), link('plaza', listFilters('plaza', query)), pageLocation())} />
+    : activityDetail ? <SiteReturn href={returnDestination(query.get('from'), link('players', listFilters('players', query)), pageLocation())} /> : undefined;
+  return <div className={`community-page community-page--${section} ${showLogin ? 'community-page--account-access' : 'community-page--branded'}${isListing ? ' community-page--listing' : ''}${view === 'register' ? ' community-page--register' : ''}${view === 'tickets' ? ' community-page--tickets' : ''}${view === 'receipt' ? ' community-page--receipt' : ''}${galleryDetail ? ' community-page--detail' : ''}${activityDetail ? ' community-page--event-detail' : ''}${recruitmentDetail ? ' community-page--recruitment-detail' : ''}${spaceView ? ' community-page--player-space' : ''}${view === 'player' ? ' community-page--public-player' : ''}`}>
     <a className="skip-link" href="#community-main">跳到主要内容</a>
     <SiteBackground />
-    <SiteNavigation standalone mobileDetail textOnly={showLogin} accountUser={user || null} accountSection={section} accountSource={accountView ? backUrl : undefined}
-      backHref={view === 'tickets' ? '/players' : mobile && view === 'player' ? backUrl : isListing ? '/' : undefined}
-      headerTools={section === 'players' && !showLogin && view !== 'tickets' && !(mobile && view === 'player') ? <Button size="sm" shineOnInteraction className={`nav-control site-tickets-link${isListing ? ' site-tickets-link--listing' : ''}`} href={linkWithSource(link('players', {view:'tickets'}))}>我的报名</Button> : undefined}
+    <SiteNavigation standalone mobileDetail textOnly={showLogin} accountUser={user || null} accountLoading={data === null} accountSection={section} accountSource={accountView ? backUrl : undefined}
+      headerReturn={headerReturn}
+      backHref={view === 'tickets' ? '/players' : view === 'player' ? backUrl : isListing ? '/' : undefined}
+      headerTools={!mobile && spaceView && !showLogin && tab === 'records' ? <div className="player-space-nav-actions">
+        <Button size="sm" className="nav-control" shineOnInteraction href={accountLink('publish', pageLocation(), section)}>发布项目</Button>
+        <Button size="sm" className="nav-control" shineOnInteraction href={link('players')}>参与活动</Button>
+        {section === 'players' && navTickets}
+      </div> : section === 'players' && !showLogin && view !== 'tickets' && !activityDetail && !(mobile && (view === 'register' || view === 'player' || view === 'team' || view === 'publish' || recruitmentDetail || spaceView)) ? navTickets : undefined}
       headerBrand={showLogin ? undefined : <AccountHeading title={headerTitle} as={isProtected || isListing || view === 'tickets' ? 'h1' : 'span'} />} />
     <div className="community-shell">
       <main id="community-main" tabIndex={-1}>
