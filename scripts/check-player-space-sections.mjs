@@ -17,13 +17,26 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/api/community/**', route => {
       const path = new URL(route.request().url()).pathname.split('/api/community/')[1];
-      return route.fulfill({ json: path === 'session' ? { user, demo: true, eventReceiptId: null } : path === 'mine' ? mine : path === 'projects' ? projects : path === 'events' ? [event] : path === 'events/' + event.id ? event : path === 'recruitments' ? mine.recruitments : [] });
+      return route.fulfill({ json: path === 'session' ? { user, demo: true, eventReceiptId: null } : path === 'mine' ? mine : path === 'projects' ? projects : path === 'projects/mine-project' ? { ...mine.projects[0], ownerId: user.id, author: user.name, description: '我的项目介绍', showcaseImages: [] } : path === 'events' ? [event] : path === 'events/' + event.id ? event : path === 'recruitments' ? mine.recruitments : [] });
     });
     const source = '/players?category=salon';
     await page.goto(origin + '/plaza?view=account&from=' + encodeURIComponent(source));
     await page.getByRole('heading', { name: '我的项目', exact: true }).waitFor();
     await page.getByRole('heading', { name: '我的招募', exact: true }).waitFor();
     assert.equal(await page.locator('.player-record-registration-id').count(), 0);
+    const accountAddress = new URL(page.url()).pathname + new URL(page.url()).search;
+    for (const [name, detail, back] of [
+      ['我的项目', '.project-detail-main', '.site-nav-return'],
+      ['我的报名', '.registration-ticket', '.registration-receipt-status .discovery-detail-back'],
+      ['我的招募', '.recruitment-detail-heading', '.site-nav-return, .recruitment-detail-actions .detail-return-link'],
+    ]) {
+      await page.getByRole('region', { name, exact: true }).getByRole('link').click();
+      await page.locator(detail).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('from'), accountAddress);
+      await page.locator(back).click();
+      await page.waitForURL(url => url.pathname + url.search === accountAddress);
+      await page.getByRole('heading', { name: '我的招募', exact: true }).waitFor();
+    }
     const sidebar = page.getByRole('complementary', { name: '玩家信息' });
     assert.deepEqual(await sidebar.locator('.player-space-shortcuts button').allTextContents(), ['我的收藏','我的喜欢','玩家资料','账号设置']);
     if (width <= 760) {

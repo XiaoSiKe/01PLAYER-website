@@ -54,7 +54,7 @@ function RecordItem({ as, href, children }) {
 function PlayerAccount({ section, submitted, revision, user, back, tab, notice, onTabChange, onSaved, onLogout, ...spaceProps }) {
   const recordsOpen = tab === 'records';
   const collectionTab = tab === 'saved' || tab === 'liked';
-  const spaceUrl = safeSitePath(pageLocation());
+  const spaceUrl = pageLocation();
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -81,7 +81,7 @@ function PlayerAccount({ section, submitted, revision, user, back, tab, notice, 
   else if (!result || result.tab !== tab) content = <Frame className="player-space-card" radius={16} role="status" flush>{collectionTab ? '正在加载项目…' : '正在加载参与记录…'}</Frame>;
   else if (collectionTab) content = <RecordGroup showTitle={false} title={tab === 'liked' ? '我的喜欢' : '我的收藏'} empty={tab === 'liked' ? '还没有喜欢的项目。' : '还没有收藏项目。'}>
     {result.projects.filter(project => project[tab === 'liked' ? 'liked' : 'saved']).map(project => <li key={project.id}>
-      <RecordItem as="a" href={link('plaza', {project:project.id,from:spaceUrl})}><div><h4>{project.name}</h4><p>{project.author}</p></div><FiArrowUpRight aria-hidden="true" /></RecordItem>
+      <RecordItem as="a" href={linkWithSource(link('plaza', { project: project.id }), spaceUrl)}><div><h4>{project.name}</h4><p>{project.author}</p></div><FiArrowUpRight aria-hidden="true" /></RecordItem>
     </li>)}
   </RecordGroup>;
   else content = <PlayerSpaceRecords submitted={submitted} result={result} spaceUrl={spaceUrl} />;
@@ -97,7 +97,7 @@ function PlayerSpaceRecords({ submitted, result, spaceUrl }) {
     <div className="player-space-records">
       <RecordGroup title="我的项目" empty="还没有项目，发布你的第一个想法吧。">
         {mine.projects.map(project => <li key={project.id}>
-          <RecordItem as="a" href={link('plaza', { project: project.id, from: spaceUrl })}>
+          <RecordItem as="a" href={linkWithSource(link('plaza', { project: project.id }), spaceUrl)}>
             <div>
               <div className="player-record-title">
                 <h4>{project.name}</h4>
