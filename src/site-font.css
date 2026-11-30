@@ -3,3 +3,12 @@
     Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
+@media (max-width: 760px) {
+  :root {
+    --mobile-header-control-height: 44px;
+    --mobile-header-control-font: 16px;
+    --mobile-header-icon: 18px;
+    --mobile-header-title: 22px;
+    --mobile-header-brand: 96px;
+  }
+}

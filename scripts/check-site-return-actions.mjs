@@ -14,6 +14,11 @@ try {
       const back = page.locator('.site-nav-return');
       await back.waitFor();
       const a = await back.boundingBox(), nav = await page.locator('.sm-toggle').boundingBox();
+      if (width <= 760) {
+        const sizes = await page.locator('.staggered-menu-header :is(.nav-control,.sm-toggle)').evaluateAll(nodes =>
+          nodes.filter(el => el.offsetWidth).map(el => [el.offsetHeight, getComputedStyle(el).fontSize]));
+        assert.ok(sizes.every(([height, font]) => height >= 44 && font === '16px'), JSON.stringify({ path, sizes }));
+      }
       if (path.includes('view=tickets')) {
         await page.locator('.web-registration').waitFor();
         assert.equal(await page.getByRole('heading',{name:'我的报名',exact:true,level:1}).count(),1);
@@ -21,17 +26,17 @@ try {
         assert.equal(await page.getByRole('main').getByRole('link',{name:'返回',exact:true}).count(),0);
       }
       if (width > 760) {
-        assert.ok(a.y >= nav.y + nav.height + 6);
-        assert.ok(Math.abs(a.x + a.width - nav.x - nav.width) < 1);
+        assert.ok(a.x + a.width <= nav.x);
+        assert.ok(Math.abs(a.y + a.height / 2 - nav.y - nav.height / 2) < 2);
         if(path.startsWith('/players')||path==='/plaza') {
           assert.ok(a.width>=88 && a.height>=48);
           const topControl=await page.locator('.site-account-link').boundingBox();
           assert.ok(Math.abs(a.height-topControl.height)<1);
         }
       } else if (path.includes('time-machine')) {
-        const catalog = await page.locator('.tm-catalog-toggle').boundingBox();
-        assert.ok(a.x >= catalog.x + catalog.width);
-        assert.ok(Math.abs(a.y - catalog.y) < 4);
+        assert.equal(await page.getByRole('button', { name: '目录', exact: true }).count(), 1);
+        assert.ok(a.x + a.width <= nav.x);
+        assert.ok(Math.abs(a.y - nav.y) < 4);
       } else assert.ok(a.x + a.width <= nav.x);
       assert.equal(await back.getAttribute('href'), source);
       await back.click();
@@ -63,8 +68,12 @@ try {
         assert.equal(await bodyReturn.isVisible(), false);
         await back.click();
       } else {
-        assert.equal(await page.locator('.site-nav-return').count(), 0);
-        await bodyReturn.getByRole('link', { name: '返回', exact: true }).click();
+        const control = page.locator('.site-nav-return');
+        assert.equal(await control.count(), 1);
+        assert.equal(await bodyReturn.count(), 0);
+        const button = await control.boundingBox(), nav = await page.locator('.sm-toggle').boundingBox();
+        assert.ok(button.x + button.width <= nav.x && Math.abs(button.y + button.height / 2 - nav.y - nav.height / 2) < 2);
+        await control.click();
       }
       await page.waitForURL(url => url.pathname === '/plaza' && url.searchParams.get('q') === 'AI');
     }

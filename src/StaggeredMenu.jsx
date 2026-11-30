@@ -29,22 +29,28 @@ export const StaggeredMenu = ({
   headerBrand,
   headerActions,
   headerReturn,
+  headerTrailing,
+  embedded = false,
+  menuLabel = MENU_LABEL,
+  renderPanel,
+  showMenu = true,
+  initiallyOpen = false,
   onMenuOpen,
   onMenuClose
 }) => {
   const t = useLanguage()?.t ?? identity;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const panelId = useId();
   const wrapperRef = useRef(null);
   const keyboardOpenRef = useRef(false);
-  const openRef = useRef(false);
+  const openRef = useRef(initiallyOpen);
   const panelRef = useRef(null);
   const preLayersRef = useRef(null);
   const preLayerElsRef = useRef([]);
   const iconRef = useRef(null);
   const textInnerRef = useRef(null);
   const textWrapRef = useRef(null);
-  const [textLines, setTextLines] = useState([MENU_LABEL]);
+  const [textLines, setTextLines] = useState([initiallyOpen ? CLOSE_LABEL : menuLabel]);
 
   const openTlRef = useRef(null);
   const closeTweenRef = useRef(null);
@@ -71,19 +77,24 @@ export const StaggeredMenu = ({
 
       const offscreen = position === 'left' ? -OFFSCREEN_PERCENT : OFFSCREEN_PERCENT;
       gsap.set([panel, ...preLayers], { xPercent: offscreen, opacity: 1 });
+      if (openRef.current) {
+        gsap.set(panel, { xPercent: 0 });
+        gsap.set(preLayers, { opacity: 0 });
+      }
       if (preContainer) {
         gsap.set(preContainer, { xPercent: 0, opacity: 1 });
       }
-      gsap.set(icon, { rotate: 0, transformOrigin: '50% 50%' });
+      gsap.set(icon, { rotate: openRef.current ? 225 : 0, transformOrigin: '50% 50%' });
       gsap.set(textInner, { yPercent: 0 });
       if (toggleBtnRef.current) gsap.set(toggleBtnRef.current, { color: menuButtonColor });
     });
     return () => ctx.revert();
-  }, [menuButtonColor, position]);
+  }, [menuButtonColor, position, showMenu]);
 
   React.useEffect(() => {
     const wrapper = wrapperRef.current;
     const header = wrapper.querySelector('.staggered-menu-header');
+    if (!header) return;
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -188,7 +199,7 @@ export const StaggeredMenu = ({
           rotate: 0,
           duration: 0.675,
           ease: 'power3.out',
-          stagger: { each: 0.064, from: 'start' }
+          stagger: { each: embedded ? Math.min(0.064, 0.38 / Math.max(1, itemEls.length - 1)) : 0.064, from: 'start' }
         },
         itemsStart
       );
@@ -239,7 +250,7 @@ export const StaggeredMenu = ({
 
     openTlRef.current = tl;
     return tl;
-  }, [position]);
+  }, [position, embedded]);
 
   const playOpen = useCallback(() => {
     busyRef.current = true;
@@ -354,8 +365,8 @@ export const StaggeredMenu = ({
     if (!inner) return;
     textCycleAnimRef.current?.kill();
 
-    const currentLabel = opening ? MENU_LABEL : CLOSE_LABEL;
-    const targetLabel = opening ? CLOSE_LABEL : MENU_LABEL;
+    const currentLabel = opening ? menuLabel : CLOSE_LABEL;
+    const targetLabel = opening ? CLOSE_LABEL : menuLabel;
     if (shouldReduceMotion()) {
       setTextLines([targetLabel]);
       gsap.set(inner, { yPercent: 0 });
@@ -365,7 +376,7 @@ export const StaggeredMenu = ({
     const seq = [currentLabel];
     let last = currentLabel;
     for (let i = 0; i < cycles; i++) {
-      last = last === MENU_LABEL ? CLOSE_LABEL : MENU_LABEL;
+      last = last === menuLabel ? CLOSE_LABEL : menuLabel;
       seq.push(last);
     }
     if (last !== targetLabel) seq.push(targetLabel);
@@ -381,7 +392,7 @@ export const StaggeredMenu = ({
       ease: 'power3.inOut',
       onComplete: () => setTextLines([targetLabel])
     });
-  }, []);
+  }, [menuLabel]);
 
   const toggleMenu = useCallback(event => {
     const target = !openRef.current;
@@ -416,6 +427,13 @@ export const StaggeredMenu = ({
   }, [playClose, animateIcon, animateColor, animateText, onMenuClose]);
 
   React.useEffect(() => {
+    if (!showMenu) {
+      closeMenu();
+      setTextLines([menuLabel]);
+    }
+  }, [showMenu, closeMenu, menuLabel]);
+
+  React.useEffect(() => {
     if (!closeOnClickAway || !open) return;
 
     const handleClickOutside = event => {
@@ -448,9 +466,16 @@ export const StaggeredMenu = ({
   }, [open, closeMenu]);
 
   React.useEffect(() => {
+    if (!embedded || !open) return;
+    const handleHashChange = () => closeMenu();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [embedded, open, closeMenu]);
+
+  React.useEffect(() => {
     if (!open) return;
     if (keyboardOpenRef.current) {
-      panelRef.current?.querySelector('a[href]')?.focus({ preventScroll: true });
+      panelRef.current?.querySelector('a[href], button:not([disabled])')?.focus({ preventScroll: true });
       keyboardOpenRef.current = false;
     }
     // This is a navigation disclosure, so Tab can leave it naturally.
@@ -473,7 +498,7 @@ export const StaggeredMenu = ({
     observer.observe(panel);
     measurePanel();
     return () => observer.disconnect();
-  }, []);
+  }, [showMenu]);
 
   React.useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -496,7 +521,7 @@ export const StaggeredMenu = ({
       gsap.set(iconRef.current, { rotate: isOpen ? 225 : 0 });
       gsap.set(textInnerRef.current, { yPercent: 0 });
       gsap.set(toggleBtnRef.current, { color: isOpen && changeMenuColorOnOpen ? openMenuButtonColor : menuButtonColor });
-      setTextLines([isOpen ? CLOSE_LABEL : MENU_LABEL]);
+      setTextLines([isOpen ? CLOSE_LABEL : menuLabel]);
       busyRef.current = false;
     };
     preference.addEventListener('change', settleMotion);
@@ -505,7 +530,33 @@ export const StaggeredMenu = ({
       [openTlRef, closeTweenRef, spinTweenRef, textCycleAnimRef, colorTweenRef, itemEntranceTweenRef]
         .forEach(ref => ref.current?.kill());
     };
-  }, [position, menuButtonColor, openMenuButtonColor, changeMenuColorOnOpen]);
+  }, [position, menuButtonColor, openMenuButtonColor, changeMenuColorOnOpen, menuLabel]);
+
+  const trigger = showMenu && (
+    <button
+      ref={toggleBtnRef}
+      className="sm-toggle"
+      aria-label={t(menuLabel === MENU_LABEL ? (open ? '关闭社区菜单' : '打开社区菜单') : menuLabel)}
+      aria-expanded={open}
+      aria-controls={panelId}
+      onClick={toggleMenu}
+      type="button"
+    >
+      <span ref={textWrapRef} className="sm-toggle-textWrap" aria-hidden="true">
+        <span ref={textInnerRef} className="sm-toggle-textInner">
+          {textLines.map((label, index) => (
+            <span className="sm-toggle-line" key={index}>
+              {label === MENU_LABEL ? <><span className="sm-menu-label-full">{t(label)}</span><span className="sm-menu-label-short">{t('导航')}</span></> : t(label)}
+            </span>
+          ))}
+        </span>
+      </span>
+      <span ref={iconRef} className="sm-icon" aria-hidden="true">
+        <span className="sm-icon-line" />
+        <span className="sm-icon-line sm-icon-line-v" />
+      </span>
+    </button>
+  );
 
   return (
     <div
@@ -515,57 +566,38 @@ export const StaggeredMenu = ({
       data-position={position}
       data-open={open || undefined}
     >
-      <div ref={preLayersRef} className="sm-prelayers" aria-hidden="true">
+      {showMenu && <div ref={preLayersRef} className="sm-prelayers" aria-hidden="true">
         {(() => {
           const layers = colors && colors.length ? colors.slice(0, 4) : ['#ffffff', '#8a8a8a', '#000000'];
           return layers.map((color, index) => (
             <div key={index} className="sm-prelayer" style={{ background: color }} />
           ));
         })()}
-      </div>
-      <div className="sm-header-glass" aria-hidden="true" />
-      <header className={`staggered-menu-header${textOnly ? ' staggered-menu-header--text-only' : ''}${headerBrand ? ' staggered-menu-header--branded' : ''}${headerReturn ? ' staggered-menu-header--with-return' : ''}`} aria-label={t("零一玩家导航")}>
-        <a className={headerBrand ? 'sm-branded-entry' : 'sm-logo'} href={logoHref} aria-label={t("返回零一玩家首页顶部")}>
-          {headerBrand || <ClubLogo className="sm-logo-img" />}
-        </a>
-        <div className="sm-header-actions">
-          {!textOnly && (headerBrand ? <div className="sm-brand-controls">{headerActions}</div> : headerActions)}
-          {headerReturn && <div className="sm-header-return">{headerReturn}</div>}
-          <button
-            ref={toggleBtnRef}
-            className="sm-toggle"
-            aria-label={t(open ? '关闭社区菜单' : '打开社区菜单')}
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={toggleMenu}
-            type="button"
-          >
-            <span ref={textWrapRef} className="sm-toggle-textWrap" aria-hidden="true">
-              <span ref={textInnerRef} className="sm-toggle-textInner">
-                {textLines.map((l, i) => (
-                  <span className="sm-toggle-line" key={i}>
-                    {l === MENU_LABEL ? <><span className="sm-menu-label-full">{t(l)}</span><span className="sm-menu-label-short">{t('导航')}</span></> : t(l)}
-                  </span>
-                ))}
-              </span>
-            </span>
-            <span ref={iconRef} className="sm-icon" aria-hidden="true">
-              <span className="sm-icon-line" />
-              <span className="sm-icon-line sm-icon-line-v" />
-            </span>
-          </button>
-        </div>
-      </header>
+      </div>}
+      {embedded ? trigger : <>
+        <div className="sm-header-glass" aria-hidden="true" />
+        <header className={`staggered-menu-header${textOnly ? ' staggered-menu-header--text-only' : ''}${headerBrand ? ' staggered-menu-header--branded' : ''}${headerReturn ? ' staggered-menu-header--with-return' : ''}`} aria-label={t("零一玩家导航")}>
+          <a className={headerBrand ? 'sm-branded-entry' : 'sm-logo'} href={logoHref} aria-label={t("返回零一玩家首页顶部")}>
+            {headerBrand || <ClubLogo className="sm-logo-img" />}
+          </a>
+          <div className="sm-header-actions">
+            {!textOnly && (headerBrand ? <div className="sm-brand-controls">{headerActions}</div> : headerActions)}
+            {headerReturn && <div className="sm-header-return">{headerReturn}</div>}
+            {trigger}
+            {headerTrailing}
+          </div>
+        </header>
+      </>}
 
-      <aside
+      {showMenu && <aside
         id={panelId}
         ref={panelRef}
         className="staggered-menu-panel"
-        aria-label={t("社区导航")}
+        aria-label={t(menuLabel)}
         aria-hidden={!open}
         inert={!open}
       >
-        <div className="sm-panel-inner">
+        {renderPanel ? renderPanel(() => closeMenu(true)) : <div className="sm-panel-inner">
           <ul className="sm-panel-list" role="list" data-numbering={displayItemNumbering || undefined}>
             {items && items.length ? (
               items.map((it, idx) => (
@@ -603,8 +635,8 @@ export const StaggeredMenu = ({
               </ul>
             </div>
           )}
-        </div>
-      </aside>
+        </div>}
+      </aside>}
     </div>
   );
 };

@@ -9,7 +9,7 @@ import { AccountForm, PasswordField } from './AccountForm';
 import { accountLink, announceSessionChange, pageLocation } from './navigation';
 import { AVATAR_EDGE, prepareAvatar } from './profile';
 import useMediaQuery from '../../components/useMediaQuery';
-import { playerIdentityForRole, playerIdentityLabels } from './identity';
+import { playerIdentityForAccount, playerIdentityLabels } from './identity';
 export { AccountHeading } from './AccountAccess';
 
 export function AccountReturn({ href }) {
@@ -72,22 +72,17 @@ export function LoginForm({ title, register, onModeChange, onSuccess, purpose, n
   );
 }
 
-export function PlayerSpace({ user, section, back, continuation, action, onContinue, notice, tab, onTabChange, children }) {
+export function PlayerSpace({ user, section, back, continuation, action, onContinue, notice, tab, onTabChange: showTab, children }) {
   const desktop = useMediaQuery('(min-width: 761px)');
-  const returnInPanel = desktop && (tab === 'profile' || tab === 'settings');
   const shortcuts = useRef(null);
   const heading = useRef(null);
-  const focusAfterTabChange = useRef(false);
+  const previousTab = useRef(tab);
   const recordsOpen = tab === 'records';
   const showPlayerSystem = playerSystemAvailable();
   const canReview = user.role === 'admin';
-  const showTab = next => {
-    focusAfterTabChange.current = true;
-    onTabChange(next);
-  };
   useEffect(() => {
-    if (!focusAfterTabChange.current) return;
-    focusAfterTabChange.current = false;
+    if (previousTab.current === tab) return;
+    previousTab.current = tab;
     window.scrollTo({ top: 0, behavior: 'instant' });
     const target = recordsOpen ? shortcuts.current?.querySelector('button') : heading.current;
     target?.focus({ preventScroll: true });
@@ -102,7 +97,7 @@ export function PlayerSpace({ user, section, back, continuation, action, onConti
             <div>
               <h2>{user.name}</h2>
               <p>
-                <span>{playerIdentityLabels[playerIdentityForRole(user.role)]}</span>
+                <span>{playerIdentityLabels[playerIdentityForAccount(user)]}</span>
                 {user.university && <> · <span>{user.university}</span></>}
               </p>
             </div>
@@ -130,7 +125,7 @@ export function PlayerSpace({ user, section, back, continuation, action, onConti
       <div className="player-space-content">
         <div className="player-space-toolbar">
           <h2 ref={heading} tabIndex={-1}>{{records:'参与记录',profile:'玩家资料',settings:'账号设置',saved:'我的收藏',liked:'我的喜欢'}[tab]}</h2>
-          {recordsOpen ? (
+          {recordsOpen && !desktop && (
             <div className="player-space-actions">
               <div className="hero-entry">
                 <SpecularButton className="hero-button" href={accountLink('publish', pageLocation(), section)}>发布项目</SpecularButton>
@@ -138,35 +133,25 @@ export function PlayerSpace({ user, section, back, continuation, action, onConti
               <div className="hero-entry">
                 <SpecularButton className="hero-button" href={link('players')}>参与活动</SpecularButton>
               </div>
-              <Button className="player-settings-action" size="sm" shineOnInteraction href={back}>返回</Button>
-            </div>
-          ) : !returnInPanel && (
-            <div className="player-space-actions">
-              <Button className="player-settings-action" size="sm" shineOnInteraction onClick={() => showTab('records')}>
-                <FiArrowLeft aria-hidden="true" />返回
-              </Button>
             </div>
           )}
         </div>
         {notice && <p className="community-feedback" role="status">{notice}</p>}
-        {typeof children === 'function' ? children(returnInPanel ? <Button className="player-settings-action" size="sm" shineOnInteraction onClick={() => showTab('records')}>
-          <FiArrowLeft aria-hidden="true" />返回
-        </Button> : null) : children}
+        {children}
       </div>
     </div>
   );
 }
 
-export function PlayerProfileSettings({ user, back, section, mode = 'profile', notice, onSaved, onLogout, returnAction }) {
+export function PlayerProfileSettings({ user, back, section, mode = 'profile', notice, onSaved, onLogout }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState('');
   return (
     <div className="player-space-settings">
-      {mode === 'profile' ? <EditProfile user={user} onSaved={onSaved} notice={notice} returnAction={returnAction} /> : <Frame as="section" className="player-space-card player-account-settings" radius={16} flush
+      {mode === 'profile' ? <EditProfile user={user} onSaved={onSaved} notice={notice} /> : <Frame as="section" className="player-space-card player-account-settings" radius={16} flush
         aria-labelledby="player-account-settings-heading">
         <div className="player-settings-heading">
           <h3 id="player-account-settings-heading">账号设置</h3>
-          {returnAction}
         </div>
         <h4 className="player-password-heading">修改密码</h4>
         <ChangePassword user={user} back={back} section={section} />
@@ -229,7 +214,7 @@ function ChangePassword({ user, back, section }) {
   );
 }
 
-function EditProfile({ user, onSaved, notice, returnAction }) {
+function EditProfile({ user, onSaved, notice }) {
   const [avatar, setAvatar] = useState(undefined);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState('');
@@ -239,7 +224,6 @@ function EditProfile({ user, onSaved, notice, returnAction }) {
       aria-labelledby="player-profile-edit-heading">
       <div className="player-settings-heading">
         <h3 id="player-profile-edit-heading">头像与资料</h3>
-        {returnAction}
       </div>
       <AccountForm shineOnInteraction submit="保存资料" pending="正在保存…" disabled={preparing}
         onSubmit={async ({ name, university, publicContact }) => {

@@ -1,6 +1,7 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import ChoiceMenu from '../components/ChoiceMenu';
-import SiteNavigation, { SiteReturn } from '../components/SiteNavigation';
+import SiteNavigation, { MENU_COLORS } from '../components/SiteNavigation';
+import StaggeredMenu from '../StaggeredMenu';
 import useMediaQuery from '../components/useMediaQuery';
 import SpecularButton from '../SpecularButton';
 import { imageDimensions, imageSource } from '../components/imageSource';
@@ -16,6 +17,22 @@ import { eventCategories } from '../../server/event-categories.mjs';
 import './time-machine.css';
 
 const archiveCategories = { ...categories, ...archiveModules };
+
+function ArchiveDirectory({ activeCategory, planSelected, onSelect, animated = false }) {
+  const label = text => animated ? <span className="sm-panel-itemLabel">{text}</span> : text;
+  return <ul className="tm-directory-list" aria-label="影像分类">
+    {Object.entries(archiveModules).map(([id, name]) => <li key={id}>
+      <button type="button" aria-current={(id === 'plan' ? planSelected : activeCategory === id) ? 'true' : undefined}
+        onClick={() => onSelect(id)}>{label(name)}</button>
+      {id === 'plan' && <ul className="tm-directory-types" aria-label="玩家计划分类">
+        {Object.entries(eventCategories).map(([type, name]) => <li key={type}>
+          <button type="button" aria-current={activeCategory === type ? 'true' : undefined}
+            onClick={() => onSelect(type)}>{label(name)}</button>
+        </li>)}
+      </ul>}
+    </li>)}
+  </ul>;
+}
 
 export default function TimeMachinePage() {
   const { t } = useLanguage();
@@ -39,13 +56,15 @@ export default function TimeMachinePage() {
   const activeAlbum = publishedAlbum || historicalTimeMachineAlbums.find(album => album.eventId === eventId);
   const activeCategory = activeAlbum ? category !== 'all' && archiveAlbumMatches(activeAlbum,category) ? category : archivePhotoCategory(activeAlbum) : category;
   const planSelected = activeCategory === 'plan' || Object.hasOwn(eventCategories,activeCategory);
-  const categoryLabel = planSelected ? archiveModules.plan : activeCategory === 'all' ? null : archiveModules[activeCategory];
+  const categoryLabel = activeCategory === 'all' ? null
+    : planSelected && !mobile ? archiveModules.plan : archiveCategories[activeCategory];
   const categoryAlbums = useMemo(() => [...albums, ...historicalTimeMachineAlbums]
     .filter(album => archiveAlbumMatches(album,activeCategory)), [albums, activeCategory]);
-  const sessionOptions = useMemo(() => [{ id: '', label: '全部场次' }, ...categoryAlbums.map(album => ({
+  const sessionAllLabel = mobile && Object.hasOwn(eventCategories, activeCategory) ? '全部' + eventCategories[activeCategory] : '全部场次';
+  const sessionOptions = useMemo(() => [{ id: '', label: sessionAllLabel }, ...categoryAlbums.map(album => ({
     id: album.eventId,
     label: album.name + (album.example ? '（示例）' : ''),
-  }))], [categoryAlbums]);
+  }))], [categoryAlbums, sessionAllLabel]);
 
   function positionArchive() {
     const bounds = archiveAnchor.current.getBoundingClientRect();
@@ -100,13 +119,14 @@ export default function TimeMachinePage() {
     document.title = `${title} · 零一玩家`;
   }, [title]);
   useEffect(() => {
+    if (mobile) return;
     if (new URLSearchParams(location.search).get('view') === 'archive') openArchive();
-    const reposition = () => { if (archive.current.open) positionArchive(); };
+    const reposition = () => { if (archive.current?.open) positionArchive(); };
     window.addEventListener('resize', reposition);
     return () => window.removeEventListener('resize', reposition);
-  }, []);
+  }, [mobile]);
   function selectGallery(nextCategory, nextEventId = '') {
-    if (archive.current.open) archive.current.close();
+    if (archive.current?.open) archive.current.close();
     const address = new URL(location.href);
     if (nextCategory === 'all') address.searchParams.delete('category');
     else address.searchParams.set('category', nextCategory);
@@ -145,40 +165,34 @@ export default function TimeMachinePage() {
       };
     });
   }, [items, historicalEdits]);
+  const archiveProps = { activeCategory, planSelected };
+  const catalog = (!mobile || categoryLabel) && <div className="tm-catalog-controls">
+    {categoryLabel && <ChoiceMenu compact openBelow className="tm-session-select" label="选择场次" options={sessionOptions}
+      value={categoryAlbums.some(album => album.eventId === eventId) ? eventId : ''}
+      onChange={id => selectGallery(activeCategory, id)} />}
+    {!mobile && <SpecularButton ref={archiveAnchor} size="sm" staticShine className="nav-control tm-catalog-toggle" aria-haspopup="dialog" title="影像目录"
+      onClick={openArchive}>{categoryLabel || '影像目录'}</SpecularButton>}
+  </div>;
   return <div className="time-machine time-machine--immersive">
-    <SiteNavigation standalone mobileDetail headerBrand={<AccountHeading title={title} />} backHref={mobile ? undefined : '/#directions'}
-      headerTools={<div className="tm-catalog-controls">
-        {categoryLabel && <ChoiceMenu compact openBelow className="tm-session-select" label="选择场次" options={sessionOptions}
-          value={categoryAlbums.some(album => album.eventId === eventId) ? eventId : ''}
-          onChange={id => selectGallery(activeCategory, id)} />}
-        <SpecularButton ref={archiveAnchor} size="sm" staticShine className="nav-control tm-catalog-toggle" aria-haspopup="dialog" title="影像目录"
-          onClick={openArchive}>{categoryLabel || '影像目录'}</SpecularButton>
-        {mobile && <SiteReturn fallback="/#directions" className="tm-mobile-return" />}
-      </div>} />
+    <SiteNavigation standalone mobileDetail showMenu={!mobile} headerBrand={<AccountHeading title={title} />} backHref="/#directions"
+      headerTools={catalog} headerTrailing={mobile ? <StaggeredMenu embedded className="tm-mobile-directory" menuLabel="目录"
+        colors={MENU_COLORS} menuButtonColor="var(--site-ink)" changeMenuColorOnOpen={false}
+        initiallyOpen={new URLSearchParams(location.search).get('view') === 'archive'}
+        renderPanel={close => <ArchiveDirectory {...archiveProps} animated onSelect={id => { close(); selectGallery(id); }} />}
+      /> : undefined} />
     <a className="skip-link" href="#time-machine-main">跳到照片墙</a>
     <main id="time-machine-main" tabIndex={-1}>
-      {galleryItems.length > 0 ? <PhantomGallery items={galleryItems} tileScale={activeAlbum ? 1.3 : mobile && activeCategory === 'all' ? .85 : 1} bright={mobile} />
+      {galleryItems.length > 0 ? <PhantomGallery items={galleryItems} tileScale={activeAlbum ? 1.3 : 1} mobile={mobile} />
         : <p className="tm-wall-status" role="status">{loading ? '正在加载影像…' : error || (activeAlbum ? '本场暂无影像。' : '没有找到公开的活动影像。')}</p>}
       {admin && publishedAlbum && <div className="tm-event-controls">
         <SpecularButton size="sm" aria-haspopup="dialog"
           onClick={() => management.current.showModal()}>添加本场照片</SpecularButton>
       </div>}
     </main>
-    <dialog ref={archive} className="tm-archive-menu" aria-label="影像目录"
+    {!mobile && <dialog ref={archive} className="tm-archive-menu" aria-label="影像目录"
       onClick={event => { if (event.currentTarget === event.target) archive.current.close(); }}>
-      <ul className="tm-directory-list" aria-label="影像分类">
-        {Object.entries(archiveModules).map(([id, label]) => <li key={id}>
-          <button type="button" aria-current={(id === 'plan' ? planSelected : activeCategory === id) ? 'true' : undefined}
-            onClick={() => selectGallery(id)}>{label}</button>
-          {id === 'plan' && <ul className="tm-directory-types" aria-label="玩家计划分类">
-            {Object.entries(eventCategories).map(([type,label]) => <li key={type}>
-              <button type="button" aria-current={activeCategory === type ? 'true' : undefined}
-                onClick={() => selectGallery(type)}>{label}</button>
-            </li>)}
-          </ul>}
-        </li>)}
-      </ul>
-    </dialog>
+      <ArchiveDirectory {...archiveProps} onSelect={selectGallery} />
+    </dialog>}
     {admin && publishedAlbum && <dialog ref={management} className="tm-directory" aria-labelledby="tm-management-title">
       <div className="tm-directory-body">
         <header className="tm-header">

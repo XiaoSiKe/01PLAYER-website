@@ -151,7 +151,7 @@ export function openRegistrations(identity, current, persist) {
     const countsByStatus = db.prepare('SELECT status, count(*) AS n FROM registrations GROUP BY status');
     const eventCountsByStatus = db.prepare('SELECT status, count(*) AS n FROM registrations WHERE event=? GROUP BY status');
     const add = db.prepare(insert);
-    const update = db.prepare('UPDATE registrations SET status=?,body=? WHERE id=?');
+    const update = db.prepare('UPDATE registrations SET contact=?,status=?,body=? WHERE id=?');
     const unpack = r => r && JSON.parse(r.body);
     // Four fixed combinations. Bound user values never become statement cache keys.
     const rosterQueries = new Map();
@@ -204,7 +204,7 @@ export function openRegistrations(identity, current, persist) {
         });
       },
       add: row => add.run(...values(row)),
-      update: row => update.run(row.status, JSON.stringify(row), row.id),
+      update: row => update.run(contactKey(row.contact), row.status || 'approved', JSON.stringify(row), row.id),
     };
   } catch (error) {
     db.close();

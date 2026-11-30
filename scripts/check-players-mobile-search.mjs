@@ -53,6 +53,15 @@ try {
       const heading = await page.locator('#calendar-title').boundingBox();
       assert.ok(tickets.y + tickets.height <= heading.y && tickets.height >= 48);
       assert.ok(Math.abs(tickets.width - (await page.locator('.calendar-program').boundingBox()).width) < 1);
+      const filterButtons = await page.locator('.calendar-filter-row').evaluate(row =>
+        [...row.querySelectorAll('.filter-choice,.calendar-controls .language-switcher__trigger,.community-search-toggle')].map(button => {
+          const bounds = button.getBoundingClientRect();
+          const label = button.querySelector('.specular-button__label');
+          return { width: bounds.width, top: bounds.top, fits: !label || label.scrollWidth <= label.clientWidth + 1 };
+        }));
+      assert.ok(Math.abs(filterButtons[0].width - 54) < .5 && filterButtons[0].fits);
+      assert.ok(filterButtons.slice(1, 4).every(button => button.width <= 44.5 && button.fits));
+      assert.ok(filterButtons.every(button => Math.abs(button.top - filterButtons[0].top) < 2));
       await trigger.click();
       const dialog = page.getByRole('dialog', { name: '搜索玩家计划' });
       const field = dialog.getByRole('searchbox');
@@ -66,7 +75,7 @@ try {
       await dialog.getByRole('link', { name: '预览周末沙龙', exact: true }).click();
       await page.getByRole('heading', { name: '预览周末沙龙', exact: true, level: 1 }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('event'), 'search-salon');
-      await page.locator('.detail-share-return').getByRole('link', { name: '返回', exact: true }).click();
+      await page.locator('.site-nav-return').click();
       await trigger.waitFor();
       await trigger.click();
       assert.equal(await field.inputValue(), '');

@@ -41,6 +41,8 @@ jobs:
         run: |
           npm run test:release:browser
           npm run test:registration:browser
+          npm run test:accounts:browser
+          node scripts/check-project-images.mjs
 
   operations:
     name: Verify operations, publishing and registration integration

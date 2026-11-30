@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { FiArrowUpRight, FiBookmark, FiHeart, FiUsers } from 'react-icons/fi';
 import ChoiceMenu from '../../components/ChoiceMenu';
 import CommunityPage from '../CommunityPage';
-import { Button, DetailBack, DetailHero, DetailSections, DetailShare, Empty, Frame, ProjectGrid, RecruitmentInfo, Source } from '../CommunityUi';
+import { Button, DetailHero, DetailSections, DetailShare, Empty, Frame, ProjectGrid, RecruitmentInfo, Source } from '../CommunityUi';
 import { communityLink as link } from '../api';
 import { listFilters, matchesSearch, selectedOption, updateFilters } from '../filters';
-import { accountLink, pageLocation, linkWithSource, returnDestination } from '../account/navigation';
+import { accountLink, pageLocation, linkWithSource } from '../account/navigation';
 import ProjectArtwork from './ProjectArtwork';
 import { featuredInSlots } from '../featured';
 
@@ -88,15 +88,15 @@ function PlazaListing({ data, isReactionPending, reactToProject }) {
   </>;
 }
 
-function ProjectDetail({ data, query, user, isReactionPending, reactToProject }) {
+function ProjectDetail({ data, user, isReactionPending, reactToProject }) {
+  const mobile = useMediaQuery('(max-width: 760px)');
   const p = data.project;
   useEffect(() => {
     if (!p?.id || location.hash !== '#project-recruitment') return;
     const frame = requestAnimationFrame(() => document.getElementById('project-recruitment')?.scrollIntoView());
     return () => cancelAnimationFrame(frame);
   }, [p?.id]);
-  const back = returnDestination(query.get('from'),link('plaza',listFilters('plaza',query)),pageLocation());
-  if (!p || p.unavailable) return <><DetailBack href={back}>返回</DetailBack><Empty>{p?.unavailable || '没有找到这个项目。'}</Empty></>;
+  if (!p || p.unavailable) return <Empty>{p?.unavailable || '没有找到这个项目。'}</Empty>;
   const authorLink = link('plaza',{view:'player',user:publicAuthorId(p),from:pageLocation()});
   const statusLink = p.status === 'approved' ? link('plaza') : accountLink('account',pageLocation(),'plaza');
   const canEdit = user && p.ownerId === user.id;
@@ -105,6 +105,21 @@ function ProjectDetail({ data, query, user, isReactionPending, reactToProject })
   sections.push({ id: 'project-overview', label: '项目介绍' });
   if (showcase.length) sections.push({id:'project-media',label:'作品展示'});
   if (p.recruitment) sections.push({ id: 'project-recruitment', label: '项目招募' });
+  const ReactionControl = mobile ? 'button' : Button;
+  const reactions = <div className={mobile ? 'community-reactions project-mobile-reactions' : 'community-reactions'} role="group" aria-label="项目互动">
+    {[
+      ['like', FiHeart, p.liked, p.likes, '点赞'],
+      ['save', FiBookmark, p.saved, p.saves, '收藏'],
+    ].map(([kind, Icon, active, count, label]) => <ReactionControl key={kind} type="button"
+      className={mobile ? 'project-reaction-button' : undefined} data-reaction={kind}
+      disabled={p.status !== 'approved'} aria-busy={isReactionPending(p.id, kind) || undefined}
+      aria-disabled={isReactionPending(p.id, kind) || undefined} aria-pressed={Boolean(active)}
+      aria-label={mobile ? `${active ? '已' : ''}${label} ${count || 0}` : undefined}
+      title={mobile ? `${active ? '已' : ''}${label} ${count || 0}` : undefined}
+      onClick={() => reactToProject(p, kind)}>
+      <Icon aria-hidden="true" />{!mobile && <>{active ? '已' : ''}{label} {count || 0}</>}
+    </ReactionControl>)}
+  </div>;
   return <div className="discovery-detail discovery-detail--project">
     <DetailHero title={p.name} subtitle={p.summary}
       thumbnail={<ProjectArtwork project={p} />} attribution={<>
@@ -116,15 +131,15 @@ function ProjectDetail({ data, query, user, isReactionPending, reactToProject })
     </DetailHero>
     <div className="gallery-detail-inner">
       <DetailSections label="项目详情目录" sections={sections}>
+        {mobile && reactions}
         {p.demoUrl && <a className="gallery-demo-link" href={p.demoUrl} target="_blank" rel="noopener noreferrer">
-          项目 <FiArrowUpRight aria-hidden="true" />
+          项目 {!mobile && <FiArrowUpRight aria-hidden="true" />}
         </a>}
-        {canEdit && <a className="detail-action-link project-detail-edit"
+        {canEdit && <a className={mobile ? 'detail-share-button project-detail-edit' : 'detail-action-link project-detail-edit'}
           href={accountLink('publish', pageLocation(), 'plaza', { edit: p.id, event: p.eventId })}>
           修改
         </a>}
-        <div className="detail-share-return"><DetailShare />
-          <a href={back} className="detail-share-button detail-return-link">返回</a></div>
+        <div className="detail-share-return"><DetailShare /></div>
       </DetailSections>
       <div className="project-detail-layout">
         <article className="project-detail-main">
@@ -149,8 +164,7 @@ function ProjectDetail({ data, query, user, isReactionPending, reactToProject })
             <div><dt>项目来源</dt><dd><Source project={p} events={data.events} /></dd></div>
             <div><dt>状态</dt><dd><a href={statusLink}>{reviewStatuses[p.status]}</a>{p.example && <> · <a href={link('plaza',{q:'示例'})}>示例作品</a></>}</dd></div></dl>
           {p.reviewNote && <p>修改建议：{p.reviewNote}</p>}
-          <div className="community-reactions"><Button data-reaction="like" disabled={p.status !== 'approved'} aria-busy={isReactionPending(p.id, 'like') || undefined} aria-disabled={isReactionPending(p.id, 'like') || undefined} aria-pressed={p.liked} onClick={() => reactToProject(p,'like')}><FiHeart />{p.liked ? '已点赞' : '点赞'} {p.likes || 0}</Button>
-            <Button data-reaction="save" disabled={p.status !== 'approved'} aria-busy={isReactionPending(p.id, 'save') || undefined} aria-disabled={isReactionPending(p.id, 'save') || undefined} aria-pressed={p.saved} onClick={() => reactToProject(p,'save')}><FiBookmark />{p.saved ? '已收藏' : '收藏'} {p.saves || 0}</Button></div>
+          {!mobile && reactions}
         </aside>
       </div>
     </div>

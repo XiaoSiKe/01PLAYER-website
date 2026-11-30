@@ -33,6 +33,9 @@ try {
     }
     if (width <= 760) {
       const trigger = page.getByRole('button', { name: '搜索项目或作者', exact: true });
+      const publish = await page.locator('.plaza-publish-button').boundingBox();
+      const search = await trigger.boundingBox();
+      assert.ok(publish.width >= 78 && Math.abs(publish.y - search.y) < 2);
       const baselineCards = await page.locator('.plaza-results .community-list-card').allTextContents();
       const baselineUrl = page.url();
       await trigger.click();
@@ -48,7 +51,7 @@ try {
       await dialog.getByRole('link', { name: 'AI 校园日历', exact: true }).click();
       await page.getByRole('navigation', { name: '项目详情目录' }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('project'), 'plaza-preview-b');
-      await page.locator('.detail-share-return').getByRole('link', { name: '返回', exact: true }).click();
+      await page.locator('.site-nav-return').click();
       await trigger.click();
       assert.equal(await input.inputValue(), '');
       await input.fill('不存在的项目32763');

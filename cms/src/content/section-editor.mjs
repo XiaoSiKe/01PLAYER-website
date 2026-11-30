@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
-import { validateGuide } from '../../../server/guide-content.mjs';
+import { readGuideGroups, storeGuideGroups, validateGuide } from '../../../server/guide-content.mjs';
 import { validateRows } from './rules.mjs';
 const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } });
-const staff = req => req.user?.collection === 'staff' && ['owner', 'operator'].includes(req.user.role);
+import { isOperationsUser } from '../community-session.mjs';
+
+const staff = req => isOperationsUser(req.user);
 const revision = doc => createHash('sha256').update(JSON.stringify([doc.rows, doc._status, doc.updatedAt])).digest('hex');
-const result = doc => ({ rows: doc.rows, revision: revision(doc), status: doc._status, updatedAt: doc.updatedAt });
-function sectionEndpoints(path, sectionKey, validate, label) {
+function sectionEndpoints(path, sectionKey, validate, label, { read = rows => rows, store = rows => rows } = {}) {
+  const result = doc => ({ rows: read(doc.rows), revision: revision(doc), status: doc._status, updatedAt: doc.updatedAt });
   async function current(req) {
     const found = await req.payload.find({ collection: 'sections', where: { sectionKey: { equals: sectionKey } },
       limit: 1, draft: true, depth: 0, req, overrideAccess: false });
@@ -25,12 +27,13 @@ function sectionEndpoints(path, sectionKey, validate, label) {
     const input = await req.json().catch(() => null);
     if (!input || !['draft', 'published'].includes(input.status) || typeof input.revision !== 'string')
       return json({ error: label + '保存参数无效。' }, 400);
+    if (!Array.isArray(input.rows)) return json({ error: label + '保存参数无效。' }, 400);
     const valid = validate(input.rows);
     if (valid !== true) return json({ error: valid }, 400);
     const pending = saving.then(async () => {
       const doc = await current(req);
       if (revision(doc) !== input.revision) return json({ error: label + '已有更新，请先重新加载。当前未保存内容仍保留在编辑器中。' }, 409);
-      const updated = await req.payload.update({ collection: 'sections', id: doc.id, data: { rows: input.rows, _status: input.status },
+      const updated = await req.payload.update({ collection: 'sections', id: doc.id, data: { rows: store(input.rows), _status: input.status },
         draft: input.status === 'draft', req, overrideAccess: false });
       return json(result(updated));
     });
@@ -39,5 +42,6 @@ function sectionEndpoints(path, sectionKey, validate, label) {
   } },
   ];
 }
-export const guideEndpoints = sectionEndpoints('/guide', 'earthGuide', validateGuide, '攻略');
+export const guideEndpoints = sectionEndpoints('/guide', 'earthGuide', validateGuide, '攻略',
+  { read: readGuideGroups, store: storeGuideGroups });
 export const researchEndpoints = sectionEndpoints('/research', 'competitionItems', rows => validateRows(rows, 'competitionItems'), '科研与竞赛');

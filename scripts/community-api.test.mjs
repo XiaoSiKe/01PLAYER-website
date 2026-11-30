@@ -891,6 +891,7 @@ test('运营查询账号按真实状态分页和搜索，旧字段可缺省，�
   const legacy = (await api.staff('staff/users/demo-player')).data;
   assert.deepEqual(Object.keys(legacy).sort(), [
     'id','name','email','role','status','createdAt','lastLoginAt','disabledAt','activeSessions','projectCount','registrationCount','accountHistory','accountRevision','university','likedCount','savedCount',
+    'publicContact','profileRevision','identity',
   ].sort());
   assert.equal(legacy.createdAt, null);
   assert.equal(legacy.status, 'active');
@@ -905,6 +906,91 @@ test('运营查询账号按真实状态分页和搜索，旧字段可缺省，�
   const projects = (await api.staff('staff/projects')).data;
   assert.equal(projects.find(row => row.id === 'campus-agent').accountId, 'demo-player');
   assert.equal(projects.find(row => row.id === 'study-map').accountId, null);
+});
+
+test('头号玩家可编辑公开玩家资料，重复保存幂等且旧版本不会覆盖玩家自行修改', async t => {
+  const api = await businessFixture(t);
+  const path = 'staff/users/demo-player';
+  const player = await api.send('login', playerLogin, { 'x-community-request': '1' });
+  const headers = { 'x-community-request': '1', cookie: player.cookie };
+  const { data: original } = await api.staff(path);
+  const profile = {
+    name: '运营更新的昵称', university: '福州大学', publicContact: 'new@example.test',
+    expectedProfileRevision: original.profileRevision,
+  };
+  assert.equal((await api.staff(path + '/profile', profile, 'operator')).status, 403);
+  assert.equal((await api.send(path + '/profile', profile, headers)).status, 403);
+  const saved = await api.staff(path + '/profile', profile, 'owner');
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.name, profile.name);
+  assert.equal(saved.data.activeSessions, 1);
+  assert.equal(saved.data.accountRevision, original.accountRevision);
+  assert.notEqual(saved.data.profileRevision, original.profileRevision);
+  assert.deepEqual(saved.data.accountHistory.map(row => row.kind), ['profile']);
+  assert.deepEqual((await api.staff(path + '/profile', profile, 'owner')).data, saved.data);
+  const session = (await api.send('session', undefined, headers)).data.user;
+  assert.equal(session.university, profile.university);
+  assert.equal(session.publicContact, profile.publicContact);
+  assert.equal(session.email, playerLogin.email);
+  await api.send('account/profile', { name: '玩家自己的昵称', university: profile.university }, headers);
+  const stale = await api.staff(path + '/profile', { ...profile, expectedProfileRevision: saved.data.profileRevision }, 'owner');
+  assert.equal(stale.status, 409);
+  await api.restart();
+  assert.equal((await api.staff(path)).data.name, '玩家自己的昵称');
+});
+
+test('官网玩家级别可由头号玩家调整、筛选和回查，沿用原登录权限', async t => {
+  const api = await businessFixture(t);
+  const path = 'staff/users/demo-player';
+  const headers = { 'x-community-request': '1', cookie: (await api.send('login', playerLogin, { 'x-community-request': '1' })).cookie };
+  const original = (await api.staff(path)).data;
+  const change = { identity: 'head', expectedRevision: original.accountRevision };
+  assert.equal((await api.staff(path + '/level', change, 'operator')).status, 403);
+  const updated = (await api.staff(path + '/level', change, 'owner')).data;
+  assert.equal(updated.identity, 'head');
+  assert.equal(updated.role, 'player');
+  assert.equal(updated.accountHistory[0].kind, 'level');
+  assert.equal((await api.staff('staff/users?identity=head')).data.items.find(row => row.id === 'demo-player').identity, 'head');
+  assert.equal((await api.send('session', undefined, headers)).data.user.identity, 'head');
+  assert.equal((await api.send('review', undefined, headers)).status, 403);
+  assert.equal((await api.staff(path + '/level', { ...change, identity: 'pioneer' }, 'owner')).status, 409);
+});
+
+test('头号玩家可修改作品和报名，保留归属与审核状态，并同步报名联系方式判重', async t => {
+  const api = await businessFixture(t);
+  const browser = { 'x-community-request': '1' };
+  const { cookie } = await api.send('login', playerLogin, browser);
+  const headers = { ...browser, cookie };
+  const project = (await api.send('projects', submission, headers)).data;
+  await api.staff('staff/projects/' + project.id + '/review', { status: 'approved' });
+  const projectPath = 'staff/projects/' + project.id + '/edit';
+  assert.equal((await api.staff(projectPath, undefined, 'operator')).status, 403);
+  const previous = (await api.staff(projectPath, undefined, 'owner')).data;
+  const edit = { expectedRevision: previous.revision, name: '修订作品', ownerId: 'admin', status: 'pending' };
+  const changed = (await api.staff(projectPath, edit, 'owner')).data;
+  assert.equal(changed.accountId, 'demo-player');
+  assert.equal(changed.status, 'approved');
+  assert.equal((await api.send('projects/' + project.id)).data.name, edit.name);
+  assert.equal((await api.staff(projectPath, edit, 'owner')).status, 409);
+
+  const eventRoute = 'events/weekend-lab/registrations';
+  const signup = { name: '一号玩家', contact: 'one@example.test', idempotencyKey: 'edit-record-on-site-1' };
+  const { data: receipt } = await api.send(eventRoute, signup, headers);
+  const disjoint = { name: '二号玩家', contact: 'two@example.test', idempotencyKey: 'edit-record-on-site-2' };
+  assert.equal((await api.send(eventRoute, disjoint)).status, 200);
+  const registrationPath = 'staff/registrations/' + receipt.id + '/edit';
+  const registration = (await api.staff(registrationPath, undefined, 'owner')).data;
+  const patch = { expectedRevision: registration.revision, name: '更新姓名', contact: disjoint.contact };
+  assert.equal((await api.staff(registrationPath, patch, 'owner')).status, 409);
+  const updated = (await api.staff(registrationPath, { ...patch, contact: 'new@example.test', userId: 'admin' }, 'owner')).data;
+  assert.equal(updated.accountId, 'demo-player');
+  assert.equal(updated.status, receipt.status);
+  assert.equal(updated.eventId, receipt.eventId);
+  assert.equal((await api.send(eventRoute, { ...signup, idempotencyKey: 'edit-record-on-site-3', contact: updated.contact })).status, 409);
+  assert.equal((await api.send('mine?view=registrations', undefined, headers)).data.registrations[0].name, patch.name);
+  const refreshed = (await api.send('registration-status', { id: receipt.id, receiptToken: receipt.receiptToken })).data;
+  assert.equal(refreshed.name, patch.name);
+  assert.equal(Object.hasOwn(refreshed, 'contact'), false);
 });
 
 test('负责人统一停用、恢复和撤销所有设备会话，重复动作不产生新历史', async t => {
@@ -1277,6 +1363,28 @@ test('活动报名入口在官网和外链间切换，草稿隔离、关闭本�
   await admin('staff/events/'+incomplete.id+'/publish',{draftRevision:incomplete.draftRevision},400);
   assert.equal((await visitor('events/weekend-lab')).registrationDestination,'website');
 });
+
+test('活动详情链接跟随草稿发布，可独立编辑和清空', async t => {
+  const { client } = await fixture(t), admin = client(), visitor = client();
+  await admin('login', adminLogin);
+  const path = 'staff/events/weekend-lab', publicPath = 'events/weekend-lab';
+  const detailUrl = 'https://example.test/event?from=01';
+  assert.equal((await visitor(publicPath)).detailUrl, '');
+  const draft = await admin(path, { detailUrl });
+  assert.equal(draft.detailUrl, detailUrl);
+  assert.equal((await admin(path)).detailUrl, detailUrl);
+  assert.equal((await visitor(publicPath)).detailUrl, '');
+  await admin(path + '/publish', { draftRevision: draft.draftRevision });
+  assert.equal((await visitor(publicPath)).detailUrl, detailUrl);
+  await admin(path, { detailUrl: 'https://user:password@example.test/event' }, 400);
+  const cleared = await admin(path, { detailUrl: '' });
+  assert.equal(cleared.detailUrl, '');
+  assert.equal((await visitor(publicPath)).detailUrl, detailUrl);
+  await admin(path + '/publish', { draftRevision: cleared.draftRevision });
+  assert.equal((await visitor(publicPath)).detailUrl, '');
+  assert.equal((await visitor(publicPath)).registrationDestination, 'website');
+});
+
 test('报名中及进行中均可组队招募，结束和下架后禁止新增招募',async t=>{
  const {client}=await fixture(t), player=client(),admin=client();await player('login',playerLogin);await admin('login',adminLogin);
  const body={eventId:'weekend-lab',projectId:'campus-agent',title:'报名期寻找伙伴',description:'准备一起参加活动',recruitment};

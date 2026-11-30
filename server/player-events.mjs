@@ -109,6 +109,7 @@ export function eventView(event, db, staff = false) {
     category: eventCategory(view), type: eventType(view),
     registrationDestination: view.registrationDestination || 'website', registrationUrl: view.registrationUrl || '',
     registrationMode: view.registrationMode || 'direct', formFields: view.formFields || [],
+    detailUrl: view.detailUrl || '',
     startsAt: dates.startsAt || null, endsAt: dates.endsAt || null,
     registrationClosesAt: view.registrationClosesAt || null, registrationOpen: acceptsRegistration(view, now),
     hasAlbum: rowsByEvent(db.albums).has(event.id) || eventAllowsAlbum(event, now),
@@ -131,6 +132,7 @@ function eventContent(input, previous) {
   value.status = oneOf(merged.status ?? 'open', statusTypes, '活动状态');
   value.registrationDestination = oneOf(merged.registrationDestination ?? 'website', ['website', 'external'], '报名入口');
   value.registrationUrl = usesExternalRegistration(value) ? url(merged.registrationUrl || '', '外部报名链接') : '';
+  value.detailUrl = url(merged.detailUrl, '详情跳转链接');
   value.registrationMode = oneOf(merged.registrationMode ?? 'direct', ['direct', 'review'], '报名模式');
   value.rules = list(merged.rules ?? [], '参与规则', 50, 1500);
   value.formFields = survey(merged.formFields ?? []);
@@ -224,7 +226,7 @@ export function setEventPhase(event, input) {
   Object.assign(event, phase);
   if (event.draft) {
     Object.assign(event.draft, phase);
-    if (isDeepStrictEqual(eventContent({}, event), event.draft)) delete event.draft;
+    if (isDeepStrictEqual(eventContent({}, event), { detailUrl: '', ...event.draft })) delete event.draft;
   }
   recordMutation(event, 'phase', before);
   return event;
@@ -337,10 +339,33 @@ export function reviewRegistration(row, body, actor) {
   if (current !== 'pending' && status !== 'pending') fail(409, '该报名已处理，请刷新列表。');
   row.status = status;
   row.reviewNote = note;
+  touchRegistration(row);
+  row.reviewedBy = actor;
+  return true;
+}
+
+function touchRegistration(row) {
   // Receipts use this version to ignore out-of-order responses across pages.
   const previousTime = Date.parse(row.updatedAt);
   const now = Date.now();
   row.updatedAt = new Date(previousTime >= now ? previousTime + 1 : now).toISOString();
-  row.reviewedBy = actor;
+}
+
+export function editRegistration(row, body, registrations) {
+  const contactFields = row.phone
+    ? registrationContact({ phone: body.phone ?? row.phone, wechat: body.wechat ?? row.wechat })
+    : { contact: text(body.contact ?? row.contact ?? '', '联系方式', 250, Boolean(row.contact)) };
+  if (contactFields.contact.toLowerCase() !== (row.contact || '').trim().toLowerCase() &&
+      contactFields.contact && registrations.hasContact(row.eventId, contactFields.contact))
+    fail(409, '该联系方式已用于本场活动的其他报名。');
+  const values = {
+    name: text(body.name ?? row.name, '姓名或称呼', 60),
+    ...contactFields,
+    ...(body.note !== undefined && { note: text(body.note, '备注', 1500, false) }),
+    ...(Array.isArray(row.formFields) && body.answers !== undefined && { answers: cleanAnswers(row.formFields, body.answers) }),
+  };
+  if (Object.entries(values).every(([key, value]) => isDeepStrictEqual(row[key], value))) return false;
+  Object.assign(row, values);
+  touchRegistration(row);
   return true;
 }

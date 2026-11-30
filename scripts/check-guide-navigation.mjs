@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { guideContent } from '../server/guide-content.mjs';
 const origin=process.env.COMMUNITY_PREVIEW_URL||'http://127.0.0.1:5173';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try {
@@ -9,30 +10,65 @@ try {
   const body='## 开始\n\n'+('这是一个阅读段落，保留足够空间用于验证目录定位。\n\n').repeat(45)+'### 学习方法\n\n继续尝试。\n\n## 开始\n\n第二次同名标题。\n\n```md\n## 代码中的标题\n```';
   const groups=Array.from({length:7},(_,i)=>({id:'reading-test-'+i,title:'目录 '+i,chapters:[{id:'article-test-'+i,title:'文章 '+i}]}));
   groups[0].chapters=Array.from({length:5},(_,i)=>({id:'article-test-0-'+i,title:'文章 0.'+i}));
-  const articles=Object.fromEntries(groups.flatMap(group=>group.chapters.map(chapter=>[chapter.id,{body,author:'验收玩家',university:'验收大学',uploadedAt:'2026-11-28'}])));
+  const content = guideContent(groups.map(group => ({ ...group, chapters: group.chapters.map(chapter => ({
+    ...chapter, body, author: '验收玩家', university: '验收大学', uploadedAt: '2026-11-28',
+  })) })));
   await page.route('**/site-content/manifest.json',route=>route.fulfill({json:{sections:{}}}));
-  await page.route('**/site-content/earth-guide.json',route=>route.fulfill({json:{revision:'layout-fixture',groups,articles}}));
+  await page.route('**/site-content/earth-guide.json',route=>route.fulfill({json:{revision:'layout-fixture',...content}}));
   await page.goto(origin+'/earth');
   await page.locator('.guide-folder').last().waitFor();
   const geometry=await page.evaluate(()=>({
     columns:getComputedStyle(document.querySelector('.guide-folders')).gridTemplateColumns.split(' ').length,
     rows:[...document.querySelectorAll('.guide-folder-sleeve')].map(el=>el.getBoundingClientRect().top),
-    skill:document.querySelector('.guide-skill').getBoundingClientRect().width/document.querySelector('.guide-article').getBoundingClientRect().width,
     gap:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().top-document.querySelector('#reading').getBoundingClientRect().bottom,
   }));
   assert.equal(geometry.columns,5);assert.equal(new Set(geometry.rows.slice(0,5)).size,1);assert.ok(geometry.rows[5]>geometry.rows[0]);
-  assert.ok(Math.abs(geometry.skill-.6)<.01);assert.ok(geometry.gap<40);
-  await page.getByRole('heading',{name:'「零一玩家」地球生存攻略 Skill',exact:true}).waitFor();
+  assert.ok(geometry.gap<40);
+  await page.locator('.guide-folder').first().getByRole('heading',{name:'开始阅读',exact:true}).waitFor();
+  const desktopHome = page.locator('.guide-directory-desktop .guide-home-link');
+  assert.equal(await desktopHome.getAttribute('href'), '#overview');
+  assert.ok(await desktopHome.evaluate(el => el.nextElementSibling.querySelector('h2').textContent === '开始阅读'));
+  assert.equal(await desktopHome.evaluate(el => getComputedStyle(el).fontSize),
+    await page.locator('.guide-directory-desktop .guide-directory h2').first().evaluate(el => getComputedStyle(el).fontSize));
+  assert.equal(await page.locator('#guide-content .guide-home-heading').count(), 0);
   await page.getByRole('navigation',{name:'首页小节'}).getByRole('link',{name:'章节目录',exact:true}).waitFor();
   await page.locator('.guide-folder-sleeve').first().scrollIntoViewIfNeeded();
-  const before=await page.evaluate(()=>({left:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().left,top:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().top+scrollY,rows:[...document.querySelectorAll('.guide-folder-stage')].map(node=>node.getBoundingClientRect().top+scrollY)}));
-  assert.ok(Math.abs(before.left-await page.locator('#reading').evaluate(node=>node.getBoundingClientRect().left))<1);
+  const folderGeometry = () => page.evaluate(() => {
+    const positions = selector => [...document.querySelectorAll(selector)].map(node => {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, top: rect.top + scrollY, width: rect.width };
+    });
+    return { sleeve: positions('.guide-folder-sleeve')[0], tray: positions('.guide-folder-tray')[0],
+      stages: positions('.guide-folder-stage') };
+  });
+  const before=await folderGeometry();
+  assert.ok(Math.abs(before.sleeve.left-await page.locator('#reading').evaluate(node=>node.getBoundingClientRect().left))<1);
   await page.locator('.guide-folder-sleeve').first().click();
-  const after=await page.evaluate(()=>({left:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().left,top:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().top+scrollY,rows:[...document.querySelectorAll('.guide-folder-stage')].map(node=>node.getBoundingClientRect().top+scrollY)}));
-  assert.deepEqual(after,before);
+  await page.waitForFunction(() => {
+    const folder = document.querySelector('.guide-folder');
+    const sleeve = folder.querySelector('.guide-folder-sleeve').getBoundingClientRect();
+    const tray = folder.querySelector('.guide-folder-tray').getBoundingClientRect();
+    return tray.left - sleeve.left > tray.width * .4;
+  });
+  const after=await folderGeometry();
+  assert.ok(Math.abs(after.sleeve.left - before.sleeve.left + before.sleeve.width * .22) < .5);
+  assert.ok(Math.abs(after.tray.left - before.tray.left - before.tray.width * .22) < .5);
+  assert.deepEqual(after.stages,before.stages);
 
   assert.equal(await page.locator('.guide-folder-extra').count(),0);
-  const folder=page.locator('.guide-folder').first();
+  const start = page.locator('.guide-folder').first();
+  await start.getByRole('link', { name: '安装 Skill', exact: true }).click();
+  assert.equal(new URL(page.url()).hash, '#skill');
+  await page.getByRole('heading', { name: '安装 Skill', level: 1 }).waitFor();
+  await page.getByRole('navigation', { name: '文章小节' }).getByRole('link', { name: '安装命令' }).waitFor();
+  await page.getByRole('button', { name: '复制命令' }).click();
+  await page.getByRole('status').filter({ hasText: /已复制命令|已选中命令/ }).waitFor();
+  await page.locator('.guide-toolbar').getByRole('link', { name: '返回', exact: true }).click();
+  await page.locator('.guide-folder').first().waitFor();
+  assert.equal(new URL(page.url()).hash, '#reading');
+
+  const folder=page.locator('.guide-folder').nth(1);
+  await folder.locator('.guide-folder-sleeve').click();
   await folder.getByRole('button',{name:'「目录 0」下一页文章',exact:true}).click();
   assert.equal(await folder.locator('.guide-folder-paper').count(),2);
   assert.equal(await folder.locator('.guide-folder-paper').first().getAttribute('href'),'#article-test-0-3');
@@ -53,9 +89,61 @@ try {
   for(const width of[1024,390,320]) {
     await page.setViewportSize({width,height:900});await page.goto(origin+'/earth');
     await page.locator('.guide-folder').last().waitFor();
+    if (width <= 760) {
+      const header = page.locator('.staggered-menu-header');
+      const back = header.getByRole('link', { name: '返回', exact: true });
+      const search = header.getByRole('button', { name: '搜索', exact: true });
+      const github = header.getByRole('link', { name: 'GitHub', exact: true });
+      const directory = header.getByRole('button', { name: '目录', exact: true });
+      assert.equal(await header.getByRole('button', { name: '打开社区菜单', exact: true }).count(), 0);
+      assert.equal(await search.textContent(), '');
+      assert.equal(await github.textContent(), '');
+      const [a, b, c, d] = await Promise.all([back.boundingBox(), search.boundingBox(), github.boundingBox(), directory.boundingBox()]);
+      assert.ok(b.x + b.width <= c.x && c.x + c.width <= a.x && a.x + a.width <= d.x && d.x + d.width > width - 15 && d.x + d.width <= width);
+      assert.ok(Math.abs(a.y - c.y) < 3);
+      assert.ok(c.x + c.width <= d.x && Math.abs(c.y - d.y) < 3);
+      await header.getByLabel('攻略', { exact: true }).waitFor();
+      assert.ok((await header.locator('.account-title-logo').boundingBox()).width >= 67);
+      const panel = page.locator('.guide-directory-menu > .staggered-menu-panel');
+      await directory.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await directory.getAttribute('aria-expanded'), 'true');
+      await page.waitForFunction(() => document.querySelector('.guide-directory-menu .guide-directory a') === document.activeElement);
+      await page.keyboard.press('Escape');
+      assert.equal(await directory.getAttribute('aria-expanded'), 'false');
+      assert.ok(await directory.evaluate(el => el === document.activeElement));
+      await directory.click();
+      await search.click();
+      assert.equal(await directory.getAttribute('aria-expanded'), 'false');
+      await page.getByRole('dialog', { name: '搜索攻略' }).getByRole('button', { name: '关闭搜索' }).click();
+      await directory.click();
+      assert.ok(await panel.locator('.guide-home-link').evaluate(el => el.nextElementSibling.querySelector('h2').textContent === '开始阅读'));
+      assert.equal(await panel.locator('.guide-home-link').evaluate(el => getComputedStyle(el).fontSize),
+        await panel.locator('.guide-directory h2').first().evaluate(el => getComputedStyle(el).fontSize));
+      await panel.getByRole('link', { name: '安装 Skill', exact: true }).click();
+      await page.getByRole('heading', { name: '安装 Skill', level: 1 }).waitFor();
+      const adjacent = page.locator('.guide-adjacent a');
+      assert.equal(await adjacent.count(), 2);
+      assert.ok(await adjacent.evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().height === 64)));
+      assert.equal(await page.locator('.guide-chapter-footer').evaluate(el => getComputedStyle(el).paddingTop), '44px');
+      assert.equal(await back.getAttribute('href'), '#reading');
+      await back.click();
+      assert.equal(new URL(page.url()).hash, '#reading');
+      await directory.click();
+      await panel.getByRole('link', { name: '攻略首页', exact: true }).click();
+      await page.locator('#overview .guide-reading').waitFor();
+      assert.equal(await directory.getAttribute('aria-expanded'), 'false');
+      assert.equal(new URL(page.url()).hash, '#overview');
+      assert.equal(await back.getAttribute('href'), '/#directions');
+      await page.locator('.guide-folder').last().waitFor();
+    }
     const sleeves=page.locator('.guide-folder-sleeve');
     for(let i=0;i<await sleeves.count();i++)await sleeves.nth(i).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.ok(await page.locator('.guide-folder-sleeve,.guide-folder-tab').evaluateAll(controls => controls.every(control => {
+      const { left, right } = control.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth + .5;
+    })));
     assert.ok(await page.locator('.guide-folders').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length<=5));
     await sleeves.first().focus();await page.keyboard.press('Escape');assert.equal(await sleeves.first().getAttribute('aria-expanded'),'false');
   }
@@ -73,5 +161,5 @@ try {
     await project.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('通过：紧凑目录最多五列、标题下方对齐、Skill 六成宽度、Markdown 层级及重名锚点、选中与滚动、手机布局和项目招募导航。');
+  console.log('通过：开始阅读目录、安装命令、托盘和封套滑动、手机布局、Markdown 目录定位、项目招募导航。');
 }finally{await browser.close()}

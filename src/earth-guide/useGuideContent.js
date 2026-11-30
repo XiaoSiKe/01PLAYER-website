@@ -6,7 +6,7 @@ const refreshInterval = 120_000;
 export function useGuideContent() {
   const [content, setContent] = useState(() => {
     const rows = globalThis.__clubContent?.sections?.earthGuide;
-    return Array.isArray(rows) ? { revision: JSON.stringify(rows), ...guideContent(rows) } : null;
+    return rows ? { revision: JSON.stringify(rows), ...guideContent(rows) } : null;
   });
   useEffect(() => {
     const controller = new AbortController();

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { FiArrowRight, FiArrowUpRight, FiCalendar, FiMapPin } from 'react-icons/fi';
 import CommunityPage from '../CommunityPage';
 import { siteAsset } from '../../editorial/content';
-import { Button, DetailBack, DetailHero, DetailSections, DetailShare, Empty, Form, Frame, HomePinBadge, ListingCard, ProjectGrid, RecruitmentInfo } from '../CommunityUi';
+import { Button, DetailHero, DetailSections, DetailShare, Empty, Form, Frame, HomePinBadge, ListingCard, ProjectGrid, RecruitmentInfo } from '../CommunityUi';
 import { communityLink as link, communityApi as api } from '../api';
 import ChoiceMenu from '../../components/ChoiceMenu';
 import ResponsiveImage from '../../components/ResponsiveImage';
@@ -141,10 +141,6 @@ function RecruitmentDetail({ event, team, back }) {
   return <div className="discovery-detail discovery-detail--recruitment">
     <div className="gallery-detail-inner">
       <article className="recruitment-detail">
-        <nav className="recruitment-detail-actions" aria-label="招募详情操作">
-          {team?.projectPublic && <a className="detail-share-button" href={linkWithSource(link('plaza',{project:team.projectId}))}>查看项目</a>}
-          <DetailShare /><a href={back} className="detail-share-button detail-return-link">返回</a>
-        </nav>
         {team ? <>
           <header className="recruitment-detail-heading">
             <p className="recruitment-project-name">{team.projectName}</p>
@@ -165,8 +161,7 @@ function RecruitmentDetail({ event, team, back }) {
 function EventDetail({ data, event, query, user, load }) {
   const mobile = useMediaQuery('(max-width: 760px)');
   const filters = listFilters('players', query);
-  const back = returnDestination(query.get('from'),link('players', filters),pageLocation());
-  if (!event) return <div className="event-detail-meta"><p>没有找到这场活动。</p><DetailBack href={back} inline shineOnInteraction>返回</DetailBack></div>;
+  if (!event) return <div className="event-detail-meta"><p>没有找到这场活动。</p></div>;
   const eventContext = { event: event.id, ...filters };
   const teams = data.recruitments.filter(item => item.eventId === event.id);
   if (query.has('recruit')) return <RecruitmentDetail event={event} team={teams.find(item => item.id === query.get('recruit'))}
@@ -193,11 +188,12 @@ function EventDetail({ data, event, query, user, load }) {
     </DetailHero>
     <div className="gallery-detail-inner">
       <DetailSections label="活动详情目录" sections={sections}>
-        <a className="detail-action-link" href="#event-overview">详情</a>
+        {event.detailUrl && <a className="detail-action-link" href={event.detailUrl}
+          target="_blank" rel="noopener noreferrer">详情</a>}
         {recruiting && <a className="detail-share-button"
           href={accountLink('team',pageLocation(),'players',{event:event.id})}>组队招募</a>}
-        <div className="detail-share-return"><DetailShare />
-          <a href={back} className="detail-share-button detail-return-link">返回</a></div>
+        <a className="detail-share-button" href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</a>
+        <DetailShare />
       </DetailSections>
       <div className="event-detail-layout">
         <aside className="event-entry detail-sidebar" aria-labelledby="event-entry-title">
@@ -214,8 +210,10 @@ function EventDetail({ data, event, query, user, load }) {
             </dd></div>
           </dl>
           {!mobile && submissionAction}
-          {ended && <Button size="sm" className="discovery-action" href="#event-works">查看本场作品 <FiArrowRight aria-hidden="true" /></Button>}
-          {ended && event.hasAlbum && <Button size="sm" className="discovery-action" href={linkWithSource(`/?page=time-machine&event=${encodeURIComponent(event.id)}`)}>查看本场影像 <FiArrowUpRight aria-hidden="true" /></Button>}
+          {ended && <div className="event-ended-actions">
+            <Button size="sm" className="discovery-action" href="#event-works">查看本场作品 <FiArrowRight aria-hidden="true" /></Button>
+            {event.hasAlbum && <Button size="sm" className="discovery-action" href={linkWithSource(`/?page=time-machine&event=${encodeURIComponent(event.id)}`)}>查看本场影像 <FiArrowUpRight aria-hidden="true" /></Button>}
+          </div>}
           {user?.role === 'admin' && <EventStatusForm event={event} user={user} onSaved={load} />}
         </aside>
         <div className="event-intro">
@@ -226,8 +224,8 @@ function EventDetail({ data, event, query, user, load }) {
             {teams.length ? <div className="event-team-grid">
                 {teams.map(team => <Frame as="a" className="community-team-link" key={team.id} radius={10} flush
                   href={linkWithSource(link('players', { ...eventContext, recruit: team.id }))}>
-                  <h3 className="community-team-project"><span>{team.projectName}</span><FiArrowUpRight aria-hidden="true" /></h3>
-                  <p className="community-team-summary">{shortRecruitmentSummary(team.description)}</p>
+                  <h3 className="community-team-project" title={mobile ? team.title : undefined}><span>{mobile ? team.title : team.projectName}</span>{!mobile && <FiArrowUpRight aria-hidden="true" />}</h3>
+                  {!mobile && <p className="community-team-summary">{shortRecruitmentSummary(team.description)}</p>}
                 </Frame>)}
               </div> : null}
           </section>}

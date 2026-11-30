@@ -43,6 +43,13 @@ export function DetailShare({ label = '分享' }) {
   </>;
 }
 
+export function RecruitmentActions({ team, back, mobile = false, returnControl }) {
+  return <nav className="recruitment-detail-actions" aria-label="招募详情操作">
+    {team?.projectPublic && <a className={mobile ? 'gallery-demo-link nav-control' : 'detail-share-button'} href={linkWithSource(link('plaza', { project: team.projectId }))}>{mobile ? '项目' : '查看项目'}</a>}
+    {returnControl || (back && <a href={back} className="detail-share-button detail-return-link">返回</a>)}
+  </nav>;
+}
+
 export function DetailHero({ title, subtitle, attribution, thumbnail, children }) {
   return <header className="detail-hero">
     <div className="detail-hero-media">{children}</div>

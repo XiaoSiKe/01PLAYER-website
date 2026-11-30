@@ -24,6 +24,7 @@ const publicUser = user => user ? { id: user.id, name: user.name, role: user.rol
 const sessionUser = user => user ? {
   ...publicUser(user),
   email: user.email,
+  ...(user.identity && { identity: user.identity }),
   ...(user.loginName && { loginName: user.loginName }),
   ...(user.university && { university: user.university }),
   ...(user.publicContact && { publicContact: user.publicContact }),

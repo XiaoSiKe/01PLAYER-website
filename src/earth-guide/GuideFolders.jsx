@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { FiArrowLeft, FiArrowRight, FiFolder, FiMinus, FiPlus } from 'react-icons/fi';
+import useMediaQuery from '../components/useMediaQuery';
 import './guide-folders.css';
 
-// Keep the folder fixed; only its papers fan out using the supplied spring.
+const traySpring = { type: 'spring', stiffness: 280, damping: 30, mass: 0.9 };
 const paperSpring = { type: 'spring', stiffness: 320, damping: 28, mass: 0.85 };
 
-function GuideFolder({ group, index }) {
+function GuideFolder({ group, index, compact }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(null);
   const [sheetPage, setSheetPage] = useState(0);
@@ -17,6 +18,8 @@ function GuideFolder({ group, index }) {
   const panelId = group.id + '-papers';
   const controls = panelId;
   const instant = { duration: 0 };
+  const drawerTransition = reduce ? instant : traySpring;
+  const sleeveOffset = compact ? (open ? '-12px' : '0px') : (open ? '-22%' : '0%');
   const toggle = () => { setOpen(current => !current); setActive(null); setSheetPage(0); };
 
   return <motion.section className="guide-folder"
@@ -29,7 +32,8 @@ function GuideFolder({ group, index }) {
       }
     }}>
     <div className="guide-folder-stage">
-      <div className="guide-folder-tray">
+      <motion.div className="guide-folder-tray" initial={false}
+        animate={{ x: open ? '22%' : '0%' }} transition={drawerTransition}>
         <div id={panelId} className="guide-folder-papers" aria-hidden={!open} inert={!open}>
           {preview.map((chapter, index) => {
             const offset = index - (preview.length - 1) / 2;
@@ -56,14 +60,16 @@ function GuideFolder({ group, index }) {
           aria-expanded={open} aria-controls={controls} onClick={toggle}>
           {open ? <FiMinus aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
         </button>
-      </div>
-      <button className="guide-folder-sleeve" type="button" onClick={toggle} aria-expanded={open} aria-controls={controls}
+      </motion.div>
+      <motion.button className="guide-folder-sleeve" type="button" initial={false}
+        animate={{ x: sleeveOffset }} transition={drawerTransition}
+        onClick={toggle} aria-expanded={open} aria-controls={controls}
         aria-label={`${open ? '收起' : '打开'}「${group.title}」文件夹，${group.chapters.length} 篇文章`}
       >
         <FiFolder className="guide-folder-icon" aria-hidden="true" />
         <span className="guide-folder-title" id={group.id} tabIndex={-1} role="heading" aria-level={3}>{group.title}</span>
         <span className="guide-folder-caption">{group.chapters.length} 篇文章<FiArrowRight aria-hidden="true" /></span>
-      </button>
+      </motion.button>
     </div>
     {pageCount > 1 && <nav className="guide-folder-pagination" aria-hidden={!open} inert={!open} style={{visibility:open ? 'visible' : 'hidden'}} aria-label={`「${group.title}」文件翻页`}>
       <button type="button" aria-label={`「${group.title}」上一页文章`} disabled={currentPage === 0}
@@ -77,7 +83,8 @@ function GuideFolder({ group, index }) {
 }
 
 export default function GuideFolders({ groups }) {
+  const compact = useMediaQuery('(max-width: 760px)');
   return <div className="guide-folders">
-    {groups.map((group, index) => <GuideFolder key={group.id} group={group} index={index} />)}
+    {groups.map((group, index) => <GuideFolder key={group.id} group={group} index={index} compact={compact} />)}
   </div>;
 }

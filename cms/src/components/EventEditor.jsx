@@ -14,6 +14,7 @@ const blank = {
   registrationMode: 'direct',
   registrationDestination: 'website',
   registrationUrl: '',
+  detailUrl: '',
   location: '',
   date: '',
   subtitle: '',
@@ -273,6 +274,7 @@ export default function EventEditor({ item, guard, onSaved }) {
                 ))}
             </ol>
           )}
+          {v.detailUrl && <p className="op-prose">{t('详情跳转链接（选填）')} · {v.detailUrl}</p>}
           <h3>{externalRegistration ? t("外部报名") : t("官网报名表")}</h3>
           {externalRegistration ? <p>{v.registrationUrl || t("尚未填写外部报名链接")}</p> : <><p>{t("称呼、电话号码、微信（选填）")}{v.formFields.length
               ? ' · ' + v.formFields.map((q) => q.label || t('未命名问题')).join(' · ')
@@ -340,6 +342,13 @@ export default function EventEditor({ item, guard, onSaved }) {
                     onChange={e => change('registrationUrl', e.target.value)} />
                   <small>{t("发布后，官网活动信息中的参与按钮将打开此链接。")}</small>
                 </label>}
+                <label className="op-wide community-field">
+                  {t('详情跳转链接（选填）')}
+                  <input aria-label={t('详情跳转链接（选填）')} aria-describedby="event-detail-url-help"
+                    type="url" maxLength={2000} value={v.detailUrl || ''} placeholder="https://…"
+                    onChange={e => change('detailUrl', e.target.value)} />
+                  <small id="event-detail-url-help">{t('发布后，官网活动页的「详情」将在新标签页打开此链接。')}</small>
+                </label>
                 <label className="op-wide community-field">{t("参与规则（每行一条）")}<textarea
                     rows={5}
                     value={v.rules.join('\n')}

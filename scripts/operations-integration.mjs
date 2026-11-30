@@ -67,7 +67,8 @@ async function request(url, {method = 'GET', body, auth, status = 200, staff = f
   const response = await fetch(url, { method, headers, body: body == null ? undefined : multipart ? body : JSON.stringify(body), signal:AbortSignal.timeout(20000), redirect:'manual' });
   const json = response.headers.get('content-type')?.includes('json');
   const data = json ? await response.json() : Buffer.from(await response.arrayBuffer());
-  assert.ok([status].flat().includes(response.status), method + ' ' + new URL(url).pathname + ' returned ' + response.status + ' (expected ' + status + ')' + (data?.errors ? ' ' + data.errors.map(e => e.message).join(' / ') : ''));
+  const error = data?.error || data?.errors?.map(e => e.message).join(' / ');
+  assert.ok([status].flat().includes(response.status), method + ' ' + new URL(url).pathname + ' returned ' + response.status + ' (expected ' + status + ')' + (error ? ' ' + error : ''));
   return captureCookie ? { data, cookie: response.headers.getSetCookie()[0]?.split(';')[0] } : data;
 }
 
@@ -156,6 +157,43 @@ async function verifyCommunityUsers({ community, endpoint, desk, owner, operator
   const operatorAccount = (await endpoint('staff/me', { auth: operator })).user;
   await endpoint('staff/' + operatorAccount.id, { method: 'PATCH', auth: operator, body: { role: 'owner' }, status: 403 });
   await endpoint('staff/' + actor.id, { method: 'PATCH', auth: owner, body: { role: 'operator' }, status: 400 });
+  const ownerProfilePath = 'player-directory/staff/' + actor.id;
+  await endpoint(ownerProfilePath, { auth: operator, status: 403 });
+  await endpoint(ownerProfilePath, { method: 'PATCH', auth: operator, staff: true, body: {}, status: 403 });
+  const candidateEmail = 'level-' + randomUUID() + '@example.test', candidatePassword = token();
+  const candidate = (await endpoint('staff', {
+    method: 'POST', auth: owner, status: 201, body: { email: candidateEmail, password: candidatePassword, role: 'operator' },
+  })).doc;
+  const candidatePath = 'player-directory/staff/' + candidate.id;
+  const candidateLogin = () => ({ method: 'POST', body: { email: candidateEmail, password: candidatePassword } });
+  const candidateToken = (await endpoint('staff/login', candidateLogin())).token;
+  const changeLevel = (identity, auth, expectedProfileRevision, status = 200) => endpoint(candidatePath + '/level',
+    { method: 'PATCH', auth, staff: true, body: { identity, expectedProfileRevision }, status });
+  const candidateProfile = await endpoint(candidatePath, { auth: owner });
+  await changeLevel('head', candidateToken, candidateProfile.profileRevision, 403);
+  const demoted = await changeLevel('player', owner, candidateProfile.profileRevision);
+  assert.equal(demoted.identity, 'player');
+  await endpoint('player-directory', { auth: candidateToken, status: 403 });
+  await endpoint('staff/login', { ...candidateLogin(), status: 403 });
+  assert.equal((await changeLevel('head', owner, demoted.profileRevision)).identity, 'head');
+  const newCandidateToken = (await endpoint('staff/login', candidateLogin())).token;
+  assert.equal((await endpoint('staff/me', { auth: newCandidateToken })).user.role, 'owner');
+  const operatorProfilePath = 'player-directory/staff/' + operatorAccount.id;
+  const operatorProfile = await endpoint(operatorProfilePath, { auth: operator });
+  await endpoint(operatorProfilePath, { method: 'PATCH', auth: operator, body: {}, status: 403 });
+  const updatedProfile = await endpoint(operatorProfilePath, {
+    method: 'PATCH', auth: operator, staff: true,
+    body: { name: '先锋玩家自有资料', expectedProfileRevision: operatorProfile.profileRevision, role: 'owner', email: actor.email },
+  });
+  assert.equal(updatedProfile.role, 'operator');
+  assert.equal(updatedProfile.email, operatorAccount.email);
+  assert.equal(updatedProfile.name, '先锋玩家自有资料');
+  await endpoint(operatorProfilePath, {
+    method: 'PATCH', auth: operator, staff: true,
+    body: { name: '旧资料', expectedProfileRevision: operatorProfile.profileRevision }, status: 409,
+  });
+  const byProfile = await endpoint('player-directory?q=' + encodeURIComponent(updatedProfile.name), { auth: owner });
+  assert.ok(byProfile.items.some(account => account.id === updatedProfile.id && account.identity === 'pioneer'));
   const administrators = await endpoint('player-directory?role=admin',{auth:operator});
   assert.ok(administrators.items.every(account => account.role === 'admin' && account.email !== actor.email));
   assert.ok(administrators.items.some(account => account.source === 'staff'));
@@ -163,6 +201,99 @@ async function verifyCommunityUsers({ community, endpoint, desk, owner, operator
     const { verifyUserDirectory } = await import('./verify-user-directory-browser.mjs');
     await verifyUserDirectory({ admin, site, owner, operator, email, password, id });
   }
+}
+
+async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, previewOrigin, legacyLogin }) {
+  const email = 'website-' + randomUUID() + '@example.test', password = token();
+  const created = await community('register', { method: 'POST', communityWrite: true, captureCookie: true,
+    body: { email, password, name: '官网同账号登录' } });
+  const id = created.data.user.id, path = 'staff/users/' + id, cookie = created.cookie;
+  const setLevel = async identity => {
+    const current = await desk(path);
+    return endpoint('desk', { method: 'POST', auth: owner, staff: true, body: {
+      method: 'POST', path: path + '/level', data: { identity, expectedRevision: current.accountRevision },
+    } });
+  };
+  const deskAsPlayer = (route, options = {}) => endpoint('desk', { method: 'POST', cookie, staff: true,
+    body: { method: 'GET', path: route }, ...options });
+
+  await endpoint('player-directory', { cookie, status: 403 });
+  await endpoint('community-sign-in', { method: 'POST', staff: true, cookie, status: 403 });
+  await setLevel('pioneer');
+  await endpoint('community-sign-in', { method: 'POST', staff: true, cookie });
+  const pioneer = (await endpoint('staff/me', { cookie })).user;
+  assert.equal(pioneer.email, email);
+  assert.equal(pioneer.communityUserId, id);
+  assert.equal(pioneer.role, 'operator');
+  await deskAsPlayer(path);
+  await deskAsPlayer(path + '/level', { status: 403, body: { method: 'POST', path: path + '/level', data: { identity: 'head' } } });
+  await setLevel('head');
+  const head = (await endpoint('staff/me', { cookie })).user;
+  assert.equal(head.role, 'owner');
+  assert.equal(head.id, pioneer.id);
+  const directory = await endpoint('player-directory?q=' + encodeURIComponent(email), { cookie });
+  assert.deepEqual(directory.items.map(row => [row.id, row.identity, row.source]), [[id, 'head', 'community']]);
+  await deskAsPlayer(path + '/level', { status: 400, body: { method: 'POST', path: path + '/level', data: { identity: 'player' } } });
+
+  if (process.env.OPERATIONS_BROWSER === '1') {
+    const { chromium } = await import('playwright-core');
+    const browser = await chromium.launch({ channel: 'chrome', headless: true });
+    try {
+      const page = await browser.newPage({ baseURL: previewOrigin });
+      await page.goto('/admin/community-users');
+      await page.waitForURL(url => url.pathname === '/admin/login');
+      const form = page.locator('[data-staff-login] form');
+      const logIn = async ({ email, password }) => {
+        await form.getByRole('textbox', { name: /账号或邮箱/ }).fill(email);
+        await form.locator('input[name="password"]').fill(password);
+        await form.getByRole('button', { name: '登录', exact: true }).click();
+      };
+      await form.waitFor();
+      assert.equal(await form.count(), 1);
+      assert.equal(await page.getByRole('group', { name: '登录方式', exact: true }).count(), 0);
+      await logIn({ email, password });
+      await page.getByRole('link', { name: '新增零一账号', exact: true }).waitFor();
+      const expand = page.getByRole('button', { name: '展开导航', exact: true });
+      if (await expand.isVisible()) await expand.click();
+      const profile = page.locator('.op-nav__profile');
+      assert.match(await profile.getAttribute('href'), new RegExp('\\?user=' + id + '$'));
+      await profile.click();
+      await page.getByRole('heading', { name: '官网同账号登录', exact: true }).waitFor();
+      await setLevel('pioneer');
+      await page.goto('/admin/community-users');
+      await page.getByRole('heading', { name: '玩家管理', exact: true }).waitFor();
+      assert.equal(await page.getByRole('link', { name: '新增零一账号', exact: true }).count(), 0);
+      if (await expand.isVisible()) await expand.click();
+      await page.getByRole('button', { name: '登出', exact: true }).click();
+      await page.waitForURL(url => url.pathname === '/admin/login');
+      assert.equal((await (await page.request.get('/api/community/session')).json()).user, null);
+
+      await setLevel('player');
+      await endpoint('staff', { method: 'POST', auth: owner, status: 201,
+        body: { email, password, role: 'owner' } });
+      await logIn({ email, password });
+      await form.getByRole('alert').getByText('先锋玩家和头号玩家可用官网账号登录运营后台。').waitFor();
+      assert.equal((await page.request.get('/cms-api/player-directory')).status(), 403);
+
+      await page.goto('/admin/community-users');
+      await page.waitForURL(url => url.pathname === '/admin/login');
+      await logIn(legacyLogin);
+      await page.getByRole('link', { name: '新增零一账号', exact: true }).waitFor();
+      const existing = (await (await page.request.get('/cms-api/staff/me')).json()).user;
+      assert.equal(existing.email, legacyLogin.email);
+      assert.ok(!existing.communityUserId);
+    } finally {
+      await browser.close();
+    }
+  }
+
+  await setLevel('pioneer');
+  assert.equal((await endpoint('staff/me', { cookie })).user.role, 'operator');
+  await setLevel('player');
+  await endpoint('player-directory', { cookie, status: 403 });
+  await deskAsPlayer(path, { status: 403 });
+  assert.equal((await community('session', { cookie })).user.id, id);
+  console.log('通过：统一入口登录两类账号、官网级别优先、升降级即时授权、共用退出。');
 }
 
 async function run() {
@@ -191,12 +322,14 @@ async function run() {
   await checked([payload, 'migrate'], cms, env);
   await checked([payload, 'generate:importmap'], cms, env);
   await checked([next, 'build', '--webpack'], cms, env);
-  // Match the production runtime: keep the shared identity module, without frontend build dependencies.
+  // Match the production runtime: keep the shared account modules, without frontend build dependencies.
   for (const input of websiteBuildInputs) await rm(join(temp,input), { recursive:true });
   await mkdir(join(temp,'src/community/account'), { recursive:true });
-  await cp(join(root,'src/community/account/identity.js'), join(temp,'src/community/account/identity.js'));
+  for (const name of ['identity.js', 'profile.js'])
+    await cp(join(root, 'src/community/account', name), join(temp, 'src/community/account', name));
   await mkdir(join(temp,'server'), { recursive:true });
-  await cp(join(root,'server/guide-content.mjs'), join(temp,'server/guide-content.mjs'));
+  for (const name of ['guide-content.mjs', 'account-avatar.mjs', 'community-input.mjs'])
+    await cp(join(root, 'server', name), join(temp, 'server', name));
   await checked([payload, 'migrate'], cms, env);
   // Browser writes use HTTP on this loopback fixture; production terminates HTTPS at NGINX.
   const server = command([join(root,'server/start.mjs')], root, {...env, NODE_ENV:'test', PORT:String(sitePort)});
@@ -242,13 +375,14 @@ async function run() {
     console.log('核验攻略编辑、草稿隔离、发布更新、冲突保护与删除…');
     await endpoint('guide', {status:403});
     const guide = await endpoint('guide', {auth:operator});
-    assert.equal(guide.rows.length,3);
+    assert.equal(guide.rows.length,4);
+    assert.equal(guide.rows[0].title,'开始阅读');
     const guideRows = structuredClone(guide.rows);
     const guideArticle = {id:'integration-article',title:'攻略后台验收',author:'验收作者',university:'验收大学',uploadedAt:'2026-11-27',body:'## 新标题\n\n运营后台发布的 Markdown。'};
     guideRows[0].chapters.unshift(guideArticle);
     const guideDraft = await endpoint('guide',{method:'POST',auth:operator,staff:true,body:{rows:guideRows,revision:guide.revision,status:'draft'}});
     assert.ok(!(await request(site+'/site-content/earth-guide.json')).articles[guideArticle.id]);
-    assert.equal((await endpoint('site-preview?key=earthGuide',{auth:operator})).sections.earthGuide[0].chapters[0].body,guideArticle.body);
+    assert.equal((await endpoint('site-preview?key=earthGuide',{auth:operator})).sections.earthGuide.groups[0].chapters[0].body,guideArticle.body);
     await endpoint('guide',{method:'POST',auth:operator,staff:true,body:{rows:guideRows,revision:guide.revision,status:'published'},status:409});
     await endpoint('guide',{method:'POST',auth:operator,body:{rows:guideRows,revision:guideDraft.revision,status:'published'},status:403});
     const guidePublication = await endpoint('guide',{method:'POST',auth:operator,staff:true,body:{rows:guideRows,revision:guideDraft.revision,status:'published'}});
@@ -272,6 +406,7 @@ async function run() {
     assert.ok((await request(manifestPath)).sections.competitionItems.some(row => row.id === researchRow.id));
     console.log('核验官网注册、运营用户目录、权限、撤销会话、恢复与审计…');
     await verifyCommunityUsers({community,endpoint,desk,owner:auth,operator,admin,site});
+    await verifyPromotedCommunityLogin({community,endpoint,desk,owner:auth,previewOrigin,legacyLogin:{email,password}});
     const sharp = createRequire(join(source, 'package.json'))('sharp');
     const projectJpeg = await sharp({create:{width:160,height:160,channels:3,background:'#555'}}).jpeg().toBuffer();
     const projectImage = 'data:image/jpeg;base64,'+projectJpeg.toString('base64');

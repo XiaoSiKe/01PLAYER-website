@@ -3,11 +3,12 @@ import { isDeepStrictEqual } from 'node:util';
 import { clientAddress } from './community-rate-limits.mjs';
 import { photoView, savePhoto, removePhoto } from './event-photos.mjs';
 import { fail, optionalPage, text } from './community-input.mjs';
-import { handleStaffAccounts } from './community-accounts.mjs';
+import { accountStatus, handleStaffAccounts } from './community-accounts.mjs';
+import { communityStaffRole } from '../src/community/account/identity.js';
 import { rowsById } from './community-indexes.mjs';
 import { projectFields } from './project-fields.mjs';
 import { homePinKinds, homePinSlots, homePinTag, updateHomePins } from './home-pins.mjs';
-import { createEvent, editEvent, eventCard, eventView, isPublished, receiptToken, receiptView,
+import { createEvent, digest, editEvent, editRegistration, eventCard, eventView, isPublished, receiptToken, receiptView,
   registerAnonymous, registrationView, reviewRegistration, sameSecret } from './player-events.mjs';
 
 export function staffIdentity(req, user, secret) {
@@ -83,17 +84,61 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
       // separate read limits. Unknown credentials share a single IP bucket.
       throttle(req, verified ? 'receipt/' + row.id : 'unknown-receipts');
       if (!verified) fail(404, '未找到该报名回执。');
-      send(receiptView(row, rowsById(events).get(row.eventId))); return true;
+      send({ ...receiptView(row, rowsById(events).get(row.eventId)), name: row.name }); return true;
     }
     if (area !== 'staff') return false;
     const staff = staffIdentity(req, user, staffSecret);
     if (!staff) fail(user ? 403 : 401, '需要运营后台权限。');
+    if (staff.id.startsWith('community:')) {
+      const account = rowsById(db.users).get(staff.id.slice('community:'.length));
+      const role = account && accountStatus(account) === 'active' && communityStaffRole(account.identity);
+      if (!role || (staff.role !== role && !(role === 'owner' && staff.role === 'operator')))
+        fail(403, '玩家级别或账号状态已变更，请刷新后台。');
+    }
     if (extra.length) fail(404, '后台接口不存在。');
     if (id === 'users') return handleStaffAccounts({ db, registrations, staff, get, id: action, action: subAction, body, search, persist, send });
     if (id === 'home-pins' && homePinKinds.includes(action) && !subAction) {
       const next = get ? db : updateHomePins(db, action, body);
       if (next !== db) persist(next);
       send({ slots: homePinSlots(next, action) });
+      return true;
+    }
+
+    if (action && subAction === 'edit' && (id === 'registrations' || id === 'projects')) {
+      if (staff.role !== 'owner') fail(403, '仅头号玩家可以修改玩家记录。');
+      const revision = row => digest(JSON.stringify(row));
+      function checkRevision(row) {
+        if (body.expectedRevision !== revision(row)) fail(409, '记录已更新，请重新打开后再保存。');
+      }
+      if (id === 'registrations') {
+        function read() {
+          const row = registrations.byId(action);
+          if (!row) fail(404, '报名不存在。');
+          return row;
+        }
+        const row = get ? read() : registrations.write(() => {
+          const current = read();
+          checkRevision(current);
+          if (editRegistration(current, body, registrations)) registrations.update(current);
+          return current;
+        });
+        send({ ...registrationView(row), accountId: row.userId ?? null, eventName: rowsById(events).get(row.eventId)?.name,
+          revision: revision(row) });
+      } else {
+        const project = rowsById(db.projects).get(action);
+        if (!project) fail(404, '作品不存在。');
+        let record = project;
+        if (!get) {
+          checkRevision(project);
+          const input = { ...project, ...body, externalSource: '', recruitment: null };
+          const { recruitment, eventId, externalSource, ...fields } = projectFields(input, project.eventId ?? null, imageDirectory, project);
+          if (!project.showcaseImages && !fields.showcaseImages.length) delete fields.showcaseImages;
+          record = { ...project, ...fields };
+          if (!isDeepStrictEqual(project, record)) persist({ ...db, projects: db.projects.map(row => row.id === project.id ? record : row) });
+        }
+        send({ ...record, accountId: record.ownerId, eventName: rowsById(events).get(record.eventId)?.name,
+          revision: revision(record) });
+      }
       return true;
     }
 

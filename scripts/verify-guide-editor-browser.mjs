@@ -10,6 +10,10 @@ export async function verifyGuideEditor({site, operator, endpoint}) {
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.goto(site+'/admin/guide');
     await page.getByRole('heading',{name:'地球生存攻略',exact:true}).waitFor();
+    await page.getByRole('button',{name:'开始阅读',exact:true}).click();
+    await page.getByLabel('目录标题',{exact:true}).fill('开始阅读验收');
+    await page.getByRole('button',{name:'安装 Skill',exact:true}).click();
+    await page.getByLabel('文章标题',{exact:true}).fill('安装 Skill 验收');
     await page.getByRole('button',{name:'添加目录',exact:true}).click();
     await page.getByLabel('目录标题',{exact:true}).fill('浏览器验收目录');
     await page.getByRole('button',{name:'添加文章',exact:true}).click();
@@ -22,9 +26,12 @@ export async function verifyGuideEditor({site, operator, endpoint}) {
     await page.getByRole('button',{name:'保存草稿',exact:true}).click();
     await page.getByText('草稿已保存。',{exact:true}).waitFor();
     let draft = await endpoint('guide',{auth:operator});
+    assert.equal(draft.rows[0].title, '开始阅读验收');
+    assert.equal(draft.rows[0].chapters.find(item => item.id === 'skill').title, '安装 Skill 验收');
     const article = draft.rows.at(-1).chapters[0];
     const published = async()=> (await (await fetch(site+'/site-content/earth-guide.json')).json());
     assert.ok(!(await published()).articles[article.id]);
+    assert.equal((await published()).groups[0].title, '开始阅读');
     const popupPromise=page.waitForEvent('popup');
     await page.getByRole('button',{name:'预览草稿',exact:true}).click();
     const popup=await popupPromise;
@@ -36,6 +43,8 @@ export async function verifyGuideEditor({site, operator, endpoint}) {
     await page.getByRole('button',{name:'发布攻略',exact:true}).click();
     await page.getByText('攻略已发布，官网内容已更新。',{exact:true}).waitFor();
     assert.equal((await published()).articles[article.id].author,'验收玩家');
+    assert.equal((await published()).groups[0].title, '开始阅读验收');
+    assert.equal((await published()).articles.skill.title, '安装 Skill 验收');
     const front=await context.newPage();
     await front.goto(site+'/earth#'+article.id);
     await front.getByRole('heading',{name:'浏览器验收文章',exact:true}).waitFor();

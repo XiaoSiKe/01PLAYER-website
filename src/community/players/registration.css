@@ -97,7 +97,6 @@ html[data-theme='light'] .registration-ticket { background: #fff; box-shadow: 0 
 
 .registration-form-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 22px 0 10px; }
 .registration-form-heading h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.registration-form-heading > .discovery-detail-back { flex: none; }
 
 .registration-ticket-footer { margin-top: 22px; }
 .registration-ticket-footer .registration-ticket-reference-label { margin: 0 0 5px; }

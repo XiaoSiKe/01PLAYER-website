@@ -20,4 +20,25 @@ async function start() {
   } finally { clearTimeout(timeout); }
   await import('../main.jsx');
 }
-start();
+let departing = false;
+const onPageHide = () => { departing = true; };
+window.addEventListener('pagehide', onPageHide, { once: true });
+start().catch(() => {
+  // Leaving the document can cancel its module requests, especially in WebKit.
+  if (departing) return;
+  const root = document.getElementById('root');
+  if (!root) return;
+  const loading = root.querySelector('.project-loading') || root;
+  const message = document.createElement('div');
+  message.setAttribute('role', 'alert');
+  const text = document.createElement('p');
+  text.textContent = '页面暂时无法加载，请刷新重试。';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '重新加载';
+  retry.addEventListener('click', () => location.reload());
+  message.append(text, retry);
+  loading.setAttribute('aria-busy', 'false');
+  loading.style.color = document.documentElement.dataset.theme === 'light' ? '#202024' : '#f5f5f5';
+  loading.replaceChildren(message);
+}).finally(() => window.removeEventListener('pagehide', onPageHide));

@@ -9,13 +9,13 @@ import MobilePreview from './MobilePreview';
 import Dashboard from './Dashboard';
 import SiteTraffic from './SiteTraffic';
 import { readSiteTraffic } from '../ops/site-traffic.mjs';
+import { isOperationsUser } from '../community-session.mjs';
 
 // Payload custom views also support public pages. Desk views require a current staff session.
 function requireStaff({ initPageResult, searchParams }, page, keys) {
   const staff = initPageResult.req.user;
   if (
-    staff?.collection === 'staff' &&
-    ['owner', 'operator'].includes(staff.role) &&
+    isOperationsUser(staff) &&
     initPageResult.permissions.canAccessAdmin
   )
     return staff;
@@ -57,8 +57,9 @@ function DeskLayout({ view, children }) {
   );
 }
 export function UsersView(props) {
-  const staff = requireStaff(props, 'community-users', ['user', 'admin']);
-  return <DeskLayout view={props}><CommunityUsers isOwner={staff.role === 'owner'} /></DeskLayout>;
+  const staff = requireStaff(props, 'community-users', ['user', 'admin', 'edit', 'record', 'activity']);
+  return <DeskLayout view={props}><CommunityUsers isOwner={staff.role === 'owner'} viewerId={String(staff.id)}
+    viewerCommunityId={staff.communityUserId} /></DeskLayout>;
 }
 export function OperationsView(props) {
   requireStaff(props, 'operations', ['tab', 'event', 'filter', 'category', 'source', 'author', 'page', 'edit', 'new']);

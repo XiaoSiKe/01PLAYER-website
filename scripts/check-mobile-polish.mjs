@@ -87,7 +87,9 @@ try {
   assert.ok(await actions.getByRole('link',{name:'项目',exact:true}).isVisible());
   const shape=el=>{const s=getComputedStyle(el);return [s.borderRadius,s.minHeight,s.padding]};
   assert.equal(await actions.getByRole('link',{name:'联系',exact:true}).count(),0);
-  assert.deepEqual(await actions.getByRole('link',{name:'修改',exact:true}).evaluate(shape),await actions.getByRole('link',{name:'返回',exact:true}).evaluate(shape));
+  assert.deepEqual(await actions.getByRole('link',{name:'修改',exact:true}).evaluate(shape),await actions.getByRole('button',{name:'分享',exact:true}).evaluate(shape));
+  const back=await desktop.locator('.site-nav-return').boundingBox(),nav=await desktop.locator('.sm-toggle').boundingBox();
+  assert.ok(back.x+back.width<=nav.x && Math.abs(back.y+back.height/2-nav.y-nav.height/2)<2);
   await desktop.evaluate(()=>scrollTo(0,250));await desktop.waitForTimeout(200);
   assert.ok(await desktop.locator('.sm-header-glass').evaluate(el=>getComputedStyle(el).backdropFilter.includes('blur')));
   await desktop.close();

@@ -29,8 +29,8 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
       await identities.selectOption('pioneer');
       await page.getByText('共 1 个账号', { exact: true }).waitFor();
       assert.ok((await page.locator('.cu-role').allTextContents()).every(identity => identity === '先锋玩家'));
-      await identities.selectOption('all');
       if (role === 'owner') {
+        await identities.selectOption('all');
         const administratorEmail = 'directory-' + crypto.randomUUID() + '@example.test';
         const initialPassword = crypto.randomUUID();
         const updatedPassword = crypto.randomUUID();
@@ -42,7 +42,15 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await staffIdentity.selectOption('owner');
         await page.getByRole('button', { name: '创建零一账号' }).click();
         await page.getByRole('heading', { name: administratorEmail }).waitFor();
-        await page.getByText('头号玩家', { exact: true }).waitFor();
+        await page.getByRole('region', { name: '账号资料' }).getByText('头号玩家', { exact: true }).waitFor();
+        const staffActions = page.getByRole('region', { name: '账号操作' });
+        await staffActions.getByRole('button', { name: '玩家资料', exact: true }).click();
+        const staffProfile = staffActions.getByRole('region', { name: '玩家资料', exact: true });
+        await staffProfile.getByRole('textbox', { name: /^昵称/ }).fill('头号玩家资料验收');
+        await staffProfile.getByRole('textbox', { name: '大学' }).fill('福州大学');
+        await staffProfile.getByRole('button', { name: '保存资料' }).click();
+        await page.getByRole('heading', { name: '头号玩家资料验收', exact: true }).waitFor();
+        await staffActions.getByRole('button', { name: '账号设置', exact: true }).click();
         await page.getByLabel('新密码（可选）').fill(updatedPassword);
         await page.getByRole('button', { name: '保存账号' }).click();
         await page.getByText('运营账号已更新。').waitFor();
@@ -56,6 +64,17 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
       } else {
         assert.equal(await page.getByRole('link', { name: '新增零一账号' }).count(), 0);
+        await page.locator('.cu-list a').click();
+        await page.getByRole('heading', { name: '先锋玩家自有资料', exact: true }).waitFor();
+        const staffActions = page.getByRole('region', { name: '账号操作' });
+        assert.equal(await staffActions.getByRole('button', { name: '保存账号' }).count(), 0);
+        await staffActions.getByRole('button', { name: '玩家资料', exact: true }).click();
+        const staffProfile = staffActions.getByRole('region', { name: '玩家资料', exact: true });
+        await staffProfile.getByRole('textbox', { name: '大学' }).fill('福州大学');
+        await staffProfile.getByRole('button', { name: '保存资料' }).click();
+        await staffActions.getByText('玩家资料已保存。').waitFor();
+        await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+        await identities.selectOption('all');
       }
       await page.getByLabel('搜索账号').fill(email);
       await page.getByRole('button', { name: '搜索', exact: true }).click();
@@ -71,19 +90,68 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
       await page.getByRole('heading', { name: '最近管理记录' }).waitFor();
       await page.getByText(/撤销了所有登录会话/).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const disable = page.getByRole('button', { name: '停用账号', exact: true });
+      const actions = page.getByRole('region', { name: '账号操作' });
+      const profileButton = actions.getByRole('button', { name: '玩家资料', exact: true });
+      const accountButton = actions.getByRole('button', { name: '账号设置', exact: true });
+      const profile = actions.getByRole('region', { name: '玩家资料', exact: true });
+      const account = actions.getByRole('region', { name: '账号设置', exact: true });
+      const disable = account.getByRole('button', { name: '停用账号', exact: true });
+      assert.equal(await accountButton.getAttribute('aria-pressed'), 'true');
       if (role === 'operator') {
         assert.equal(await disable.count(), 0);
+        assert.equal(await page.getByRole('link', { name: '修改报名', exact: true }).count(), 0);
+        assert.equal(await account.getByRole('combobox', { name: '玩家级别', exact: true }).count(), 0);
+        await profileButton.click();
+        await profile.getByText('官网联调玩家', { exact: true }).waitFor();
+        assert.equal(await profile.getByRole('button', { name: '保存资料' }).count(), 0);
+        await accountButton.click();
+        await account.getByText('先锋玩家可查看用户资料。账号状态与登录设备由头号玩家管理。').waitFor();
       } else {
+        await account.getByRole('combobox', { name: '玩家级别', exact: true }).selectOption('pioneer');
+        await account.getByRole('button', { name: '保存级别', exact: true }).click();
+        await actions.getByText('玩家级别已保存。', { exact: true }).waitFor();
+        await activity.getByRole('button', { name: '报名记录 1' }).click();
+        await page.getByRole('link', { name: '修改报名', exact: true }).click();
+        await page.getByRole('heading', { name: '修改报名', exact: true }).waitFor();
+        await page.getByRole('textbox', { name: /^姓名或昵称/ }).fill('运营核对姓名');
+        await page.getByRole('button', { name: '保存报名', exact: true }).click();
+        await page.getByText('报名修改已保存。', { exact: true }).waitFor();
+        await page.getByRole('button', { name: '返回', exact: true }).click();
+        await activity.getByRole('button', { name: '发布项目 1' }).click();
+        await page.getByRole('link', { name: '修改作品', exact: true }).click();
+        await page.getByRole('heading', { name: '修改作品', exact: true }).waitFor();
+        await page.getByRole('textbox', { name: /^项目名称/ }).fill('运营核对作品');
+        await page.getByRole('button', { name: '保存作品', exact: true }).click();
+        await page.getByText('作品修改已保存。', { exact: true }).waitFor();
+        await page.getByRole('button', { name: '返回', exact: true }).click();
+        await page.getByRole('region', { name: '发布项目', exact: true }).getByRole('link', { name: '运营核对作品' }).waitFor();
         const player = await browser.newPage({ baseURL: site, viewport: { width: 390, height: 844 } });
         await player.goto('/plaza?view=account');
         await player.locator('input[name="email"]').fill(email);
         await player.locator('input[name="password"]').fill(password);
         await player.getByRole('button', { name: '欢迎加入地球Online：零一玩家' }).click();
         await player.getByRole('heading', { name: '玩家空间', exact: true }).waitFor();
-        await player.getByRole('complementary', { name: '玩家信息' }).getByText('零一玩家', { exact: true }).waitFor();
+        await player.getByRole('complementary', { name: '玩家信息' }).getByText('先锋玩家', { exact: true }).waitFor();
         const session = await player.request.get('/api/community/session');
         assert.equal((await session.json()).user.email, email);
+        await profileButton.click();
+        await profile.getByRole('textbox', { name: /^昵称/ }).fill('运营更新的玩家资料');
+        await profile.getByRole('textbox', { name: '大学' }).fill('福州大学');
+        await profile.getByRole('textbox', { name: '公开联系方式' }).fill('public@example.test');
+        await profile.getByLabel('更换头像').setInputFiles({
+          name: 'avatar.png', mimeType: 'image/png',
+          buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==', 'base64'),
+        });
+        await profile.getByRole('button', { name: '保存资料' }).click();
+        await actions.getByText('玩家资料已保存。').waitFor();
+        await page.getByRole('heading', { name: '运营更新的玩家资料' }).waitFor();
+        const updated = (await (await player.request.get('/api/community/session')).json()).user;
+        assert.equal(updated.university, '福州大学');
+        assert.equal(updated.publicContact, 'public@example.test');
+        assert.match(updated.avatar, /^\/api\/community\/account\/avatar/);
+        await page.getByText(/更新了玩家资料/).waitFor();
+        await accountButton.click();
+        await account.getByRole('button', { name: '退出全部设备', exact: true }).waitFor();
         await disable.click();
         await page.getByRole('button', { name: '取消', exact: true }).click();
         await disable.click();
@@ -129,7 +197,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('通过：后台访客登录回跳、运营只读、负责人停用恢复、手机布局与返回筛选。');
+    console.log('通过：后台访客登录回跳、玩家资料编辑与只读权限、账号设置、手机布局与返回筛选。');
   } finally {
     await browser.close();
   }

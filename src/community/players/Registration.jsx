@@ -35,7 +35,7 @@ export function RegistrationTicket({ receipt, event, user }) {
   const [title, detail] = statusText[receipt.status] || ['状态待确认', '请刷新回执，获取最新结果。'];
   const Icon = receipt.status === 'approved' ? FiCheck : receipt.status === 'rejected' ? FiX : FiClock;
   const currentEvent = { ...receipt.event, ...(event?.id === receipt.eventId ? event : {}) };
-  const name = receipt.participantName || receipt.name || user?.name || '零一玩家';
+  const name = receipt.name || receipt.participantName || user?.name || '零一玩家';
   const eventName = currentEvent.name || '本次活动';
   return <article className="registration-ticket" aria-label="报名票根">
     <div className="registration-ticket-imprint"><ClubLogo horizontal label="零一玩家｜01PLAYER" /><span>{currentEvent.example ? '体验票根' : '报名凭证'}</span></div>
@@ -200,9 +200,7 @@ export default function RegistrationForm({ event, user, existingReceiptId }) {
     }
   }
   return <div className="web-registration">
-    <header className="registration-form-heading"><h1>{event.name}</h1>
-      <DetailBack href={back} inline shineOnInteraction>返回</DetailBack>
-    </header>
+    <header className="registration-form-heading"><h1>{event.name}</h1></header>
     <p className="community-muted">{eventDate(event)}{event.location && ' · ' + event.location}</p>
     {pending ? <p role="status">上次报名结果待确认，重试会继续确认同一笔报名。</p>
       : <p>{canRegister ? usesExternalRegistration(event) ? '请前往主办方报名页面完成报名。' : event.registrationMode === 'review' ? '主办方审核后确认报名。' : '提交后即可确认报名。' : eventStatuses[status]}{event.example && ' · 示例活动'}</p>}

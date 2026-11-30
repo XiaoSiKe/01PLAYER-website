@@ -41,10 +41,18 @@ try{
   {eventId:'category-salon',category:'salon',name:'沙龙影像样例',photos:[{id:'salon',title:'沙龙现场样例',category:'activity',image:'/images/club-logo-horizontal-white.svg'}]},
  ]}));
  await page.goto(origin+'/?page=time-machine&category=activity');
- const toggle=page.locator('.tm-catalog-toggle');await toggle.getByText('玩家计划',{exact:true}).waitFor();
- await toggle.click();const directory=page.getByRole('dialog',{name:'影像目录'});
+ const mobile = width <= 760;
+ const toggle = mobile ? page.getByRole('button',{name:'目录',exact:true}) : page.locator('.tm-catalog-toggle');
+ const directory = mobile ? page.locator('.tm-mobile-directory > .staggered-menu-panel') : page.getByRole('dialog',{name:'影像目录'});
+ if (mobile) await page.locator('.tm-session-select').getByText('全部合作',{exact:true}).waitFor();
+ else await toggle.getByText('玩家计划',{exact:true}).waitFor();
+ await toggle.click();
  assert.deepEqual(await directory.locator('.tm-directory-list > li > button').allTextContents(),['全部影像','玩家计划','零一团建']);
  assert.deepEqual(await directory.getByRole('list',{name:'玩家计划分类'}).getByRole('button').allTextContents(),['赛事','沙龙','合作']);
+ if (mobile) await page.waitForFunction(() => {
+  const rect = document.querySelector('.tm-mobile-directory > .staggered-menu-panel').getBoundingClientRect();
+  return rect.left >= 0 && rect.right <= innerWidth;
+ });
  const bounds=await directory.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width&&bounds.y+bounds.height<=900);
  await directory.getByRole('button',{name:'合作',exact:true}).click();
  await page.locator('.tm-session-select').getByRole('button').click();
@@ -52,7 +60,7 @@ try{
  assert.ok(!(await choices.allTextContents()).some(text=>text.includes('赛事影像样例')));
  await page.getByRole('menuitemradio',{name:'合作影像样例（示例）',exact:true}).click();
  await page.waitForFunction(()=>new URLSearchParams(location.search).get('event')==='category-activity');
- await page.reload();await toggle.getByText('玩家计划',{exact:true}).waitFor();
+ await page.reload();await page.locator('.tm-session-select .choice-menu__label').getByText('合作影像样例（示例）',{exact:true}).waitFor();
  await toggle.click();await directory.getByRole('button',{name:'玩家计划',exact:true}).click();
  await page.waitForFunction(()=>new URLSearchParams(location.search).get('category')==='plan');
  await page.waitForFunction(()=>[...document.querySelectorAll('.pg-cell')].some(cell=>cell.dataset.title==='沙龙现场样例'));
@@ -60,11 +68,12 @@ try{
  for(const name of ['合作合影','比赛现场样例','沙龙现场样例'])assert.ok(titles.includes(name));
  assert.ok(!titles.includes('单独团建样例'));
  await toggle.click();await directory.getByRole('button',{name:'零一团建',exact:true}).click();
- await toggle.getByText('零一团建',{exact:true}).waitFor();
+ if (mobile) await page.locator('.tm-session-select').getByText('全部场次',{exact:true}).waitFor();
+ else await toggle.getByText('零一团建',{exact:true}).waitFor();
  await page.locator('.tm-session-select').getByRole('button').click();
  await page.getByRole('menuitemradio',{name:'「零一」首次聚餐耍起',exact:true}).click();
  await page.waitForFunction(()=>new URLSearchParams(location.search).get('event')==='history:first-team-dinner');
- await page.reload();await toggle.getByText('零一团建',{exact:true}).waitFor();
+ await page.reload();await page.locator('.tm-session-select').getByText('「零一」首次聚餐耍起',{exact:true}).waitFor();
  await page.waitForFunction(()=>[...document.querySelectorAll('.pg-cell')].some(cell=>cell.dataset.src?.includes('activity-09.jpg')));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
  await page.close();console.log('通过 玩家计划模块、赛事/沙龙/合作分组、合集与团建隔离、旧链接和刷新',width);

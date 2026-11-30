@@ -860,6 +860,7 @@ html[data-theme] .specular-button.op-action {
 .event-preview {
   max-width: 660px;
   margin: 0 auto;
+  overflow-wrap: anywhere;
 }
 .event-preview img,
 .op-thumb {
@@ -993,6 +994,7 @@ html[data-theme] .specular-button.op-action {
 .cu-section { margin-top:28px; border-top:1px solid var(--line); padding-top:18px; }
 .cu-section h2 { margin:0 0 14px; font-weight:600; font-size:22px; }
 .cu-section .community-form { max-width: 480px; }
+.cu-profile-avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
 .cu-activity-modules {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1035,6 +1037,7 @@ html[data-theme] .specular-button.op-action {
 .cu-activity-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cu-activity-name small { display: block; margin: 2px 0 0; }
 .cu-activity-meta { flex: none; display: grid; justify-items: end; gap: 2px; color: var(--muted); font-size: 12px; }
+.cu-record-edit { display: inline-flex; align-items: center; min-height: 32px; color: var(--site-ink); text-decoration: underline; text-underline-offset: 3px; }
 .cu-activity-list p {
   display: -webkit-box;
   -webkit-line-clamp: 2;
