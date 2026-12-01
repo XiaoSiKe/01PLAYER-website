@@ -145,7 +145,10 @@ try {
       const available=document.querySelector('.community-shell').getBoundingClientRect().width;
       const expected=Math.min(available,width>760?552:460);
       const actual=document.querySelector('.web-registration--receipt').getBoundingClientRect().width;
-      return innerWidth===width&&Math.abs(actual-expected)<1&&a&&b&&a.right<=b.left&&Math.abs(a.top+a.height/2-b.top-b.height/2)<2;
+      const controlReady=back && (width<=760
+        ? back.textContent.trim()==='' && back.querySelector('svg') && b.width===44 && b.height===44
+        : back.textContent.trim()==='返回');
+      return innerWidth===width&&controlReady&&Math.abs(actual-expected)<1&&a&&b&&a.right<=b.left&&Math.abs(a.top+a.height/2-b.top-b.height/2)<2;
     },width);
     // Read the geometry in one layout snapshot, rather than across resize frames.
     const {row,save,back}=await page.evaluate(() => ({
