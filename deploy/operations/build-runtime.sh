@@ -18,8 +18,7 @@ fi
 output=$1
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 cd "$source_dir"
-[[ -z "$(git status --porcelain)" ]] || { echo '请从干净的已提交版本构建。' >&2; exit 1; }
-commit=$(git rev-parse HEAD)
+commit=$(bash deploy/source-revision.sh)
 [[ "$(node -v)" == "v$(cat cms/.nvmrc)" ]] || { echo 'Node 版本需与 cms/.nvmrc 一致。' >&2; exit 1; }
 export BUILD_VCS_NUMBER=$commit
 
