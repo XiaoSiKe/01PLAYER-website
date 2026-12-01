@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { performance } from 'node:perf_hooks';
-import { createEarthGuideHandler } from '../server/earth-guide.mjs';
+import { createSiteContentHandler } from '../server/site-content.mjs';
 
 const directory = await mkdtemp(join(tmpdir(), '01player-guide-benchmark-'));
 const manifestFile = join(directory, 'manifest.json');
@@ -14,7 +14,7 @@ const rows = [{ id: 'reading-benchmark', title: '攻略性能样本', chapters: 
   author: '测试作者', university: '测试大学', uploadedAt: '2026-11-28',
 })) }];
 await writeFile(manifestFile, JSON.stringify({ sections: { earthGuide: rows } }));
-const handler = createEarthGuideHandler({ manifestFile });
+const handler = createSiteContentHandler({ manifestFile });
 const server = createServer((req, res) => handler(req, res, () => res.writeHead(404).end()));
 try {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

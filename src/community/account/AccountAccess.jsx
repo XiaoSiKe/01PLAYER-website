@@ -5,10 +5,10 @@ import AccountLogo from './AccountLogo';
 import AccountTitle from './AccountTitle';
 import './account.css';
 
-export function AccountHeading({ title, as }) {
+export function AccountHeading({ title, as, count, id }) {
   return (
     <div className="account-brand">
-      <AccountTitle key={title} text={title} as={as}>
+      <AccountTitle key={title} text={title} as={as} count={count} id={id}>
         <AccountLogo />
       </AccountTitle>
     </div>

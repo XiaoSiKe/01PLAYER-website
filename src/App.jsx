@@ -387,7 +387,7 @@ export default function App() {
                     </li>
 
                     <li className="home-about-block">
-                      <p className="home-about-lead"><strong><MobileLineBreak after={/2026\.9\.1/}>{t("「零一玩家」成立于 2026.9.1，我是社长，")}</MobileLineBreak><span className="home-about-signature"><a className="home-about-president" href={PRESIDENT ? linkWithSource(memberPageLink(PRESIDENT.id)) : undefined} aria-label={t("查看社长零一扬的头号玩家介绍")}><ResponsiveImage src={PRESIDENT?.photo} alt="" width="28" height="28" fit="cover" /><span>{t(PRESIDENT?.name || '零一扬')}</span></a>{locale === 'en' ? '.' : '！'}</span></strong></p>
+                      <p className="home-about-lead"><strong><MobileLineBreak after={/2026\.9\.1/}>{t("「零一玩家」成立于 2026.9.1，我是创始人、社长，")}</MobileLineBreak><span className="home-about-signature"><a className="home-about-president" href={PRESIDENT ? linkWithSource(memberPageLink(PRESIDENT.id)) : undefined} aria-label={t("查看社长零一扬的头号玩家介绍")}><ResponsiveImage src={PRESIDENT?.photo} alt="" width="28" height="28" fit="cover" /><span>{t(PRESIDENT?.name || '零一扬')}</span></a>{locale === 'en' ? '.' : '！'}</span></strong></p>
                       <blockquote className="home-about-quote">
                         <p><strong>{t("不当牢玩家！不做NPC！")}<wbr />{t(COMMUNITY_SLOGAN)}</strong></p>
                       </blockquote>

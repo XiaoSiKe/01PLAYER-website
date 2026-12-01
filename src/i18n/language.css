@@ -1,5 +1,5 @@
 .language-switcher { position: relative; display: inline-flex; flex: none; color: var(--site-ink); }
-:is(.language-switcher, .sm-header-actions) .nav-control { min-height: 46px; padding: 0 16px; font-size: 14px; white-space: nowrap; touch-action: manipulation; }
+:is(.language-switcher, .sm-header-actions, .sm-header-return) .nav-control { min-height: 46px; padding: 0 16px; font-size: 14px; white-space: nowrap; touch-action: manipulation; }
 .nav-control > .specular-button__label { display: inline-flex; align-items: center; gap: 9px; }
 .nav-control::after { position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: currentColor; opacity: 0; content: ''; pointer-events: none; transition: opacity 160ms ease; }
 .language-switcher__trigger[aria-expanded='true']::after { opacity: .055; }
@@ -81,7 +81,7 @@ html[lang='en'] .project-feature-grid p { max-width: 65ch; text-wrap: pretty; }
 
 @media (max-width: 760px) {
   .staggered-menu-header .sm-header-actions { gap: 12px; }
-  :is(.language-switcher, .sm-header-actions) .nav-control { min-height: 44px; padding-inline: 12px; font-size: 12px; }
+  :is(.language-switcher, .sm-header-actions, .sm-header-return) .nav-control { min-height: 44px; padding-inline: 12px; font-size: 12px; }
   .project-page-header :is(.project-back, .nav-control) { min-height: var(--mobile-header-control-height); font-size: var(--mobile-header-control-font); }
   .nav-control > .specular-button__label { gap: 6px; }
   html[lang='en'] .home-how-section .home-explore-link h3 { font-size: 16px; }

@@ -97,11 +97,12 @@
       {
         "id": "activity-07",
         "src": "/images/activity-photos/activity-07.jpg",
-        "width": 960,
-        "height": 467,
+        "fullImage": "/images/activity-photos/activity-07-club-fair-group.jpg",
+        "width": 4193,
+        "height": 2042,
+        "title": "记二零二六社团巡礼纳新：技术进步，如何成为每个人从零到一的机会？",
         "alt": "展示社团旗帜的户外活动合影",
-        "organization": "零一沙龙｜福州大学社团巡礼",
-        "title": "记二零二六社团巡礼纳新：技术进步，如何成为每个人从零到一的机会？"
+        "organization": "零一沙龙｜福州大学社团巡礼"
       },
       {
         "id": "activity-08",
@@ -147,6 +148,60 @@
         "alt": "活动展位的电脑演示与交流现场拼图",
         "organization": "零一沙龙｜福州大学社团巡礼",
         "title": "记二零二六社团巡礼纳新：技术进步，如何成为每个人从零到一的机会？"
+      },
+      {
+        "id": "activity-17",
+        "src": "/images/activity-photos/activity-17-tea-brewing.jpg",
+        "width": 3707,
+        "height": 4435,
+        "title": "从一壶茶开始",
+        "alt": "阳光下现场冲泡茉莉花茶",
+        "organization": "零一沙龙｜福州大学社团巡礼"
+      },
+      {
+        "id": "activity-18",
+        "src": "/images/activity-photos/activity-18-tea-booth.jpg",
+        "width": 5712,
+        "height": 4284,
+        "title": "让花香，把人聚在一起",
+        "alt": "参与者在校园茶饮摊位前交流",
+        "organization": "零一沙龙｜福州大学社团巡礼"
+      },
+      {
+        "id": "activity-19",
+        "src": "/images/activity-photos/activity-19-ideas-and-tea.jpg",
+        "width": 5382,
+        "height": 3537,
+        "title": "一边品茶，一边交流",
+        "alt": "同学在电脑旁交流，工作人员在旁分享茶饮",
+        "organization": "零一沙龙｜福州大学社团巡礼"
+      },
+      {
+        "id": "activity-20",
+        "src": "/images/activity-photos/activity-20-tea-sharing.jpg",
+        "width": 4028,
+        "height": 4909,
+        "title": "好味道，一起分享",
+        "alt": "大家围坐在茶桌边观看冲泡",
+        "organization": "零一沙龙｜福州大学社团巡礼"
+      },
+      {
+        "id": "activity-21",
+        "src": "/images/activity-photos/activity-21-tea-details.jpg",
+        "width": 4284,
+        "height": 5712,
+        "title": "记下日常的小细节",
+        "alt": "现场茶桌上的茶杯和茶壶",
+        "organization": "零一沙龙｜福州大学社团巡礼"
+      },
+      {
+        "id": "activity-22",
+        "src": "/images/activity-photos/activity-22-a-cup-for-you.jpg",
+        "width": 3024,
+        "height": 4032,
+        "title": "把这一杯，递给你",
+        "alt": "装满茶杯的茶盘被端向参与者",
+        "organization": "零一沙龙｜福州大学社团巡礼"
       }
     ]
   },
@@ -716,6 +771,18 @@
             "href": "/pioneers?member=122-syf-wcy"
           }
         ],
+        "membersExample": false
+      },
+      {
+        "id": "architecture-atlas",
+        "cutout": true,
+        "src": "/images/business-architecture-atlas.png",
+        "alt": "零一·建筑图谱 Logo",
+        "title": "零一·建筑图谱",
+        "imageScale": 0.96,
+        "subtitle": "以玩家的方式，探索建筑。",
+        "href": "/architecture-atlas.html",
+        "members": [],
         "membersExample": false
       }
     ]
@@ -2054,7 +2121,7 @@
         "en": ""
       },
       {
-        "source": "「零一玩家」成立于 2026.9.1，我是社长，",
+        "source": "「零一玩家」成立于 2026.9.1，我是创始人、社长，",
         "zh": "",
         "hant": "",
         "en": ""
@@ -2246,12 +2313,6 @@
         "en": ""
       },
       {
-        "source": "地图数据 © OpenStreetMap 贡献者",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
         "source": "ICP备案号：闽ICP备2026024313号-3",
         "zh": "",
         "hant": "",
@@ -2331,12 +2392,6 @@
       },
       {
         "source": "零一玩家微信公众号",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
-        "source": "阅读专栏",
         "zh": "",
         "hant": "",
         "en": ""
@@ -2450,6 +2505,12 @@
         "en": ""
       },
       {
+        "source": "返回",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
         "source": "查看{0}{1}",
         "zh": "",
         "hant": "",
@@ -2457,6 +2518,24 @@
       },
       {
         "source": "{0} 成立于",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "找到 {0} 所高校",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "暂时没有找到",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "试试学校名称、简称，或“福州”“总社”。",
         "zh": "",
         "hant": "",
         "en": ""
@@ -2516,12 +2595,6 @@
         "en": ""
       },
       {
-        "source": "返回上一级",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
         "source": "地图暂时无法载入",
         "zh": "",
         "hant": "",
@@ -2546,18 +2619,6 @@
         "en": ""
       },
       {
-        "source": "搜索分社或高校",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
-        "source": "清空搜索",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
         "source": "福建",
         "zh": "",
         "hant": "",
@@ -2576,19 +2637,7 @@
         "en": ""
       },
       {
-        "source": "找到 {0} 所高校",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
-        "source": "暂时没有找到",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
-        "source": "试试学校名称、简称，或“福州”“总社”。",
+        "source": "搜索分社或高校",
         "zh": "",
         "hant": "",
         "en": ""
@@ -2776,12 +2825,6 @@
     "path": "/?page=time-machine",
     "rows": [
       {
-        "source": "全部场次",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
         "source": "从一个问题开始",
         "zh": "",
         "hant": "",
@@ -2794,13 +2837,13 @@
         "en": ""
       },
       {
-        "source": "找到 {0} 篇入门笔记",
+        "source": "还没有这个主题的笔记。试试“提示词”或“网页”。",
         "zh": "",
         "hant": "",
         "en": ""
       },
       {
-        "source": "还没有这个主题的笔记。试试“提示词”或“网页”。",
+        "source": "找到 {0} 篇入门笔记",
         "zh": "",
         "hant": "",
         "en": ""
@@ -2915,18 +2958,6 @@
       },
       {
         "source": "回到官网，了解零一玩家的探索方向。",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
-        "source": "返回官网 ↗",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
-        "source": "返回官网",
         "zh": "",
         "hant": "",
         "en": ""
@@ -3064,12 +3095,6 @@
         "en": ""
       },
       {
-        "source": "← 返回零一科研",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
         "source": "零一科研",
         "zh": "",
         "hant": "",
@@ -3126,6 +3151,12 @@
       },
       {
         "source": "篇入门笔记",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "返回官网",
         "zh": "",
         "hant": "",
         "en": ""
@@ -3258,6 +3289,12 @@
       },
       {
         "source": "{0}，第{1}行",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "← 返回零一科研",
         "zh": "",
         "hant": "",
         "en": ""
@@ -3876,6 +3913,12 @@
       },
       {
         "source": "在这里继续关注我们的学习、创造与日常。",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "地图数据 © OpenStreetMap 贡献者",
         "zh": "",
         "hant": "",
         "en": ""
@@ -4589,6 +4632,12 @@
         "en": ""
       },
       {
+        "source": "清空搜索",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
         "source": "游诗颖",
         "zh": "",
         "hant": "",
@@ -5279,6 +5328,18 @@
         "en": ""
       },
       {
+        "source": "返回上一级",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "返回官网 ↗",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
         "source": "返回零一玩家首页顶部",
         "zh": "",
         "hant": "",
@@ -5352,6 +5413,12 @@
       },
       {
         "source": "阅读",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "阅读专栏",
         "zh": "",
         "hant": "",
         "en": ""
@@ -7943,18 +8010,6 @@
         "en": ""
       },
       {
-        "source": "参与共创",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
-        "source": "零一共创",
-        "zh": "",
-        "hant": "",
-        "en": ""
-      },
-      {
         "source": "全部活动",
         "zh": "",
         "hant": "",
@@ -7980,6 +8035,234 @@
       },
       {
         "source": "外部活动名称（选填）",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "保存票根",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "正在保存…",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "大学未填写",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "项目简介",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "项目图片",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "卡片封面",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "项目横幅",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "作品展示图 1",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "作品展示图 2",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "选择图片",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "移除",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "建议使用横版图片",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "建议使用方形图片",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "作品展示图（选填，最多 2 张），展示在项目介绍下方。",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "昵称、头像和大学会展示在你的公开玩家主页。",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "卡片封面和项目链接至少填一项。",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "合作",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "参与合作",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "团建",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "必选",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "选填",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "项目链接（选填）",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "微信、邮箱或其他联系渠道",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "大学（选填）",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "查看项目",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "欢迎加入活动交流群",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "具体活动",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "置顶第 {0} 位",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "玩家简介（选填）",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "用50字以内介绍自己",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "昵称、头像、大学和玩家简介会展示在公开玩家主页。",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "招募",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "零一·建筑图谱",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "零一·建筑图谱 Logo",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "以玩家的方式，探索建筑。",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "所属合集（选填）",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "{0} 个文件夹",
+        "zh": "",
+        "hant": "",
+        "en": ""
+      },
+      {
+        "source": "暂无文章",
         "zh": "",
         "hant": "",
         "en": ""
@@ -8054,29 +8337,13 @@
     "path": "/earth",
     "rows": [
       {
-        "id": "reading-campus",
-        "title": "大学生活",
+        "id": "reading-readme",
+        "title": "README",
         "chapters": [
           {
-            "id": "getting-started",
-            "title": "入学与适应",
-            "body": "刚进入大学，课程、生活和身边的人都在变化。可以先从一个正在遇到的小问题开始，用一段真实经历熟悉这本攻略。\n\n## 从一个具体问题开始\n\n把最近困扰你的事情写下来，再补充已经试过的办法和眼前的限制。例如，某门课听不懂、找不到学校提供的学习资源，或者想试一个项目却不知道第一步做什么。\n\n先选一件能在这周推进的事。完成后记下做了什么、哪里有效，以及下一次准备怎样调整。\n\n## 按需要选择下一篇\n\n- 想调整学习安排，可以继续阅读「课程与学习方法」。\n- 想了解校园内可用的支持，可以查看「校园生活与资源」。\n- 想尝试用 AI 处理一个真实任务，可以从「AI 入门」开始。\n\n目前部分章节仍在补充。页面左侧的分组和底部的 Previous / Next 可以帮助你继续阅读。点击文章上方的「大学生活」，可以回到本篇开篇。\n\n### 使用时核对学校信息\n\n课程安排、办事流程和服务入口，以所在学校当前发布的正式通知为准。涉及具体政策时，保留通知的日期和来源，方便回查。\n\n## 参与补充攻略\n\n攻略由运营团队在官网后台维护。提交内容时，请提供文章标题、Markdown 正文、公开使用的作者署名、学校和上传日期，并给需要核实的事实附上来源。",
-            "author": "",
-            "university": "",
-            "uploadedAt": "2026-11-27"
-          },
-          {
-            "id": "learning",
-            "title": "课程与学习方法",
-            "body": "本章内容待补充。",
-            "author": "",
-            "university": "",
-            "uploadedAt": ""
-          },
-          {
-            "id": "campus-life",
-            "title": "校园生活与资源",
-            "body": "本章内容待补充。",
+            "id": "overview",
+            "title": "README",
+            "body": "",
             "author": "",
             "university": "",
             "uploadedAt": ""
@@ -8084,29 +8351,21 @@
         ]
       },
       {
-        "id": "reading-ai",
-        "title": "AI 与实践",
+        "id": "reading-player-theory",
+        "title": "零一玩家论",
         "chapters": [
           {
-            "id": "ai-start",
-            "title": "AI 入门",
-            "body": "本章内容待补充。",
+            "id": "preface",
+            "title": "序言",
+            "body": "",
             "author": "",
             "university": "",
             "uploadedAt": ""
           },
           {
-            "id": "ai-study",
-            "title": "用 AI 学专业",
-            "body": "本章内容待补充。",
-            "author": "",
-            "university": "",
-            "uploadedAt": ""
-          },
-          {
-            "id": "projects",
-            "title": "项目与共创",
-            "body": "本章内容待补充。",
+            "id": "player-principles",
+            "title": "玩家理念",
+            "body": "",
             "author": "",
             "university": "",
             "uploadedAt": ""
@@ -8114,18 +8373,82 @@
         ]
       },
       {
-        "id": "reading-next",
-        "title": "下一阶段",
+        "id": "reading-university-recovery",
+        "title": "大学救赎之道",
         "chapters": [
           {
-            "id": "paths",
-            "title": "升学、就业与探索",
-            "body": "本章内容待补充。",
+            "id": "core-build",
+            "title": "核心出装",
+            "body": "",
             "author": "",
             "university": "",
             "uploadedAt": ""
           }
         ]
+      },
+      {
+        "id": "reading-entrepreneurship",
+        "title": "创业篇",
+        "collection": "玩家打法合集",
+        "chapters": []
+      },
+      {
+        "id": "reading-research",
+        "title": "科研篇",
+        "collection": "玩家打法合集",
+        "chapters": []
+      },
+      {
+        "id": "reading-career",
+        "title": "求职篇",
+        "collection": "玩家打法合集",
+        "chapters": []
+      },
+      {
+        "id": "reading-study-abroad",
+        "title": "留学篇",
+        "collection": "玩家打法合集",
+        "chapters": []
+      },
+      {
+        "id": "reading-civil-service",
+        "title": "考公篇",
+        "collection": "玩家打法合集",
+        "chapters": []
+      },
+      {
+        "id": "reading-public-institution",
+        "title": "考编篇",
+        "collection": "玩家打法合集",
+        "chapters": []
+      },
+      {
+        "id": "reading-postgraduate",
+        "title": "考研篇",
+        "collection": "玩家打法合集",
+        "chapters": [
+          {
+            "id": "postgraduate-reality",
+            "title": "考研？逃避现实吗？",
+            "body": "",
+            "author": "",
+            "university": "",
+            "uploadedAt": ""
+          },
+          {
+            "id": "postgraduate-success",
+            "title": "上岸",
+            "body": "",
+            "author": "",
+            "university": "",
+            "uploadedAt": ""
+          }
+        ]
+      },
+      {
+        "id": "reading-player-life",
+        "title": "玩家生活",
+        "chapters": []
       }
     ]
   }

@@ -18,6 +18,7 @@
 
 import { useEffect, useRef } from "react";
 import { PhotoPreviewHeader } from "../components/ImageLightbox";
+import { imageSource } from "../components/imageSource";
 
 /* ============================================================================
    PhantomGallery
@@ -181,7 +182,6 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
           }
         }, { once: true });
       }
-      thumb.src = item.src;
       const meta = document.createElement("div");
       meta.className = "pg-meta";
       meta.style.lineHeight = captionHeight + "px";
@@ -263,6 +263,8 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
         cell.style.width = currentCellSize + "px";
         cell.style.height = placement.height + "px";
         thumb.style.height = placement.imageHeight + "px";
+        const source = imageSource(photos[index].src, currentCellSize - cellPadding * 2, placement.imageHeight);
+        if (thumb.getAttribute('src') !== source) thumb.src = source;
         cell.style.transform = `translate3d(0, 0, ${z}px) rotateY(${yawDeg}deg) rotateX(${pitchDeg}deg) scale(${scale})`;
         cell.style.opacity = String(1 - 0.4 * edgeFactor * CFG.arcAmount);
       });
@@ -301,7 +303,7 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
       mouseOffset.x += (paTx - mouseOffset.x) * CFG.parallaxEase;
       mouseOffset.y += (paTy - mouseOffset.y) * CFG.parallaxEase;
 
-      const paint = [offset.x, offset.y, currentCellSize, mouseOffset.x, mouseOffset.y, viewport.w, viewport.h, viewport.top, ratioRevision]
+      const paint = [offset.x, offset.y, currentCellSize, mouseOffset.x, mouseOffset.y, viewport.w, viewport.h, viewport.top, ratioRevision, window.devicePixelRatio]
         .map(value => value.toFixed(2)).join(":");
       if (paint !== previousPaint) {
         render(layout);

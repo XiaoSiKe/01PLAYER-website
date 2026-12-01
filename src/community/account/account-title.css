@@ -15,6 +15,15 @@
   height: auto;
   color: #fff;
 }
+.account-title-count {
+  flex: none;
+  margin-inline-start: -.15em;
+  color: var(--community-muted, currentColor);
+  font-size: clamp(14px, .64em, 24px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 html[data-theme='light'] .account-title-logo {
   color: #000;
 }

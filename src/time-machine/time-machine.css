@@ -49,7 +49,6 @@ body.pg-focused .time-machine--immersive :is(.staggered-menu-wrapper,.tm-event-c
   .tm-directory-body { padding-inline:12px; }
 }
 @media(max-width:760px) {
-  .time-machine .staggered-menu-header .sm-header-return .site-nav-return { min-height: 44px; padding-inline: 10px; }
   .time-machine .sm-brand-controls { justify-self: stretch; width: 100%; }
   .time-machine .tm-catalog-controls { width: 100%; justify-content: flex-start; }
   .time-machine .tm-catalog-controls .tm-session-select { flex: 1 1 0; width: auto; }

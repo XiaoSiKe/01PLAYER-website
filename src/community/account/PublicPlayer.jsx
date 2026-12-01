@@ -7,7 +7,7 @@ export default function PublicPlayer({ profile, events, mobile }) {
     {profile ? <>
       <header className="public-player-heading">
         <div className="public-player-avatar">{profile.avatar ? <img src={profile.avatar} alt={profile.name+'的头像'} /> : <span aria-label="默认头像">{Array.from(profile.name)[0]}</span>}</div>
-        <div><h1>{profile.name}</h1><p>{profile.university || '大学未填写'}</p>{profile.publicContact && <p className="public-player-contact">联系方式：{profile.publicContact}</p>}</div>
+        <div><h1>{profile.name}</h1><p>{profile.university || '大学未填写'}</p>{profile.bio && <p className="public-player-bio">{profile.bio}</p>}</div>
       </header>
       <section aria-labelledby="public-player-projects"><h2 id="public-player-projects">公开作品</h2>
         <ProjectGrid projects={profile.projects} events={events} empty="暂未发布公开作品。" />

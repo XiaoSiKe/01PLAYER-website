@@ -16,6 +16,20 @@ const configs = [
 const commands = ['check-community-route.mjs', 'smoke.mjs', 'snapshot.py'];
 const required = [...configs, ...commands];
 
+test('社区运行时在源码目录外完整载入，包含共享照片与图片清单', t => {
+  const target = mkdtempSync(join(tmpdir(), '01player-stage-community-'));
+  t.after(() => rmSync(target, { recursive: true, force: true }));
+  const source = fileURLToPath(new URL('../', import.meta.url));
+  const result = spawnSync('bash', [
+    '-c', 'source "$1"; stage_community "$2" "$3"', 'stage-test', stage, source, target,
+  ], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const loaded = spawnSync(process.execPath, ['--input-type=module', '-e',
+    'await import("./server/community-api.mjs"); await import("./server/site-content.mjs");',
+  ], { cwd: target, encoding: 'utf8' });
+  assert.equal(loaded.status, 0, loaded.stderr);
+});
+
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), '01player-stage-ops-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

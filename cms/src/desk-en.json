@@ -515,5 +515,7 @@
   "同一条内容只能占一个置顶位。": "An item can only occupy one pinned position.",
   "请分别选择第 1、2、3 位的置顶内容。": "Select content for pinned positions 1, 2, and 3.",
   "有内容已下架或尚未公开，请刷新后重新选择。": "Some items are no longer public. Refresh and choose again.",
-  "置顶设置已由其他运营人员更新，请重新打开设置。": "Another operator updated these positions. Reopen the settings."
+  "置顶设置已由其他运营人员更新，请重新打开设置。": "Another operator updated these positions. Reopen the settings.",
+  "玩家简介": "Player bio",
+  "用50字以内介绍自己": "Introduce yourself in up to 50 characters"
 }

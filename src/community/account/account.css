@@ -251,9 +251,7 @@
 }
 .player-record-group { min-width: 0; overflow-wrap: anywhere; }
 .player-record-group--recruitments { grid-column: 1 / -1; }
-.player-record-group h3,
-.player-profile-edit h3,
-.player-account-settings h3 {
+.player-record-group h3 {
   font-size: 17px;
   font-weight: 650;
   margin: 0;
@@ -266,7 +264,7 @@
   padding: 0;
   margin: 12px 0 0;
 }
-.player-record-group h4 { font-size: 16px; font-weight: 620; margin: 0; }
+.player-record-group :is(h4, .player-collection-title) { font-size: 16px; font-weight: 620; margin: 0; }
 .player-record-group p,
 .player-record-title > span {
   color: var(--community-muted);
@@ -300,26 +298,16 @@ a.player-record-item:active > .border-glow-content {
 .player-record-item svg { font-size: 16px; color: var(--community-muted); }
 .player-space-settings {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 640px);
+  margin-inline: auto;
   gap: 14px;
 }
-.player-space-settings .player-space-card h3 { margin-bottom: 14px; }
-.player-settings-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.player-space-settings .player-settings-heading h3 { margin-bottom: 0; }
-.player-password-heading { font-size: 15px; margin: 0 0 10px; }
+.player-account-settings .player-password-heading { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
 .player-account-actions {
   border-top: 1px solid var(--community-border);
   padding-top: 14px;
   margin-top: 16px;
-}
-@media (max-width: 660px) {
-  .player-space-settings { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .player-space { grid-template-columns: 1fr; gap: 16px; padding-top: 6px; }
@@ -345,6 +333,9 @@ a.player-record-item:active > .border-glow-content {
   .player-space-profile .account-identity h2 { font-size: 21px; overflow-wrap: anywhere; }
   .player-space-profile .account-identity p > span { display: inline-block; max-width: 100%; }
   .player-space-profile .account-links { grid-column: 1 / -1; }
+  .player-space-profile .player-space-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin: 0; }
+  .player-space-profile .player-space-actions .hero-entry { width: 100%; min-width: 0; }
+  .player-space-profile .player-space-actions .hero-button { width: 100%; }
   .player-space-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0,1fr)); align-self: stretch; gap: 6px; margin-top: 0; }
   .community-page .player-space-shortcuts .specular-button { min-height: 56px; height: 100%; padding: 10px 4px; font-size: 14px; }
   .player-space-records { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }

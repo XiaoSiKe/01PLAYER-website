@@ -179,6 +179,9 @@ export default function RegistrationForm({ event, user, existingReceiptId }) {
   }, [savedId]);
   const status = eventStatus(event);
   const canRegister = acceptsSignup(event);
+  const registrationHint = !canRegister ? eventStatuses[status]
+    : usesExternalRegistration(event) ? '请前往主办方报名页面完成报名。'
+    : event.registrationMode === 'review' ? '主办方审核后确认报名。' : null;
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
@@ -203,7 +206,7 @@ export default function RegistrationForm({ event, user, existingReceiptId }) {
     <header className="registration-form-heading"><h1>{event.name}</h1></header>
     <p className="community-muted">{eventDate(event)}{event.location && ' · ' + event.location}</p>
     {pending ? <p role="status">上次报名结果待确认，重试会继续确认同一笔报名。</p>
-      : <p>{canRegister ? usesExternalRegistration(event) ? '请前往主办方报名页面完成报名。' : event.registrationMode === 'review' ? '主办方审核后确认报名。' : '提交后即可确认报名。' : eventStatuses[status]}{event.example && ' · 示例活动'}</p>}
+      : registrationHint && <p>{registrationHint}</p>}
     {savedId ? <p role="status">正在打开已有票根…</p> : usesExternalRegistration(event) && !pending && canRegister ? <Frame><p>本场活动通过主办方的报名页面报名。</p><Button href={event.registrationUrl}>前往报名 <FiArrowRight aria-hidden="true" /></Button></Frame> : !canRegister && !pending ? <Empty>本场活动已停止接受报名。</Empty>
       : <Frame radius={16}><form className="community-form" onSubmit={submit}>
         <fieldset className="registration-form-fields" disabled={busy || Boolean(pending)}>

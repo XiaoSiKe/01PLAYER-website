@@ -1,0 +1,29 @@
+.home-folder-document { --folder-document-title-size: 16px; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; padding: 12px; overflow: hidden; color: #232325; background: #f2f2f0; text-align: left; }
+.home-folder-document__masthead { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; color: #55555d; font-size: 7px; font-weight: 700; line-height: 1.4; letter-spacing: .04em; white-space: nowrap; }
+.home-folder-document__masthead > span:last-child { font-size: 12px; line-height: 1; }
+.home-folder-document__rule { display: block; flex-shrink: 0; width: 100%; height: 1px; margin: 8px 0 10px; background: #2b2b30; }
+.home-folder-document__body { display: block; flex: 1; min-height: 0; overflow: hidden; font-size: var(--folder-document-title-size); }
+/* Fitting measures the final font size, including under global motion rules. */
+.home-folder-document__title { display: block; color: #202022; font-size: inherit; font-weight: 750; line-height: 1.3; letter-spacing: -.02em; text-wrap: balance; transition: none !important; }
+.home-folder-document__title > span { display: block; }
+.home-folder-document .home-folder-document__body .home-folder-document__title { overflow-wrap: anywhere; }
+.home-folder-document__footer { display: flex; flex: none; align-items: baseline; justify-content: space-between; gap: 4px; margin-top: auto; padding-top: 8px; color: #55555d; font-size: 7.5px; font-weight: 500; line-height: 1; }
+.home-folder-document__footer > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; }
+.home-folder-document__index { flex: none; color: #29292c; font-size: 16px; font-weight: 500; line-height: 1; }
+@media (max-width: 760px) {
+  .home-folder-document { --folder-document-title-size: 11.5px; padding: 4px; }
+  .home-folder-document__masthead { font-size: 5.5px; gap: 2px; }
+  .home-folder-document__masthead > span:last-child { font-size: 8px; }
+  .home-folder-document__rule { margin: 3px 0 5px; }
+  .home-folder-document__footer { padding-top: 4px; font-size: 5.5px; }
+  .home-folder-document__index { font-size: 11px; }
+}
+span.home-folder-document[data-density='dense'] { padding: 6px; }
+.home-folder-document[data-density='dense'] .home-folder-document__rule { margin: 6px 0 8px; }
+.home-folder-document[data-density='dense'] .home-folder-document__footer { padding-top: 6px; }
+span.home-folder-document[data-density='compact'] { --folder-document-title-size: 11.5px; padding: 2px; }
+.home-folder-document[data-density='compact'] .home-folder-document__masthead { gap: 2px; font-size: 4.5px; }
+.home-folder-document[data-density='compact'] .home-folder-document__masthead > span:last-child { font-size: 6px; }
+.home-folder-document[data-density='compact'] .home-folder-document__rule { margin: 2px 0 3px; }
+.home-folder-document[data-density='compact'] .home-folder-document__footer { padding-top: 2px; font-size: 4.5px; }
+.home-folder-document[data-density='compact'] .home-folder-document__index { font-size: 11px; }

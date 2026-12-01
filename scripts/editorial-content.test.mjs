@@ -8,7 +8,7 @@ import test from 'node:test';
 import { mergeCatalogDefaults, validateRows } from '../cms/src/content/rules.mjs';
 import { siteAsset, siteRows } from '../src/editorial/content.js';
 import { sharedPortrait, memberPortraits } from '../src/data/member-portraits.js';
-import { serveEditorial } from '../server/editorial-snapshot.mjs';
+import { serveSiteContent } from '../server/site-content.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../cms/src/content/catalog.json', import.meta.url)));
 const rowsOf = key => catalog.find(section => section.key === key).rows;
@@ -60,7 +60,7 @@ test('public manifest revalidates immediately across equal-size atomic publishes
   const dir = await mkdtemp(join(tmpdir(), '01player-manifest-'));
   const prior = process.env.CLUB_CMS_DATA;
   process.env.CLUB_CMS_DATA = dir;
-  const server = createServer((req, res) => serveEditorial(req, res, () => { res.statusCode = 404; res.end(); }));
+  const server = createServer((req, res) => serveSiteContent(req, res, () => { res.statusCode = 404; res.end(); }));
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
     if (prior === undefined) delete process.env.CLUB_CMS_DATA;

@@ -634,7 +634,7 @@ const FlexCarousel = ({
         start();
       };
       const imageEdge = 280 * imageScaleFor(item);
-      image.src = imageSource(item.src, imageEdge, imageEdge, Math.min(window.devicePixelRatio || 1, 1.5));
+      image.src = imageSource(item.src, imageEdge, imageEdge);
       slot.dispose = () => {
         image.onload = null;
         image.onerror = null;

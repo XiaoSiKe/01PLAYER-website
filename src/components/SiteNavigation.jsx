@@ -5,18 +5,20 @@ import LanguageSwitcher from './LanguageSwitcher';
 import { menu } from '../data/menu';
 import { useLanguage } from '../Language';
 import SpecularButton from '../SpecularButton';
+import useReturnControl from './useReturnControl';
 import { pageLocation, returnDestination } from '../community/account/navigation';
 
 export const MENU_COLORS = ['var(--menu-layer-one)', 'var(--menu-layer-two)', 'var(--menu-layer-three)'];
 
 export function SiteReturn({ href, onBack, fallback = '/', className = '' }) {
   const { t } = useLanguage();
+  const control = useReturnControl(t('返回'));
   const target = href ?? returnDestination(new URLSearchParams(location.search).get('from'), fallback, pageLocation());
-  return <SpecularButton size="sm" shineOnInteraction className={`nav-control site-nav-return ${className}`}
-    href={onBack ? undefined : target} onClick={onBack}>{t('返回')}</SpecularButton>;
+  return <SpecularButton size="sm" shineOnInteraction {...control.surfaceProps} className={`nav-control site-nav-return ${className}`}
+    ariaLabel={t('返回')} style={control.style} href={onBack ? undefined : target} onClick={onBack}>{control.content}</SpecularButton>;
 }
 
-export default function SiteNavigation({ standalone = false, textOnly = false, accountUser, accountLoading = false, accountSection, accountSource, headerBrand, headerTools, headerReturn, headerTrailing, backHref, showMenu = true, mobileDetail = standalone }) {
+export default function SiteNavigation({ standalone = false, textOnly = false, accountUser, accountLoading = false, accountSection, accountSource, headerBrand, headerTools, headerReturn, headerTrailing, backHref, showMenu = true, showAccount = true, mobileDetail = standalone }) {
   const items = menu.map(item => standalone && item.link.startsWith('#') ? { ...item, link: `/${item.link}` } : item);
   return (
     <StaggeredMenu
@@ -36,7 +38,7 @@ export default function SiteNavigation({ standalone = false, textOnly = false, a
       colors={MENU_COLORS}
       logoHref={standalone ? '/#top' : '#top'}
       accentColor="var(--site-ink)"
-      headerActions={<>{headerTools}<NavigationAccount user={accountUser} loading={accountLoading} section={accountSection} fallbackSource={accountSource}/><LanguageSwitcher /><ThemeToggle /></>}
+      headerActions={<>{headerTools}{showAccount && <NavigationAccount user={accountUser} loading={accountLoading} section={accountSection} fallbackSource={accountSource}/>}<LanguageSwitcher /><ThemeToggle /></>}
       isFixed
     />
   );

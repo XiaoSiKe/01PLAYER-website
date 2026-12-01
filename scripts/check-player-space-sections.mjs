@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
 const origin = process.env.COMMUNITY_PREVIEW_URL || 'http://127.0.0.1:5173';
-const user = { id: 'space-preview', name: '资料预览玩家', role: 'player', university: '预览大学', publicContact: '公开联系方式', avatar: '/images/branches/fzu-crest.png' };
+const user = { id: 'space-preview', name: '资料预览玩家', role: 'player', university: '预览大学', bio: '玩家简介', avatar: '/images/branches/fzu-crest.png' };
 const event = { id: 'space-event', name: '已报名的活动', status: 'open', type: '赛事', category: 'competition', date: '2035.12.01' };
 const mine = { projects: [{ id: 'mine-project', name: '我的项目名称', summary: '手机不应显示这段项目简介', status: 'pending', reviewNote: '审核修改建议' }],
   registrations: [{ id: 'private-receipt-number', eventId: event.id, status: 'approved' }],
@@ -23,6 +23,7 @@ try {
     await page.goto(origin + '/plaza?view=account&from=' + encodeURIComponent(source));
     await page.getByRole('heading', { name: '我的项目', exact: true }).waitFor();
     await page.getByRole('heading', { name: '我的招募', exact: true }).waitFor();
+    assert.equal(await page.locator('.site-account-link').count(), 0);
     assert.equal(await page.locator('.player-record-registration-id').count(), 0);
     const accountAddress = new URL(page.url()).pathname + new URL(page.url()).search;
     for (const [name, detail, back] of [
@@ -66,7 +67,8 @@ try {
       const header = page.locator('.staggered-menu-header');
       const returnLink = header.getByRole('link', { name: '返回', exact: true });
       const [returnBox, nav] = await Promise.all([returnLink.boundingBox(), header.locator('.sm-toggle').boundingBox()]);
-      assert.ok(returnBox.x + returnBox.width <= nav.x && Math.abs(returnBox.y - nav.y) < 2);
+      assert.ok(returnBox.x + returnBox.width <= nav.x && Math.abs(returnBox.y + returnBox.height / 2 - nav.y - nav.height / 2) < 2);
+      assert.equal(returnBox.width, 44); assert.equal(returnBox.height, 44);
       assert.equal(await returnLink.getAttribute('href'), source);
       assert.equal(await page.locator('.player-space-content').getByRole('link', { name: '返回' }).count(), 0);
     }
@@ -88,7 +90,10 @@ try {
     }
     for (const [label, tab, included, excluded] of [['我的收藏','saved','收藏项目','喜欢项目'],['我的喜欢','liked','喜欢项目','收藏项目']]) {
       await sidebar.getByRole('button', { name: label, exact: true }).click();
-      await page.getByRole('heading', { name: label, exact: true, level: 2 }).waitFor();
+      await page.getByRole('heading', { name: label + ' 1', exact: true, level: 1 }).waitFor();
+      assert.equal(await page.locator('.account-title-count').innerText(), '1');
+      assert.equal(await page.locator('.player-space-toolbar').count(), 0);
+      assert.equal(await page.locator('.site-account-link').count(), 0);
       await page.getByRole('link', { name: new RegExp(included) }).waitFor();
       assert.equal(await page.getByRole('link', { name: new RegExp(excluded) }).count(), 0);
       assert.equal(new URL(page.url()).searchParams.get('tab'), tab);
@@ -98,15 +103,33 @@ try {
     }
     await sidebar.getByRole('button', { name: '玩家资料', exact: true }).click();
     await page.locator('[name=name]').waitFor();
+    await page.getByRole('heading', { name: '玩家资料', exact: true, level: 1 }).waitFor();
+    const profilePanel = await page.locator('.player-profile-edit').boundingBox();
+    const profileArea = await page.locator('.player-space-content').boundingBox();
+    assert.ok(Math.abs(profilePanel.x + profilePanel.width / 2 - profileArea.x - profileArea.width / 2) < 2);
     assert.equal(await page.locator('[name=currentPassword]').count(), 0);
     await checkSettingsReturn('.player-profile-edit');
     await back();
     await sidebar.getByRole('button', { name: '账号设置', exact: true }).click();
     await page.locator('[name=currentPassword]').waitFor();
+    await page.getByRole('heading', { name: '账号设置', exact: true, level: 1 }).waitFor();
+    assert.equal(await page.locator('.player-space-toolbar').count(), 0);
+    const settingsPanel = await page.locator('.player-account-settings').boundingBox();
+    const settingsArea = await page.locator('.player-space-content').boundingBox();
+    assert.ok(Math.abs(settingsPanel.x + settingsPanel.width / 2 - settingsArea.x - settingsArea.width / 2) < 2);
     assert.equal(await page.locator('[name=name]').count(), 0);
     await checkSettingsReturn('.player-account-settings');
     await page.getByRole('button', { name: '退出登录', exact: true }).waitFor();
     await back();
+    await page.route('**/api/community/projects', route => route.fulfill({ json: [] }));
+    for (const label of ['我的收藏', '我的喜欢']) {
+      await sidebar.getByRole('button', { name: label, exact: true }).click();
+      await page.getByRole('heading', { name: label + ' 0', exact: true, level: 1 }).waitFor();
+      assert.equal(await page.locator('.player-record-group--plain li').count(), 0);
+      assert.equal(await page.locator('.player-space-toolbar, .site-account-link').count(), 0);
+      await back();
+    }
+    await page.unroute('**/api/community/projects');
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.close();

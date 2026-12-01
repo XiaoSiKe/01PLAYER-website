@@ -10,10 +10,11 @@ import { pagePaths } from '../data/page-paths';
 import SocialIcon from './SocialIcon';
 import ExploreEntry from './ExploreEntry';
 import ExploreModuleIcon from './ExploreModuleIcon';
+import FolderDocument from './FolderDocument';
 import { LoadingSlot } from './UniqueLoading';
 import { socialChannels } from '../data/social';
 import './ExploreSection.css';
-const Folder = lazy(() => import('./Folder'));
+const Folder = lazy(() => import('./EcosystemFolder'));
 const mediaChannels = socialChannels.filter(channel => channel.id !== 'channels');
 const resourceEntries = [
   { id: 'compass', title: '「零一玩家」地球生存攻略', href: pagePaths.earth, label: '「零一玩家」地球生存攻略' },
@@ -24,14 +25,7 @@ const resourceEntries = [
 
 const documentItems = (items, t) => items.map((item, index) => ({
   ...item,
-  content: (
-    <span className="home-folder-document">
-      <span className="home-folder-document__masthead"><span>01PLAYER</span><span aria-hidden="true">↗</span></span>
-      <span className="home-folder-document__rule" />
-      <strong className="home-folder-document__title">{t(item.title)}</strong>
-      <span className="home-folder-document__footer"><span className="home-folder-document__index">{String(index + 1).padStart(2, '0')}</span><span>{t("阅读专栏")}</span></span>
-    </span>
-  ),
+  content: <FolderDocument title={t(item.title)} index={index} />,
 }));
 
 export default function ExploreSection({ id, borderGlowProps, onItemClick }) {

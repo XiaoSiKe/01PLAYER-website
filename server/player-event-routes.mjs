@@ -89,6 +89,7 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
     if (area !== 'staff') return false;
     const staff = staffIdentity(req, user, staffSecret);
     if (!staff) fail(user ? 403 : 401, '需要运营后台权限。');
+    if (!get && user?.role === 'admin') checkExpectedAccount(req,user);
     if (staff.id.startsWith('community:')) {
       const account = rowsById(db.users).get(staff.id.slice('community:'.length));
       const role = account && accountStatus(account) === 'active' && communityStaffRole(account.identity);
@@ -170,8 +171,24 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
         if (!event) fail(404, '活动不存在。');
         send(eventView(event, db, true)); return true;
       }
+      if (id === 'registrations' && action && !subAction && search.get('view') === 'review') {
+        const row=registrations.byId(action);
+        if (!row) fail(404,'报名不存在。');
+        const event=rowsById(events).get(row.eventId);
+        const fields=new Map((row.formFields ?? event?.formFields ?? []).map(field=>[field.id,field.label]));
+        send({ id:row.id,name:row.name,eventName:event?.name || '历史活动',status:row.status || 'approved',
+          createdAt:row.createdAt,note:row.note,reviewRevision:digest(JSON.stringify(row)),
+          answers:Object.entries(row.answers ?? {}).map(([id,value])=>({label:fields.get(id) || id,value})) });
+        return true;
+      }
       if (route === 'staff/registrations') {
         const eventId = search.get('event'), status = search.get('status');
+        if (search.get('view')==='review') {
+          const page=registrations.page(eventId,status,optionalPage(search) || {page:1,pageSize:20});
+          send({...page,items:page.items.map(row=>({id:row.id,name:row.name,createdAt:row.createdAt,
+            status:row.status || 'approved',eventName:rowsById(events).get(row.eventId)?.name || '历史活动'}))});
+          return true;
+        }
         const accounts = rowsById(db.users);
         const view = row => ({ ...registrationView(row), accountId: accounts.has(row.userId) ? row.userId : null });
         const requested = optionalPage(search);
@@ -189,7 +206,7 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
         const status = search.get('status');
         const accountIds = new Set(db.users.map(account => account.id));
         send(db.projects.filter(project => !status || project.status === status)
-          .map(project => ({ ...project, ...homePinTag(db, 'projects', project.id),
+          .map(project => ({ ...project, ...homePinTag(db, 'projects', project.id),reviewRevision:digest(JSON.stringify(project)),
             accountId: accountIds.has(project.ownerId) ? project.ownerId : null }))); return true;
       }
       fail(404, '后台接口不存在。');
@@ -199,10 +216,12 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
       const record = registrations.write(() => {
         const row = registrations.byId(action);
         if (!row) fail(404, '报名不存在。');
+        if (body.reviewRevision !== undefined && body.reviewRevision !== digest(JSON.stringify(row)))
+          fail(409,'报名内容或状态已变化，请重新核对。');
         if (reviewRegistration(row, body, staff.id)) registrations.update(row);
         return row;
       });
-      send(registrationView(record));
+      send(search.get('view')==='review' ? {id:record.id,status:record.status} : registrationView(record));
       return true;
     }
     if (!['events', 'photos', 'projects'].includes(id)) fail(404, '后台接口不存在。');
@@ -262,6 +281,7 @@ function saveStaffProject(db, body, existingId, staffId, imageDirectory) {
 }
 
 export function reviewProject(project, body, actorId) {
+  if (body.reviewRevision !== undefined && body.reviewRevision !== digest(JSON.stringify(project))) fail(409,'作品内容或状态已变化，请重新核对。');
   if (project.status !== 'pending') fail(409, '该项目已处理，请刷新列表。');
   if (!['approved', 'returned'].includes(body.status)) fail(400, '请选择审核结果。');
   project.reviewNote = body.status === 'returned' ? text(body.note, '修改建议', 1500) : '';

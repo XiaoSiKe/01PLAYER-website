@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / 'public/assets/images'
 MANIFEST = ROOT / 'src/data/image-assets.json'
+CATALOG = ROOT / 'cms/src/content/catalog.json'
 
 
 def widths(path):
@@ -35,27 +36,33 @@ def widths(path):
 
 
 def extra_widths(path):
-    # Fill large sampling gaps without lowering the existing 1.5x density target.
+    # Fill sampling gaps; full archive images also supply the small display sizes.
     name = path.as_posix()
-    if '/activity-photos/' in name: return (224, 416)
+    if '/activity-photos/' in name: return (224, 416, 960, 1280, 1920, 2560)
     if '/pioneers' in name or '/business-members' in name: return (128, 224, 288)
-    if '/competition/' in name and '-thumb' in name: return (160, 320, 384, 416)
+    if '/competition/' in name: return (160, 240, 320, 384, 416, 480)
     return ()
 
 
-def generate(path):
+def generate(path, canonical=None):
     edges = widths(path)
     if not edges: return None
     raw = path.read_bytes()
     with Image.open(path) as source:
-        if getattr(source, 'is_animated', False): return None
+        if getattr(source, 'is_animated', False) and source.format not in {'JPEG', 'MPO'}: return None
         logo = path.name.startswith('business-') or '/partners/' in path.as_posix()
-        profile = source.info.get('icc_profile') if logo else None
+        profile = source.info.get('icc_profile')
         # Profiled brand artwork needs its original color interpretation. Use a
         # new URL only for those assets; all other immutable variants stay valid.
         recipe = b'webp-v2-icc' if profile else b'webp-v1'
         digest = hashlib.sha256(raw + str(edges).encode() + recipe).hexdigest()[:12]
         image = ImageOps.exif_transpose(source)
+        if canonical:
+            return '/' + path.relative_to(ROOT / 'public').as_posix(), {
+                'width': image.width, 'height': image.height,
+                'sourceHash': hashlib.sha256(raw).hexdigest(),
+                'canonicalSrc': canonical, 'variants': [],
+            }
         longest = max(image.size)
         variants = []
         for edge in sorted({min(edge, longest) for edge in (*edges, *extra_widths(path))}):
@@ -82,8 +89,17 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     sources = sorted(p for p in (ROOT / 'public').rglob('*')
                      if p.suffix.lower() in {'.png', '.jpg', '.jpeg', '.webp'} and OUTPUT not in p.parents)
+    # The archive's explicit image/fullImage pairs identify the same photograph.
+    # Derive all sizes from its full original, never from a compressed thumbnail.
+    source_paths = {'/' + path.relative_to(ROOT / 'public').as_posix() for path in sources}
+    canonical = {}
+    for section in json.loads(CATALOG.read_text()):
+        for row in section.get('rows', []):
+            thumb, original = row.get('image') or row.get('src'), row.get('fullImage')
+            if thumb != original and thumb in source_paths and original in source_paths:
+                canonical[thumb] = original
     with ThreadPoolExecutor(max_workers=4) as pool:
-        assets = dict(item for item in pool.map(generate, sources) if item)
+        assets = dict(item for item in pool.map(lambda path: generate(path, canonical.get('/' + path.relative_to(ROOT / 'public').as_posix())), sources) if item)
     MANIFEST.write_text(json.dumps(assets, ensure_ascii=False, separators=(',', ':')) + '\n')
     used = {ROOT / 'public' / variant['src'].lstrip('/') for asset in assets.values() for variant in asset['variants']}
     for path in OUTPUT.glob('*.webp'):

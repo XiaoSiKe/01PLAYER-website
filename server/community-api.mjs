@@ -9,7 +9,7 @@ import { rowsById, serializeProject } from './community-indexes.mjs';
 
 import { fail, optionalPage, sameOriginSubmission, text } from './community-input.mjs';
 import { projectFields, recruitment } from './project-fields.mjs';
-import { accountStatus, advanceAccountRevision, revokeAccountSessions, updateAccountProfile } from './community-accounts.mjs';
+import { accountStatus, advanceAccountRevision, createAccountRevisionReader, revokeAccountSessions, updateAccountProfile } from './community-accounts.mjs';
 import { initialPasswordHash, passwordHash, passwordMatches, runPasswordWork } from './community-passwords.mjs';
 import { clientAddress, createAuthLimiter, createEnrollmentLimiter, createTrafficLimiter } from './community-rate-limits.mjs';
 import { createSiteTraffic } from './site-traffic.mjs';
@@ -18,7 +18,7 @@ import { acceptsProjectSubmissions, acceptsRecruitment, usesExternalRegistration
 import { pruneHomePins } from './home-pins.mjs';
 import { createEventRoutes, initializeRegistrationState, isAnonymousRoute, reviewProject, trustedStaffRequest } from './player-event-routes.mjs';
 import { checkRegistrationIdentity, openRegistrations, registrationFile } from './community-registrations.mjs';
-import { historicalPhotoEdits, savePhoto } from './event-photos.mjs';
+import { archivePhotoLibrary, historicalPhotoEdits, historicalPhotoSources, savePhoto } from './event-photos.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const publicUser = user => user ? { id: user.id, name: user.name, role: user.role } : null;
 const sessionUser = user => user ? {
@@ -27,7 +27,7 @@ const sessionUser = user => user ? {
   ...(user.identity && { identity: user.identity }),
   ...(user.loginName && { loginName: user.loginName }),
   ...(user.university && { university: user.university }),
-  ...(user.publicContact && { publicContact: user.publicContact }),
+  ...(user.bio && { bio: user.bio }),
   ...(user.avatar && { avatar: `/api/community/account/avatar?v=${user.avatar.version}` }),
 } : null;
 const shortLoginName = /^[a-z0-9][a-z0-9_-]{2,31}$/;
@@ -282,6 +282,11 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
         }
         if (route === 'projects') return send(publicEventProjects(db, requestUrl.searchParams.get('event')).map(p => serializeProject(p, user, db)));
         if (route === 'albums') {
+          if (requestUrl.searchParams.get('view') === 'photo-library') {
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            return send(archivePhotoLibrary(db));
+          }
+          if (requestUrl.searchParams.get('view') === 'photo-sources') return send(historicalPhotoSources(db));
           const albums = eventAlbums(db);
           return send(requestUrl.searchParams.get('historical') === '1'
             ? { albums, historicalPhotos: historicalPhotoEdits(db) }
@@ -395,6 +400,7 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
   }
   return Object.assign(api, {
     instanceId: state.instanceId,
+    activeAccountRevision: createAccountRevisionReader(dataFile),
     close: () => { registrations.close(); traffic.close(); },
     resolveUser: req => publicUser(identity(req).user),
     canLinkProject: (id, user) => {

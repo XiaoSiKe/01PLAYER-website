@@ -20,9 +20,9 @@ const cases = [
   { path: '/players?event=' + event.id, title: '玩家计划', back: true, content: '.event-entry' },
   { path: '/plaza?project=' + project.id, title: '共创广场', back: true, content: '.project-detail-main' },
   { path: '/players?view=register&event=' + event.id, title: '活动报名', mobileTitle: '报名', back: true, tickets: true, content: '.registration-form-heading' },
-  { path: '/players?event=' + event.id + '&recruit=' + team.id, title: '玩家计划', back: true, tickets: 'desktop', content: '.recruitment-detail' },
+  { path: '/players?event=' + event.id + '&recruit=' + team.id, title: '招募', back: true, tickets: 'desktop', content: '.recruitment-detail' },
   { path: '/plaza?view=account', title: '玩家空间', back: true, content: '.player-space' },
-  { path: '/players?view=account&tab=profile', title: '玩家空间', back: true, tickets: 'desktop', content: '.player-profile-edit' },
+  { path: '/players?view=account&tab=profile', title: '玩家资料', back: true, tickets: 'desktop', content: '.player-profile-edit' },
   { path: '/plaza?view=player&user=' + user.id, title: '玩家主页', back: true, content: '.public-player-page' },
 ];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -85,9 +85,14 @@ try {
         // A cross-tab profile save must update identity without clearing loaded content.
         const content = await page.locator(scenario.content).elementHandle();
         const reads = businessReads;
-        sessionUser = { ...user, name: '更新后的玩家', identity: 'pioneer', publicContact: 'new@example.test' };
+        sessionUser = { ...user, name: '更新后的玩家', identity: 'pioneer', bio: 'new@example.test' };
         await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: '01player-account-change', newValue: 'profile' })));
-        await page.locator('.site-account-link[title="更新后的玩家"]').waitFor({ state: 'attached' });
+        if (scenario.path.includes('view=account')) {
+          if (scenario.path.includes('tab=profile'))
+            await page.waitForFunction(() => document.querySelector('.player-profile-edit [name=name]')?.defaultValue === '更新后的玩家');
+          else await page.getByRole('heading', { name: '更新后的玩家', exact: true }).waitFor();
+          assert.equal(await header.locator('.site-account-link').count(), 0);
+        } else await page.locator('.site-account-link[title="更新后的玩家"]').waitFor({ state: 'attached' });
         assert.ok(await content.evaluate(node => node.isConnected), scenario.path + ' remounts content on profile changes');
         assert.equal(businessReads, reads, scenario.path + ' refetches business content on profile changes');
         assert.deepEqual(await read(), before, scenario.path + ' changes the header on profile changes');

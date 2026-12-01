@@ -130,6 +130,7 @@ export interface Staff {
     name?: string | null;
     university?: string | null;
     publicContact?: string | null;
+    bio?: string | null;
     avatar?: string | null;
   };
   role: 'player' | 'operator' | 'owner';
@@ -310,6 +311,7 @@ export interface StaffSelect<T extends boolean = true> {
         name?: T;
         university?: T;
         publicContact?: T;
+        bio?: T;
         avatar?: T;
       };
   role?: T;

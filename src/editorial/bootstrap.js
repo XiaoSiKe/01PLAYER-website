@@ -5,6 +5,11 @@ async function start() {
   const controller = prepared?.controller || new AbortController();
   const timeout = setTimeout(() => controller.abort(), preview ? 12000 : 1100);
   const target = preview ? '/cms-api/site-preview?key=' + encodeURIComponent(preview) : '/site-content/manifest.json';
+  // The archive owns replacements of shared photos. Read its small source map
+  // alongside the CMS snapshot before any page derives its image references.
+  const photoSources = fetch('/api/community/albums?view=photo-sources', { credentials: 'omit', signal: controller.signal })
+    .then(response => response.ok ? response.json() : {})
+    .catch(() => ({}));
   try {
     const response = await (prepared?.response || fetch(target, { credentials:'same-origin', signal:controller.signal }));
     if (response?.ok && response.headers.get('content-type')?.includes('application/json')) {
@@ -17,7 +22,15 @@ async function start() {
       document.getElementById('root').textContent = error.name==='AbortError' ? '预览连接超时，请刷新重试。' : error.message;
       return;
     }
-  } finally { clearTimeout(timeout); }
+  } finally {
+    const sources = await photoSources;
+    if (sources && typeof sources === 'object' && !Array.isArray(sources)) {
+      const content = globalThis.__clubContent || { sections: {} };
+      globalThis.__clubContent = { ...content, assets: { ...content.assets,
+        ...Object.fromEntries(Object.entries(sources).filter(([, source]) => typeof source === 'string')) } };
+    }
+    clearTimeout(timeout);
+  }
   await import('../main.jsx');
 }
 let departing = false;

@@ -5,6 +5,7 @@ import { fail, text } from './community-input.mjs';
 import { isPublished, mediaUrl } from './player-events.mjs';
 import { reconcileEventArchives } from './event-links.mjs';
 import { historicalArchivePhotos } from '../src/time-machine/photos.js';
+import imageAssets from '../src/data/image-assets.json' with { type: 'json' };
 
 const historicalById = new Map(historicalArchivePhotos.map(photo => [photo.id, photo]));
 
@@ -45,6 +46,26 @@ export function savePhoto(db, input, id, publicRoot) {
 export function historicalPhotoEdits(db) {
   return db.photos.filter(photo => historicalById.has(photo.id))
     .map(({ id, image, fullImage, title, credit }) => ({ id, image, fullImage, title, credit }));
+}
+export function historicalPhotoSources(db) {
+  return Object.fromEntries(historicalPhotoEdits(db).flatMap(photo => {
+    const original = historicalById.get(photo.id);
+    const source = photo.fullImage || photo.image;
+    return [...new Set([original.image, original.fullImage])]
+      .filter(path => path && path !== source)
+      .map(path => [path, source]);
+  }));
+}
+export function archivePhotoLibrary(db) {
+  const edits = new Map(historicalPhotoEdits(db).map(photo => [photo.id, photo]));
+  return historicalArchivePhotos.map(photo => {
+    const edit = edits.get(photo.id);
+    let src = edit?.fullImage || photo.fullImage || photo.image;
+    src = imageAssets[src]?.canonicalSrc || src;
+    const asset = imageAssets[src];
+    return { id: photo.id, src, title: edit?.title ?? photo.title,
+      width: asset?.width, height: asset?.height, variants: asset?.variants || [] };
+  });
 }
 export function removePhoto(db, id) {
   const index = db.photos.findIndex(photo => photo.id === id);

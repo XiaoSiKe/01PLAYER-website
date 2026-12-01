@@ -6,7 +6,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const source = '/plaza?q=AI';
   for (const width of [320, 390, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce', hasTouch: width <= 760 });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     for (const path of ['/players','/plaza','/players?view=tickets','/pioneers','/mentors','/leadership','/?page=time-machine']) {
@@ -16,8 +16,19 @@ try {
       const a = await back.boundingBox(), nav = await page.locator('.sm-toggle').boundingBox();
       if (width <= 760) {
         const sizes = await page.locator('.staggered-menu-header :is(.nav-control,.sm-toggle)').evaluateAll(nodes =>
-          nodes.filter(el => el.offsetWidth).map(el => [el.offsetHeight, getComputedStyle(el).fontSize]));
+          nodes.filter(el => el.offsetWidth && !el.classList.contains('site-nav-return')).map(el => [el.offsetHeight, getComputedStyle(el).fontSize]));
         assert.ok(sizes.every(([height, font]) => height >= 44 && font === '16px'), JSON.stringify({ path, sizes }));
+        assert.equal(a.width, 44); assert.equal(a.height, 44);
+        assert.equal(await back.innerText(), '');
+        assert.equal(await back.getAttribute('aria-label'), '返回');
+        const appearance = await back.evaluate(node => ({
+          shadow: getComputedStyle(node).boxShadow,
+          color: getComputedStyle(node.querySelector('svg')).stroke,
+          canvas: Boolean(node.querySelector('canvas')),
+        }));
+        assert.match(appearance.shadow, /1px.*inset|inset.*1px/);
+        assert.notEqual(appearance.color, 'none');
+        assert.equal(appearance.canvas, false);
       }
       if (path.includes('view=tickets')) {
         await page.locator('.web-registration').waitFor();
@@ -36,7 +47,7 @@ try {
       } else if (path.includes('time-machine')) {
         assert.equal(await page.getByRole('button', { name: '目录', exact: true }).count(), 1);
         assert.ok(a.x + a.width <= nav.x);
-        assert.ok(Math.abs(a.y - nav.y) < 4);
+        assert.ok(Math.abs(a.y + a.height / 2 - nav.y - nav.height / 2) < 4);
       } else assert.ok(a.x + a.width <= nav.x);
       assert.equal(await back.getAttribute('href'), source);
       await back.click();

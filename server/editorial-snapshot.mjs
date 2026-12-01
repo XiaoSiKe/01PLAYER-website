@@ -38,29 +38,3 @@ export async function readSnapshot(file) {
     throw error;
   }
 }
-
-export async function serveEditorial(req, res, next) {
-  if (req.url?.split('?')[0] !== '/site-content/manifest.json') return next();
-  if (!['GET', 'HEAD'].includes(req.method)) {
-    res.writeHead(405, { Allow: 'GET, HEAD' });
-    res.end();
-    return;
-  }
-  const path = resolve(editorialDir(), 'manifest.json');
-  try {
-    const { data, etag } = await readSnapshot(path);
-    const tags = req.headers['if-none-match'];
-    const matched = tags === '*' || tags?.split(',').some(tag => tag.trim().replace(/^W\//, '') === etag);
-    res.writeHead(matched ? 304 : 200, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-cache',
-      'X-Content-Type-Options': 'nosniff',
-      ETag: etag,
-      ...(matched ? {} : { 'Content-Length': data.length }),
-    });
-    res.end(req.method === 'HEAD' || matched ? undefined : data);
-  } catch {
-    res.writeHead(503);
-    res.end();
-  }
-}

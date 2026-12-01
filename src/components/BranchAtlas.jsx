@@ -16,6 +16,7 @@ import BranchFlag from './BranchFlag';
 import UniqueLoading from './UniqueLoading';
 import ResponsiveImage from './ResponsiveImage';
 import useViewportReady from './useViewportReady';
+import useReturnControl from './useReturnControl';
 import { useTheme } from '../Theme';
 import { atlasPalettes, atlasStyles } from './atlasPalette';
 import './BranchAtlas.css';
@@ -41,6 +42,7 @@ const Chevron = () => <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><p
 
 export default function BranchAtlas({ borderGlowProps }) {
   const { t, locale, formatDate } = useLanguage();
+  const back = useReturnControl(t('返回'));
   const id = useId();
   const rootRef = useRef(null);
   const imageReady = useViewportReady(rootRef);
@@ -176,7 +178,7 @@ export default function BranchAtlas({ borderGlowProps }) {
           <div className="branch-atlas__map-top"><span>{t(local ? cityById[currentCity].name : view === 'fujian' ? '福建' : '中国')}</span><span className="branch-atlas__north" aria-label={t("北方")}>N <svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 0 12 16 6 12 0 16Z" /></svg></span></div>
           <div className="branch-atlas__map-bottom">
             <span id={`${id}-map-help`}>{t(local ? '点击校名，探索分社' : '点击地点，逐级探索')}</span>
-            <button type="button" className="branch-atlas__map-back" aria-label={t("地图内返回上一级")} disabled={!atlas || view === 'china'} onClick={follow(parentAtlasView(view))}><Arrow back />{t("返回")}</button>
+            <button type="button" className="branch-atlas__map-back" aria-label={t("地图内返回上一级")} style={back.style} disabled={!atlas || view === 'china'} onClick={follow(parentAtlasView(view))}>{back.mobile ? back.content : <><Arrow back />{t('返回')}</>}</button>
           </div>
           <div className="branch-atlas__credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a><span> · </span><a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a></div>
           {!atlas && <div className="branch-atlas__loading" aria-busy={!error}>{error ? <><span>{t("地图暂时无法载入")}</span><SpecularButton {...controlProps} onClick={() => setAttempt(value => value + 1)}>{t("重新加载")}</SpecularButton></> : <UniqueLoading text={t("加载中")} />}</div>}
@@ -200,7 +202,7 @@ export default function BranchAtlas({ borderGlowProps }) {
               </div>
             </header>}
             <div className="branch-atlas__toolbar">
-              <button type="button" className="branch-atlas__back" aria-label={t("返回上一级地图")} disabled={view === 'china'} onClick={follow(parentAtlasView(view))}><Arrow back /></button>
+              <button type="button" className="branch-atlas__back" aria-label={t("返回上一级地图")} style={back.style} disabled={view === 'china'} onClick={follow(parentAtlasView(view))}>{back.mobile ? back.content : <Arrow back />}</button>
               <nav aria-label={t("分社地图层级")}><ol>{crumbs.map((crumb, i) => <li key={crumb.view}>{i > 0 && <Chevron />}<button type="button" onClick={follow(crumb.view)} aria-current={view === crumb.view ? 'location' : undefined}>{t(crumb.label)}</button></li>)}</ol></nav>
               <FilterSearch iconOnly label={t('搜索分社或高校')} value={query} onChange={setQuery} resultsId={`${id}-results`}
                 onSearch={query => {const first = searchBranches(query,t)[0];if(!query.trim()||!first)return false;go(`school:${first.id}`,true);return true;}}
