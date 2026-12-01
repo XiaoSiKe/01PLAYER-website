@@ -23,7 +23,8 @@ try {
     gap:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().top-document.querySelector('#reading').getBoundingClientRect().bottom,
   }));
   assert.equal(geometry.columns,3);assert.equal(new Set(geometry.rows.slice(0,3)).size,1);assert.ok(geometry.rows[3]>geometry.rows[0]);
-  assert.ok(geometry.gap<40);
+  // Approved desktop spacing: 15px heading margin + 12px grid padding + 16.5px cover inset.
+  assert.ok(Math.abs(geometry.gap - 43.5) < .5, JSON.stringify(geometry));
   await page.locator('.guide-folder').first().getByRole('heading',{name:'开始阅读',exact:true}).waitFor();
   const desktopHome = page.locator('.guide-directory-desktop .guide-home-link');
   assert.equal(await desktopHome.getAttribute('href'), '#overview');
@@ -31,7 +32,7 @@ try {
   assert.equal(await desktopHome.evaluate(el => getComputedStyle(el).fontSize),
     await page.locator('.guide-directory-desktop .guide-directory h2').first().evaluate(el => getComputedStyle(el).fontSize));
   assert.equal(await page.locator('#guide-content .guide-home-heading').count(), 0);
-  await page.getByRole('navigation',{name:'首页小节'}).getByRole('link',{name:'章节目录',exact:true}).waitFor();
+  assert.equal(await page.getByRole('navigation',{name:'首页小节'}).count(), 0);
   await page.locator('.guide-folder-sleeve').first().scrollIntoViewIfNeeded();
   const folderGeometry = () => page.evaluate(() => {
     const positions = selector => [...document.querySelectorAll(selector)].map(node => {
@@ -96,12 +97,11 @@ try {
       const github = header.getByRole('link', { name: 'GitHub', exact: true });
       const directory = header.getByRole('button', { name: '目录', exact: true });
       assert.equal(await header.getByRole('button', { name: '打开社区菜单', exact: true }).count(), 0);
-      assert.equal(await search.textContent(), '');
-      assert.equal(await github.textContent(), '');
-      const [a, b, c, d] = await Promise.all([back.boundingBox(), search.boundingBox(), github.boundingBox(), directory.boundingBox()]);
-      assert.ok(b.x + b.width <= c.x && c.x + c.width <= a.x && a.x + a.width <= d.x && d.x + d.width > width - 15 && d.x + d.width <= width);
-      assert.ok(Math.abs(a.y - c.y) < 3);
-      assert.ok(c.x + c.width <= d.x && Math.abs(c.y - d.y) < 3);
+      assert.equal(await search.count(), 0);
+      assert.equal(await github.count(), 0);
+      const [a, d] = await Promise.all([back.boundingBox(), directory.boundingBox()]);
+      assert.ok(a.x + a.width <= d.x && d.x + d.width > width - 15 && d.x + d.width <= width);
+      assert.ok(Math.abs(a.y - d.y) < 3);
       await header.getByLabel('攻略', { exact: true }).waitFor();
       assert.ok((await header.locator('.account-title-logo').boundingBox()).width >= 67);
       const panel = page.locator('.guide-directory-menu > .staggered-menu-panel');
@@ -112,10 +112,6 @@ try {
       await page.keyboard.press('Escape');
       assert.equal(await directory.getAttribute('aria-expanded'), 'false');
       assert.ok(await directory.evaluate(el => el === document.activeElement));
-      await directory.click();
-      await search.click();
-      assert.equal(await directory.getAttribute('aria-expanded'), 'false');
-      await page.getByRole('dialog', { name: '搜索攻略' }).getByRole('button', { name: '关闭搜索' }).click();
       await directory.click();
       assert.ok(await panel.locator('.guide-home-link').evaluate(el => el.nextElementSibling.querySelector('h2').textContent === '开始阅读'));
       assert.equal(await panel.locator('.guide-home-link').evaluate(el => getComputedStyle(el).fontSize),

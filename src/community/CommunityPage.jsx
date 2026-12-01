@@ -100,7 +100,7 @@ function PlayerSpaceRecords({ submitted, result, spaceUrl }) {
   return <section aria-label="参与记录">
     {submitted && <p className="community-feedback" role="status">作品已提交，当前状态：待审核。</p>}
     <div className="player-space-records">
-      <RecordGroup title="我的项目" empty="还没有项目，发布你的第一个想法吧。">
+      <RecordGroup title="我的项目" empty="还没有项目发布。">
         {mine.projects.map(project => <li key={project.id}>
           <RecordItem as="a" href={linkWithSource(link('plaza', { project: project.id }), spaceUrl)}>
             <div>

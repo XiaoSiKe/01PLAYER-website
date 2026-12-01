@@ -194,7 +194,8 @@ html[data-theme='light'] .guide-folders {
   .guide-subfolder .folder-root.ecosystem-folder[data-variant='solid'] .folder-face-outer { background: #3b3b42; }
 }
 @media (max-width: 760px) {
-  .guide-folder-stage > :is(.guide-folder-sleeve, .guide-folder-tray) { width: 110%; }
+  .guide-folder-stage > :is(.guide-folder-sleeve, .guide-folder-tray) { width: 121%; justify-self: start; }
+  .guide-folder-tab { right: -8px; }
   .guide-collection-folder > .guide-folder-stage > .guide-folder-sleeve .guide-folder-caption { font-size: 10px; gap: 4px; }
   .guide-collection-folder > .guide-folder-stage > .guide-folder-sleeve .guide-folder-caption svg { width: 12px; height: 12px; }
   .guide-ecosystem-face { gap: 3px; padding: 6px; }

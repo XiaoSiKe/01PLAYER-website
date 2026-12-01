@@ -178,7 +178,7 @@ export default function BranchAtlas({ borderGlowProps }) {
           <div className="branch-atlas__map-top"><span>{t(local ? cityById[currentCity].name : view === 'fujian' ? '福建' : '中国')}</span><span className="branch-atlas__north" aria-label={t("北方")}>N <svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 0 12 16 6 12 0 16Z" /></svg></span></div>
           <div className="branch-atlas__map-bottom">
             <span id={`${id}-map-help`}>{t(local ? '点击校名，探索分社' : '点击地点，逐级探索')}</span>
-            <button type="button" className="branch-atlas__map-back" aria-label={t("地图内返回上一级")} style={back.style} disabled={!atlas || view === 'china'} onClick={follow(parentAtlasView(view))}>{back.mobile ? back.content : <><Arrow back />{t('返回')}</>}</button>
+            {!back.mobile && <button type="button" className="branch-atlas__map-back" aria-label={t("地图内返回上一级")} style={back.style} disabled={!atlas || view === 'china'} onClick={follow(parentAtlasView(view))}><Arrow back />{t('返回')}</button>}
           </div>
           <div className="branch-atlas__credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a><span> · </span><a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a></div>
           {!atlas && <div className="branch-atlas__loading" aria-busy={!error}>{error ? <><span>{t("地图暂时无法载入")}</span><SpecularButton {...controlProps} onClick={() => setAttempt(value => value + 1)}>{t("重新加载")}</SpecularButton></> : <UniqueLoading text={t("加载中")} />}</div>}

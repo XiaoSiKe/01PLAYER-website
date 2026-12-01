@@ -3,7 +3,6 @@ import { FiArrowLeft, FiArrowRight, FiFolder, FiGithub, FiSearch, FiX } from 're
 import SiteNavigation, { MENU_COLORS, SiteReturn } from '../components/SiteNavigation';
 import StaggeredMenu from '../StaggeredMenu';
 import useMediaQuery from '../components/useMediaQuery';
-import { mobileReturnStyle } from '../components/useReturnControl';
 import SpecularButton from '../SpecularButton';
 import { AccountHeading } from '../community/account/AccountAccess';
 import { useLanguage } from '../Language';
@@ -172,14 +171,12 @@ export default function EarthGuidePage() {
     return () => document.removeEventListener('keydown', keydown);
   }, [openSearch]);
 
-  const searchButton = <SpecularButton size="sm" className={mobile ? 'nav-control guide-header-icon' : undefined}
-    staticShine={mobile} style={mobile ? mobileReturnStyle : undefined}
-    aria-haspopup="dialog" aria-keyshortcuts="Control+F Meta+F" ariaLabel={mobile ? t('搜索') : undefined} onClick={openSearch}>
+  const searchButton = <SpecularButton size="sm"
+    aria-haspopup="dialog" aria-keyshortcuts="Control+F Meta+F" onClick={openSearch}>
     <FiSearch aria-hidden="true" />
-    {!mobile && <>搜索<kbd className="guide-search-shortcut" aria-hidden="true">Ctrl+F</kbd></>}
+    搜索<kbd className="guide-search-shortcut" aria-hidden="true">Ctrl+F</kbd>
   </SpecularButton>;
-  const githubButton = <SpecularButton size="sm" className={mobile ? 'nav-control guide-header-icon' : 'guide-github'}
-    staticShine={mobile} style={mobile ? mobileReturnStyle : undefined}
+  const githubButton = <SpecularButton size="sm" className="guide-github"
     href={repository} target="_blank" rel="noopener noreferrer" ariaLabel="GitHub">
     <FiGithub size={18} aria-hidden="true" />
   </SpecularButton>;
@@ -192,8 +189,6 @@ export default function EarthGuidePage() {
     }}>跳到正文</a>
     <SiteNavigation standalone mobileDetail showMenu={!mobile} headerBrand={<AccountHeading title={t(mobile ? '攻略' : '地球生存攻略')} as="span" />}
       headerReturn={mobile ? <div className="guide-mobile-actions">
-        {searchButton}
-        {githubButton}
         <SiteReturn href={backHref} className="guide-header-icon" />
       </div> : <SiteReturn href={backHref} />}
       headerTrailing={mobile ? <StaggeredMenu embedded className="guide-directory-menu" menuLabel="目录" colors={MENU_COLORS}

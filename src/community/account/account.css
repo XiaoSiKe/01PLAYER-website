@@ -22,6 +22,10 @@
 .account-access.account-page {
   padding: 0;
 }
+.community-page .account-access .account-switch {
+  width: 100%;
+  margin-inline: 0;
+}
 .account-access .account-brand {
   margin: 0 0 24px;
 }
@@ -53,6 +57,17 @@
   white-space: normal;
   line-height: 1.4;
   text-wrap: balance;
+}
+@media (max-width: 760px) {
+  .community-page .account-access .account-form > .specular-button {
+    padding-inline: 12px;
+    font-size: clamp(13px, 4.1vw, 16px);
+    white-space: nowrap;
+    text-wrap: nowrap;
+  }
+  .account-access .account-form > .specular-button .specular-button__label {
+    gap: 8px;
+  }
 }
 .account-password {
   position: relative;
