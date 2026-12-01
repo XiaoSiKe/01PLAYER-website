@@ -19,3 +19,4 @@ export const exdrinkBusinessMembers = membersWithPortraits(['王云重', 'San', 
 export const smartbotBusinessMembers = membersWithPortraits(['黄铉', '王云重']);
 export const timetableBusinessMembers = membersWithPortraits(['Spark']);
 export const physicsosBusinessMembers = membersWithPortraits(['冬思韦']);
+export const architectureBusinessMembers = membersWithPortraits(['零一扬']);
