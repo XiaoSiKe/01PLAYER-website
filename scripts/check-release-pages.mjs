@@ -119,7 +119,7 @@ try {
   assert.equal(startup.snapshotTransfers, 1, JSON.stringify(startup));
   assert.equal(startup.photos, 1);
   await page.close();
-  for (const script of ['check-community-header-loading', 'check-player-space-sections', 'check-startup-recovery']) {
+  for (const script of ['check-community-header-loading', 'check-player-space-sections', 'check-guide-navigation', 'check-startup-recovery']) {
     await new Promise((resolve, reject) => {
       const check = spawn(process.execPath, ['scripts/' + script + '.mjs'], {
         cwd: root, env: { ...process.env, COMMUNITY_PREVIEW_URL: origin }, stdio: 'inherit',

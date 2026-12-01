@@ -41,8 +41,9 @@ try {
     await page.locator('.guide-folders').waitFor();
     const guide = page.locator('#guide-content');
     const guideSearch = page.locator('.staggered-menu-header').getByRole('button', { name: '搜索', exact: true });
+    assert.equal(await guideSearch.count(), 0);
     const guideBefore = await guide.innerText();
-    await guideSearch.click();
+    await page.keyboard.press('Control+f');
     const guideDialog = page.getByRole('dialog', { name: '搜索攻略' });
     const guideInput = guideDialog.getByRole('searchbox');
     const inputTop = (await guideInput.boundingBox()).y;
@@ -52,7 +53,7 @@ try {
     assert.ok(Math.abs((await guideInput.boundingBox()).y - inputTop) < 1);
     await guideInput.press('Escape');
     await guideDialog.waitFor({ state: 'hidden' });
-    await guideSearch.click();
+    await page.keyboard.press('Control+f');
     assert.equal(await guideInput.inputValue(), '');
     await guideInput.fill('攻略');
     await guideDialog.getByRole('link', { name: '攻略首页', exact: true }).click();
