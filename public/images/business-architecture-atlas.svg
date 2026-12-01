@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 212" fill="#ffffff" role="img" aria-label="零一·建筑图谱 楼板图形">
+  <title>零一·建筑图谱 楼板图形</title>
+<g id="floor-plates" transform="translate(26 24)">
+  <path fill-rule="evenodd" d="M75 16 149 53 80 90 11 54Z M75 33 115 53 79 72 45 54Z"/>
+  <path d="M11 73 80 109 149 72v13l-69 37-69-36Z"/>
+  <path d="M11 103 80 139 149 102v13l-69 37-69-36Z"/>
+</g>
+</svg>

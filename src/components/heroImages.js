@@ -13,7 +13,7 @@ export function tunnelCardWidth(width, photo) {
 
 export function startupImageSources(homepage, width, dpr) {
   if (!homepage) return [];
-  const density = Math.min(dpr || 1, 1.5);
+  const density = dpr || 1;
   return tunnelPhotos.map(photo => {
     const cardWidth = tunnelCardWidth(width, photo);
     return imageSource(photo.src, cardWidth, cardWidth * photo.height / photo.width, density);

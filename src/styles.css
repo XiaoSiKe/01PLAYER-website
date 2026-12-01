@@ -1224,7 +1224,7 @@ html[data-theme='light'] .home-footer-club-mark img { filter: invert(1); }
   .hero-actions { grid-template-columns: minmax(0,1fr); width: min(100%,360px); gap: 8px; margin-top: 16px; }
   .hero-actions .hero-button { min-height: 48px; padding-block: 12px; font-size: 14px; }
   .hero-entry:is([data-entry='players'], [data-entry='plaza']) .hero-button { font-size: 17px; letter-spacing: 0.06em; }
-  .hero-meta-row .hero-founded-button { font-size: 0.75rem; }
+  .hero-meta-row .hero-founded-button { min-height: 35px; padding-block: 8px; font-size: 0.75rem; }
   .home-business-carousel { --business-placeholder-height: 300px; }
   .home-sections { padding-bottom: 32px; }
   .home-recruitment { margin-top: 24px; }

@@ -1,4 +1,3 @@
-// Exact SVG paths reused from the Shadow chat header.
 import React from 'react';
 
 export default function ShadowWordmark({ className = '', ...props }) {

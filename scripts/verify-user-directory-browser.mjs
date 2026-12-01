@@ -137,7 +137,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await profileButton.click();
         await profile.getByRole('textbox', { name: /^昵称/ }).fill('运营更新的玩家资料');
         await profile.getByRole('textbox', { name: '大学' }).fill('福州大学');
-        await profile.getByRole('textbox', { name: '公开联系方式' }).fill('public@example.test');
+        await profile.getByRole('textbox', { name: '玩家简介' }).fill('喜欢把想法做成作品。');
         await profile.getByLabel('更换头像').setInputFiles({
           name: 'avatar.png', mimeType: 'image/png',
           buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==', 'base64'),
@@ -147,7 +147,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await page.getByRole('heading', { name: '运营更新的玩家资料' }).waitFor();
         const updated = (await (await player.request.get('/api/community/session')).json()).user;
         assert.equal(updated.university, '福州大学');
-        assert.equal(updated.publicContact, 'public@example.test');
+        assert.equal(updated.bio, '喜欢把想法做成作品。');
         assert.match(updated.avatar, /^\/api\/community\/account\/avatar/);
         await page.getByText(/更新了玩家资料/).waitFor();
         await accountButton.click();

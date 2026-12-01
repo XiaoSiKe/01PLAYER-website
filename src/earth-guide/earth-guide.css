@@ -57,6 +57,10 @@ html[data-theme='light'] .earth-guide { --guide-chapter-ink: #6026a5; --guide-ho
   font-size: 18px;
   font-weight: 700;
 }
+.guide-directory h3 { margin: 0 0 5px; padding-inline: 9px; color: var(--guide-muted); font-size: 15px; font-weight: 650; }
+.guide-directory :is(h2, h3) > a { min-height: 0; padding: 3px 0; border: 0; color: inherit; font: inherit; }
+.guide-directory-collection > section { padding-inline-start: 10px; }
+.guide-directory-collection > section + section { margin-top: 8px; }
 .guide-directory a, .guide-outline a {
   display: block;
   min-height: 38px;
@@ -316,11 +320,14 @@ html[data-theme='light'] .earth-guide { --guide-chapter-ink: #6026a5; --guide-ho
     width: min(230px, calc(100% - 12px));
   }
   .earth-guide .guide-directory-menu .staggered-menu-panel { padding: 10px 8px; }
-  .guide-directory-menu .guide-directory section + section { margin-top: 11px; }
-  .guide-directory-menu .guide-directory :is(h2, a) { overflow: hidden; }
-  .guide-directory-menu .guide-directory h2 { font-size: 15px; }
-  .guide-directory-menu .guide-directory a { min-height: 44px; font-size: 14px; }
-  .guide-directory-menu .guide-directory a.guide-home-link { font-size: 15px; }
+  .guide-directory-menu .guide-directory section + section { margin-top: 0; }
+  .guide-directory-menu .guide-directory > section + section { margin-top: 14px; }
+  .guide-directory-menu .guide-directory :is(h2, h3, a) { overflow: hidden; }
+  .guide-directory-menu .guide-directory h2 { margin-bottom: 2px; font-size: 15px; }
+  .guide-directory-menu .guide-directory h3 { margin-bottom: 0; font-size: 14px; }
+  .guide-directory-menu .guide-directory a { min-height: 32px; padding: 4px 9px; font-size: 14px; line-height: 1.35; }
+  .guide-directory-menu .guide-directory :is(h2, h3) > a { min-height: 32px; padding: 4px 0; font: inherit; line-height: 1.35; }
+  .guide-directory-menu .guide-directory a.guide-home-link { margin-bottom: 10px; font-size: 15px; }
   .guide-directory-menu .sm-panel-itemLabel { display: block; }
   .guide-layout--chapter { padding-bottom: 52px; }
   .guide-chapter-footer { padding-top: 44px; }

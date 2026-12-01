@@ -143,7 +143,7 @@ a.branch-atlas__leader-profile:is(:hover, :focus-visible) strong { text-decorati
 @media (max-width: 760px) {
   .branch-atlas { --atlas-caption-size: 12px; }
   .branch-atlas__toolbar { gap: 4px; }
-  .branch-atlas__back { flex-basis: 36px; width: 36px; }
+  .branch-atlas__back { flex-basis: 44px; width: 44px; }
   .branch-atlas__toolbar li { gap: 2px; }
   .branch-atlas__toolbar li button { padding: 0 4px; font-size: 13px; }
   .branch-atlas__toolbar li > svg { width: 8px; }

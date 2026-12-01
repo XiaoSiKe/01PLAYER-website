@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -181,13 +181,16 @@ async function verifyCommunityUsers({ community, endpoint, desk, owner, operator
   const operatorProfilePath = 'player-directory/staff/' + operatorAccount.id;
   const operatorProfile = await endpoint(operatorProfilePath, { auth: operator });
   await endpoint(operatorProfilePath, { method: 'PATCH', auth: operator, body: {}, status: 403 });
+  await endpoint(operatorProfilePath, { method: 'PATCH', auth: operator, staff: true,
+    body: { name: '先锋玩家自有资料', bio: '字'.repeat(51), expectedProfileRevision: operatorProfile.profileRevision }, status: 400 });
   const updatedProfile = await endpoint(operatorProfilePath, {
     method: 'PATCH', auth: operator, staff: true,
-    body: { name: '先锋玩家自有资料', expectedProfileRevision: operatorProfile.profileRevision, role: 'owner', email: actor.email },
+    body: { name: '先锋玩家自有资料', bio: '字'.repeat(50), expectedProfileRevision: operatorProfile.profileRevision, role: 'owner', email: actor.email },
   });
   assert.equal(updatedProfile.role, 'operator');
   assert.equal(updatedProfile.email, operatorAccount.email);
   assert.equal(updatedProfile.name, '先锋玩家自有资料');
+  assert.equal(updatedProfile.bio, '字'.repeat(50));
   await endpoint(operatorProfilePath, {
     method: 'PATCH', auth: operator, staff: true,
     body: { name: '旧资料', expectedProfileRevision: operatorProfile.profileRevision }, status: 409,
@@ -375,8 +378,8 @@ async function run() {
     console.log('核验攻略编辑、草稿隔离、发布更新、冲突保护与删除…');
     await endpoint('guide', {status:403});
     const guide = await endpoint('guide', {auth:operator});
-    assert.equal(guide.rows.length,4);
-    assert.equal(guide.rows[0].title,'开始阅读');
+    const guideSeed = JSON.parse(await readFile(join(source, 'src/content/catalog.json'), 'utf8')).find(section => section.key === 'earthGuide').rows;
+    assert.deepEqual(guide.rows.map(({id,title}) => ({id,title})), guideSeed.map(({id,title}) => ({id,title})));
     const guideRows = structuredClone(guide.rows);
     const guideArticle = {id:'integration-article',title:'攻略后台验收',author:'验收作者',university:'验收大学',uploadedAt:'2026-11-27',body:'## 新标题\n\n运营后台发布的 Markdown。'};
     guideRows[0].chapters.unshift(guideArticle);

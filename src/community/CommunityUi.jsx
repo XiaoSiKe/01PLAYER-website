@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { FiArrowLeft, FiArrowRight, FiArrowUpRight, FiBookmark, FiHeart, FiUsers } from 'react-icons/fi';
 import useSectionPosition from '../components/useSectionPosition';
 import SpecularButton from '../SpecularButton';
+import useReturnControl from '../components/useReturnControl';
 import BorderGlow, { SITE_BORDER_GLOW } from '../BorderGlow';
 import ProjectArtwork from './plaza/ProjectArtwork';
 import { useLanguage } from '../Language';
@@ -19,8 +20,10 @@ export function Button({ children, shineOnInteraction = false, ...props }) {
   return <SpecularButton size="md" staticShine={!shineOnInteraction} shineOnInteraction={shineOnInteraction} {...props}>{children}</SpecularButton>;
 }
 export function DetailBack({ href, children, inline = false, shineOnInteraction = false }) {
+  const control = useReturnControl('返回');
   const button = <Button href={href} size={inline ? 'sm' : 'md'} shineOnInteraction={shineOnInteraction}
-    className={`discovery-detail-back${inline ? ' discovery-detail-back--inline' : ''}`}><FiArrowLeft aria-hidden="true" />返回</Button>;
+    {...control.surfaceProps}
+    ariaLabel="返回" style={control.style} className={`discovery-detail-back${inline ? ' discovery-detail-back--inline' : ''}`}>{control.mobile ? control.content : <><FiArrowLeft aria-hidden="true" />返回</>}</Button>;
   return inline ? button : <div className="discovery-detail-actions">{button}</div>;
 }
 
@@ -44,9 +47,12 @@ export function DetailShare({ label = '分享' }) {
 }
 
 export function RecruitmentActions({ team, back, mobile = false, returnControl }) {
+  const control = useReturnControl('返回');
   return <nav className="recruitment-detail-actions" aria-label="招募详情操作">
-    {team?.projectPublic && <a className={mobile ? 'gallery-demo-link nav-control' : 'detail-share-button'} href={linkWithSource(link('plaza', { project: team.projectId }))}>{mobile ? '项目' : '查看项目'}</a>}
-    {returnControl || (back && <a href={back} className="detail-share-button detail-return-link">返回</a>)}
+    {team?.projectPublic && (mobile
+      ? <a className="gallery-demo-link nav-control" href={linkWithSource(link('plaza', { project: team.projectId }))}>项目</a>
+      : <Button size="sm" shineOnInteraction className="nav-control" href={linkWithSource(link('plaza', { project: team.projectId }))}>查看项目</Button>)}
+    {returnControl || (back && <Button size="sm" shineOnInteraction {...control.surfaceProps} href={back} ariaLabel="返回" style={control.style} className="nav-control site-nav-return detail-return-link">{control.content}</Button>)}
   </nav>;
 }
 

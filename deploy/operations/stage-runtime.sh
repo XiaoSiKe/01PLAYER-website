@@ -25,6 +25,21 @@ stage_operations() {
     done
 }
 
+stage_community() (
+    local source=$1 target=$2
+    set -e
+    mkdir -p "$target/src/data" "$target/src/community/account" \
+        "$target/src/editorial" "$target/src/time-machine"
+    cp -a "$source/package.json" "$source/server" "$target/"
+    cp -p "$source"/src/data/{page-paths,traffic-pages,activity-photos,competition}.js \
+        "$source/src/data/image-assets.json" "$target/src/data/"
+    cp -p "$source"/src/community/account/{profile,identity}.js "$target/src/community/account/"
+    cp -p "$source/src/editorial/content.js" "$target/src/editorial/"
+    cp -p "$source"/src/time-machine/{photos,shared-business-photos}.js "$target/src/time-machine/"
+    node --input-type=module -e 'import { pathToFileURL } from "node:url"; await import(pathToFileURL(process.argv[1]).href)' \
+        "$target/server/community-api.mjs"
+)
+
 # Payload's migrate command treats an empty migration directory as success.
 # Load the candidate's migration index with Payload's TS loader; never run the migrations here.
 check_migrations() (
@@ -62,16 +77,10 @@ destination="$parent/$(basename -- "$destination")"
 [[ "$parent" != "$source_dir" && "$parent" != "$source_dir"/* ]] || { echo '暂存目录需位于源码外'; exit 1; }
 stage=$(mktemp -d "$parent/.01player-stage.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-mkdir -p "$stage/runtime/cms" "$stage/runtime/src/data" "$stage/runtime/src/community/account" \
-  "$stage/runtime/src/editorial" "$stage/runtime/src/time-machine"
+mkdir -p "$stage/runtime/cms"
 stage_operations deploy/operations "$stage/runtime/deploy/operations"
-cp -a package.json server dist "$stage/runtime/"
-cp -p src/data/{page-paths,traffic-pages,activity-photos,competition}.js "$stage/runtime/src/data/"
-cp -p src/community/account/{profile,identity}.js "$stage/runtime/src/community/account/"
-cp -p src/editorial/content.js "$stage/runtime/src/editorial/"
-cp -p src/time-machine/photos.js "$stage/runtime/src/time-machine/"
-node --input-type=module -e 'import { pathToFileURL } from "node:url"; await import(pathToFileURL(process.argv[1]).href)' \
-    "$stage/runtime/server/community-api.mjs"
+stage_community "$source_dir" "$stage/runtime"
+cp -a dist "$stage/runtime/"
 # The community API checks local /images/... against its public root.
 ln -s dist "$stage/runtime/public"
 cp -a cms/{.nvmrc,package.json,package-lock.json,src,tsconfig.json,next.config.mjs,node_modules,.next} "$stage/runtime/cms/"

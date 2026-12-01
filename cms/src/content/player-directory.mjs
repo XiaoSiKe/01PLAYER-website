@@ -2,6 +2,7 @@ import { business } from '../bridge.mjs';
 import { playerIdentityForRole } from '../../../src/community/account/identity.js';
 import { text } from '../../../server/community-input.mjs';
 import { operationsActorId } from '../community-session.mjs';
+import { PLAYER_BIO_MAX_LENGTH } from '../../../src/community/account/profile.js';
 
 const pageSize = 20;
 const rolesByIdentity = { head: 'owner', pioneer: 'operator', player: 'player' };
@@ -29,7 +30,7 @@ function staffDetail(account) {
     role: account.role,
     profileName: profile.name || '',
     university: profile.university || '',
-    publicContact: profile.publicContact || '',
+    bio: profile.bio || '',
     avatar: profile.avatar || '',
     profileRevision: account.updatedAt,
   };
@@ -58,9 +59,10 @@ export async function staffPlayerProfile(req, action) {
     if (input.expectedProfileRevision !== account.updatedAt)
       return { status: 409, data: { error: changedProfile } };
     const profile = action === 'profile' && {
+      ...account.profile,
       name: text(input.name, '昵称', 40),
       university: text(input.university ?? '', '大学', 100, false),
-      publicContact: text(input.publicContact ?? '', '联系方式', 200, false),
+      bio: text(input.bio ?? account.profile?.bio ?? '', '玩家简介', PLAYER_BIO_MAX_LENGTH, false),
       ...(input.avatar !== undefined && { avatar: input.avatar }),
     };
     const role = action === 'level' && Object.hasOwn(rolesByIdentity, input.identity) && rolesByIdentity[input.identity];

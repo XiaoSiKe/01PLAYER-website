@@ -4,7 +4,8 @@ import { pageFromPath } from '../../data/page-paths.js';
 const accountViews = new Set(['account', 'mine', 'profile', 'password', 'publish', 'team', 'review', 'register', 'receipt', 'tickets', 'player']);
 const origin = 'https://site.invalid';
 const oldSpaceViews = new Map([['mine', 'records'], ['profile', 'profile'], ['password', 'settings']]);
-const spaceTabs = new Set(['records', 'profile', 'settings', 'saved', 'liked']);
+export const playerSpaceTitles = { records: '玩家空间', profile: '玩家资料', settings: '账号设置', saved: '我的收藏', liked: '我的喜欢' };
+const spaceTabs = new Set(Object.keys(playerSpaceTitles));
 
 export const isPlayerSpaceView = view => view === 'account' || oldSpaceViews.has(view);
 

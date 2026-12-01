@@ -814,6 +814,7 @@ const Folder = ({
   onOpenChange,
   onItemClick,
   onItemDrop,
+  frontContent,
   draggable = true,
   zoomOnClick = true,
   peek = true,
@@ -1967,7 +1968,7 @@ const Folder = ({
         <button ref={frontRef} type="button" className="folder-layer folder-front" data-face="outer"
           aria-label={t(isOpen ? '收起{0}' : '打开{0}', [label || '文件夹'])} aria-expanded={isOpen}
           onClick={event => { event.stopPropagation(); toggle(); }}>
-          <span className="folder-face folder-face-outer" aria-hidden="true" />
+          <span className="folder-face folder-face-outer" aria-hidden={frontContent ? undefined : true}>{frontContent}</span>
           {book && (
             <span className="folder-face folder-face-inner" aria-hidden="true">
               <span className="folder-inner-gutter" />

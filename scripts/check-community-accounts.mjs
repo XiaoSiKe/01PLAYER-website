@@ -193,12 +193,12 @@ try {
   assert.ok(await nav.getByRole('heading', { name: '玩家空间', exact: true }).isVisible());
   for (const name of ['我的收藏','我的喜欢']) {
     await sidebar.getByRole('button', {name,exact:true}).click();
-    await page.getByRole('heading',{name,exact:true,level:2}).waitFor();
-    await page.getByRole('heading',{name:collected.name,exact:true,level:4}).waitFor();
+    await page.getByRole('heading',{name:name+' 1',exact:true,level:1}).waitFor();
+    await page.getByRole('heading',{name:collected.name,exact:true,level:2}).waitFor();
     await button('返回').click();
   }
   await sidebar.getByRole('button', { name: '玩家资料', exact: true }).click();
-  await page.getByRole('heading', { name: '玩家资料', exact: true, level: 2 }).waitFor();
+  await page.getByRole('heading', { name: '玩家资料', exact: true, level: 1 }).waitFor();
   assert.equal(await button('退出登录').count(),0);
   assert.equal(await button('参与记录').count(), 0);
   assert.equal(await page.locator('[name=currentPassword]').count(),0);
@@ -208,8 +208,8 @@ try {
   assert.equal(await page.evaluate(() => window.accountTestDocument), 'same-page');
   await page.locator('[name=name]').fill('资料验收玩家');
   await page.locator('[name=university]').fill('资料验收大学');
-  assert.equal(await page.getByLabel('联系方式（选填）',{exact:true}).getAttribute('required'),null);
-  await page.getByLabel('联系方式（选填）',{exact:true}).fill('微信：profile_contact');
+  assert.equal(await page.getByLabel('玩家简介（选填）',{exact:true}).getAttribute('required'),null);
+  await page.getByLabel('玩家简介（选填）',{exact:true}).fill('喜欢动手做小工具，也喜欢和玩家一起交流。');
   const artwork = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 30;
@@ -227,7 +227,7 @@ try {
   assert.equal(await page.evaluate(() => window.accountTestDocument), 'same-page');
   await page.getByText('资料验收玩家', { exact: true }).waitFor();
   await page.getByText('资料验收大学', { exact: true }).waitFor();
-  await page.locator('.player-space-contact').getByText('联系方式：微信：profile_contact',{exact:true}).waitFor();
+  await page.locator('.player-space-bio').getByText('喜欢动手做小工具，也喜欢和玩家一起交流。',{exact:true}).waitFor();
   const avatar = await page.locator('.account-avatar img').getAttribute('src');
   assert.equal((await ctx.request.get(avatar)).headers()['content-type'], 'image/jpeg');
   assert.equal((await fetch(base + avatar)).status, 401);
@@ -367,7 +367,7 @@ try {
     assert.equal((await post(ctx.request, 'login', { email: address, password: secret })).status(), 200);
   await loginAs(email, replacement);
   await via('/plaza?view=password');
-  await page.getByRole('heading', { name: '账号设置', exact: true, level: 2 }).waitFor();
+  await page.getByRole('heading', { name: '账号设置', exact: true, level: 1 }).waitFor();
   await page.locator('[name=currentPassword]').waitFor();
   assert.equal(new URL(page.url()).searchParams.get('view'), 'account');
   assert.equal(new URL(page.url()).searchParams.get('tab'), 'settings');
@@ -446,7 +446,7 @@ try {
   await viewer.getByRole('heading', { name: ownProjectName, exact: true }).waitFor();
   assert.equal(await viewer.getByRole('link', { name: '修改', exact: true }).count(), 0);
   await viewer.goto('/plaza?view=player&user='+ownProject.ownerId);
-  await viewer.getByText('联系方式：微信：profile_contact',{exact:true}).waitFor();
+  await viewer.getByText('喜欢动手做小工具，也喜欢和玩家一起交流。',{exact:true}).waitFor();
   await viewer.close();
   console.log('通过：项目整卡进入详情，本人可修改并返回空间，其他账号看不到编辑入口');
   await via('/players?event=ai-build-sprint&category=competition&q=AI');

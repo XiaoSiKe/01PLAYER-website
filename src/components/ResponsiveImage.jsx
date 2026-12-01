@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { imageDimensions, imageSource } from './imageSource';
+import { imageDimensions, imageOriginal, imageSource } from './imageSource';
 import { observeImage } from './imageVisibility';
 
-export default function ResponsiveImage({ src, active = true, eager = false, maxDpr = 1.5, original = false,
+export default function ResponsiveImage({ src, active = true, eager = false, maxDpr = Infinity, original = false,
   fit = 'contain', decoding = 'async', ...props }) {
   const ref = useRef(null);
   const [candidate, setCandidate] = useState();
@@ -11,7 +11,7 @@ export default function ResponsiveImage({ src, active = true, eager = false, max
     let previous = Symbol('uninitialized');
     return observeImage(ref.current, { source: src, eager, update: item => {
       const source = item.ready && item.width > 0 && item.height > 0
-        ? (original ? src : imageSource(src, item.width, item.height, Math.min(window.devicePixelRatio || 1, maxDpr), fit))
+        ? (original ? imageOriginal(src) : imageSource(src, item.width, item.height, Math.min(window.devicePixelRatio || 1, maxDpr), fit))
         : undefined;
       if (source === previous) return;
       previous = source;

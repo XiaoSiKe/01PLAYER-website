@@ -22,7 +22,7 @@ try {
     rows:[...document.querySelectorAll('.guide-folder-sleeve')].map(el=>el.getBoundingClientRect().top),
     gap:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().top-document.querySelector('#reading').getBoundingClientRect().bottom,
   }));
-  assert.equal(geometry.columns,5);assert.equal(new Set(geometry.rows.slice(0,5)).size,1);assert.ok(geometry.rows[5]>geometry.rows[0]);
+  assert.equal(geometry.columns,3);assert.equal(new Set(geometry.rows.slice(0,3)).size,1);assert.ok(geometry.rows[3]>geometry.rows[0]);
   assert.ok(geometry.gap<40);
   await page.locator('.guide-folder').first().getByRole('heading',{name:'开始阅读',exact:true}).waitFor();
   const desktopHome = page.locator('.guide-directory-desktop .guide-home-link');
@@ -63,7 +63,7 @@ try {
   await page.getByRole('navigation', { name: '文章小节' }).getByRole('link', { name: '安装命令' }).waitFor();
   await page.getByRole('button', { name: '复制命令' }).click();
   await page.getByRole('status').filter({ hasText: /已复制命令|已选中命令/ }).waitFor();
-  await page.locator('.guide-toolbar').getByRole('link', { name: '返回', exact: true }).click();
+  await page.locator('.staggered-menu-header').getByRole('link', { name: '返回', exact: true }).click();
   await page.locator('.guide-folder').first().waitFor();
   assert.equal(new URL(page.url()).hash, '#reading');
 
@@ -86,7 +86,7 @@ try {
   assert.equal(await page.locator('[id="guide-heading-开始-1"]').evaluate(el=>el===document.activeElement),true);
   await page.mouse.move(600,350);await page.mouse.wheel(0,-10000);await page.waitForFunction(()=>scrollY===0);await page.waitForTimeout(200);
   assert.equal(await links.nth(0).getAttribute('aria-current'),'location');
-  for(const width of[1024,390,320]) {
+  for(const width of[1280,1024,390,320]) {
     await page.setViewportSize({width,height:900});await page.goto(origin+'/earth');
     await page.locator('.guide-folder').last().waitFor();
     if (width <= 760) {
@@ -140,12 +140,35 @@ try {
     const sleeves=page.locator('.guide-folder-sleeve');
     for(let i=0;i<await sleeves.count();i++)await sleeves.nth(i).click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if (width > 760) assert.ok(await page.locator('.guide-folders').evaluate(grid => {
+      const edge = grid.getBoundingClientRect().right;
+      return [...grid.querySelectorAll('.guide-folder-sleeve,.guide-folder-tray,.guide-folder-tab,.guide-folder-paper')]
+        .every(node => node.getBoundingClientRect().right <= edge + .5);
+    }), 'Opened folders and papers must stay inside the content right edge');
     assert.ok(await page.locator('.guide-folder-sleeve,.guide-folder-tab').evaluateAll(controls => controls.every(control => {
       const { left, right } = control.getBoundingClientRect();
       return left >= 0 && right <= innerWidth + .5;
     })));
-    assert.ok(await page.locator('.guide-folders').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length<=5));
-    await sleeves.first().focus();await page.keyboard.press('Escape');assert.equal(await sleeves.first().getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('.guide-folders').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width<=760?2:3);
+    await sleeves.first().focus();
+    const crossRow = await page.evaluate(() => {
+      const folders = [...document.querySelectorAll('.guide-folder')];
+      const lower = folders[innerWidth <= 760 ? 2 : 3];
+      const paper = lower.querySelector('.guide-folder-paper');
+      const p = paper.getBoundingClientRect();
+      const cover = folders[0].querySelector('.guide-folder-sleeve').getBoundingClientRect();
+      const x = (Math.max(p.left, cover.left) + Math.min(p.right, cover.right)) / 2;
+      const y = (Math.max(p.top, cover.top) + Math.min(p.bottom, cover.bottom)) / 2;
+      const hit = document.elementFromPoint(x, y);
+      return {
+        overlap: Math.min(p.bottom, cover.bottom) - Math.max(p.top, cover.top),
+        lowerOnTop: hit?.closest('.guide-folder') === lower && Boolean(hit.closest('.guide-folder-paper')),
+        freeRoots: folders.every(node => getComputedStyle(node).zIndex === 'auto' && getComputedStyle(node).transform === 'none'),
+      };
+    });
+    assert.ok(crossRow.freeRoots, JSON.stringify(crossRow));
+    if (crossRow.overlap > 0) assert.ok(crossRow.lowerOnTop, JSON.stringify(crossRow));
+    await page.keyboard.press('Escape');assert.equal(await sleeves.first().getAttribute('aria-expanded'),'false');
   }
   await page.close();
   for(const reducedMotion of['reduce','no-preference']) {

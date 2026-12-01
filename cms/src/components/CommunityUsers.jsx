@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Field, Form } from '../../../src/community/CommunityUi';
 import { playerIdentityForAccount, playerIdentityLabels } from '../../../src/community/account/identity';
 import { communityApi } from '../../../src/community/api';
-import { prepareAvatar } from '../../../src/community/account/profile';
+import { PLAYER_BIO_MAX_LENGTH, prepareAvatar } from '../../../src/community/account/profile';
 import { desk, readDeskJson } from './desk';
 import UserActivity from './UserActivity';
 import PlayerRecordEditor from './PlayerRecordEditor';
@@ -203,7 +203,7 @@ function UserProfile({ person, isOwner, onSave }) {
       <dl className="cu-facts">
         <div><dt>{t('昵称')}</dt><dd>{(person.profileName ?? person.name) || t('未填写')}</dd></div>
         <div><dt>{t('大学')}</dt><dd>{person.university || t('未填写')}</dd></div>
-        <div><dt>{t('公开联系方式')}</dt><dd>{person.publicContact || t('未填写')}</dd></div>
+        <div><dt>{t('玩家简介')}</dt><dd>{person.bio || t('未填写')}</dd></div>
       </dl>
     </>;
   }
@@ -213,7 +213,7 @@ function UserProfile({ person, isOwner, onSave }) {
       <Field name="avatar" label={t('更换头像')} type="file" accept="image/jpeg,image/png,image/webp" />
       <Field name="name" label={t('昵称')} defaultValue={person.profileName ?? person.name} required maxLength={40} />
       <Field name="university" label={t('大学')} defaultValue={person.university} maxLength={100} />
-      <Field name="publicContact" label={t('公开联系方式')} defaultValue={person.publicContact} maxLength={200} />
+      <Field name="bio" label={t('玩家简介')} multiline rows={3} defaultValue={person.bio} maxLength={PLAYER_BIO_MAX_LENGTH} placeholder={t('用50字以内介绍自己')} />
     </Form>
   );
 }
@@ -269,7 +269,7 @@ function UserDetail({ id, staffAccount, viewerId, viewerCommunityId, isOwner, ac
       setPending('');
     }
   }
-  async function saveProfile({ name, university, publicContact, avatar }) {
+  async function saveProfile({ name, university, bio, avatar }) {
     if (changing.current) return;
     changing.current = true;
     setPending('profile');
@@ -277,7 +277,7 @@ function UserDetail({ id, staffAccount, viewerId, viewerCommunityId, isOwner, ac
     try {
       const image = avatar?.size ? await prepareAvatar(avatar) : undefined;
       const profile = {
-        name, university, publicContact, avatar: image, expectedProfileRevision: person.profileRevision,
+        name, university, bio, avatar: image, expectedProfileRevision: person.profileRevision,
       };
       if (!isOwner && !staffAccount && id === viewerCommunityId) {
         await communityApi('account/profile', profile, id);

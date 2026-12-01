@@ -1,7 +1,9 @@
 import { activityPhotos } from '../data/activity-photos.js';
 import { competitionItems } from '../data/competition.js';
+import { sharedBusinessPhotos } from './shared-business-photos.js';
 // Reuse verified local assets and captions; do not invent event dates.
-const siteActivityPhotos = activityPhotos.map(item => ({ ...item, category: 'activity', image: item.src, fullImage: item.src, aspectRatio: item.width / item.height }));
+const archiveActivities = [...new Map([...activityPhotos, ...sharedBusinessPhotos].map(photo => [photo.id, photo])).values()];
+const siteActivityPhotos = archiveActivities.map(item => ({ ...item, category: 'activity', image: item.src, fullImage: item.fullImage || item.src, aspectRatio: item.width / item.height }));
 
 export const historicalTimeMachineAlbums = [
   { eventId: 'history:kaiwu', category: 'competition', name: '开物·福州高校黑客松',

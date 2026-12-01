@@ -4,7 +4,7 @@ import { zh } from '@payloadcms/translations/languages/zh';
 import sharp from 'sharp';
 import { resolve } from 'node:path';
 import { playerIdentityLabels } from '../../src/community/account/identity.js';
-import { AVATAR_DATA_LIMIT } from '../../src/community/account/profile.js';
+import { AVATAR_DATA_LIMIT, PLAYER_BIO_MAX_LENGTH } from '../../src/community/account/profile.js';
 import { parseAccountAvatar } from '../../server/account-avatar.mjs';
 import { authenticateCommunity, isOperationsUser } from './community-session.mjs';
 import { operationsName } from './branding.mjs';
@@ -84,7 +84,8 @@ export default buildConfig({
           fields: [
             { name: 'name', type: 'text', maxLength: 40 },
             { name: 'university', type: 'text', maxLength: 100 },
-            { name: 'publicContact', type: 'text', maxLength: 200 },
+            { name: 'publicContact', type: 'text', maxLength: 200, admin: { hidden: true } },
+            { name: 'bio', label: '玩家简介', type: 'textarea', maxLength: PLAYER_BIO_MAX_LENGTH },
             {
               name: 'avatar',
               type: 'text',

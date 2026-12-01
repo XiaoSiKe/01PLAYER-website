@@ -71,10 +71,11 @@ export default function GuideEditor() {
   const group = rows[groupIndex];
   const articleIndex = group?.chapters.findIndex(article => article.id === selected) ?? -1;
   const article = group?.chapters[articleIndex];
+  const collections = [...new Set(rows.map(item => item.collection?.trim()).filter(Boolean))];
   function changeGroup(change) { setRows(current => current.map(item => item.id === group.id ? { ...item, ...change } : item)); }
   function changeArticle(change) { changeGroup({ chapters: group.chapters.map(item => item.id === article.id ? { ...item, ...change } : item) }); }
   function addGroup() {
-    const next = { id: makeId('reading-'), title: t('新目录'), chapters: [] };
+    const next = { id: makeId('reading-'), title: t('新目录'), chapters: [], ...(group?.collection ? { collection: group.collection } : {}) };
     setRows(current => [...current, next]); setSelected(next.id);
   }
   function addArticle() {
@@ -101,18 +102,23 @@ export default function GuideEditor() {
           <Action onClick={addGroup}><FiPlus aria-hidden="true" /> {t('添加目录')}</Action>
         </div>
         <div className="guide-directory-items">
-          {rows.map(item => <section key={item.id}>
-            <button type="button" className="guide-editor-group" aria-current={selected === item.id ? 'true' : undefined}
-              aria-expanded={group?.id === item.id} onClick={() => setSelected(item.id)}>
-              <FiFolder aria-hidden="true" /><span>{item.title || t('未命名目录')}</span><FiChevronRight aria-hidden="true" />
+          {rows.map((item, index) => {
+            const home = item.chapters.length === 1 && item.chapters[0].id === 'overview' ? item.chapters[0] : null;
+            return <section key={item.id}>
+            {item.collection && rows[index - 1]?.collection !== item.collection && <p className="guide-editor-collection">{item.collection}</p>}
+            <button type="button" className="guide-editor-group" aria-current={selected === (home?.id || item.id) ? (home ? 'page' : 'true') : undefined}
+              aria-expanded={home ? undefined : group?.id === item.id} onClick={() => setSelected(home?.id || item.id)}>
+              {home ? <FiFileText aria-hidden="true" /> : <FiFolder aria-hidden="true" />}
+              <span>{home?.title || item.title || t('未命名目录')}</span>{!home && <FiChevronRight aria-hidden="true" />}
             </button>
-            {group?.id === item.id && <div className="guide-directory-articles">
+            {!home && group?.id === item.id && <div className="guide-directory-articles">
               {item.chapters.map(entry => <button type="button" key={entry.id}
                 aria-current={selected === entry.id ? 'page' : undefined} onClick={() => setSelected(entry.id)}>
                 <FiFileText aria-hidden="true" /><span>{entry.title || t('未命名文章')}</span>
               </button>)}
             </div>}
-          </section>)}
+          </section>;
+          })}
         </div>
       </nav>
       <div className="guide-editor-content">
@@ -123,6 +129,10 @@ export default function GuideEditor() {
           </div>
           {!article ? <>
             <label className="op-field community-field">{t("目录标题")}<input value={group.title} onChange={e => changeGroup({ title: e.target.value })} /></label>
+            <label className="op-field community-field">{t('所属合集（选填）')}
+              <input list="guide-collections" maxLength={120} value={group.collection || ''} onChange={e => changeGroup({ collection: e.target.value })} />
+            </label>
+            <datalist id="guide-collections">{collections.map(title => <option key={title} value={title} />)}</datalist>
             <div className="op-line">
               <Action disabled={groupIndex === 0} onClick={() => setRows(move(rows, groupIndex, -1))}>{t("目录上移")}</Action>
               <Action disabled={groupIndex === rows.length - 1} onClick={() => setRows(move(rows, groupIndex, 1))}>{t("目录下移")}</Action>

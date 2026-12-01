@@ -9,7 +9,7 @@ const DRAW_DURATION = 1100;
 const LETTER_DELAY = 55;
 const WIPE_PAUSE = 80;
 
-export default function AccountTitle({ text, children, as: Heading = 'h1' }) {
+export default function AccountTitle({ text, children, as: Heading = 'h1', count, id }) {
   const clipId = useId();
   const outline = useRef(null);
   const letters = Array.from(text);
@@ -35,7 +35,7 @@ export default function AccountTitle({ text, children, as: Heading = 'h1' }) {
   }, [text]);
 
   return (
-    <Heading className="account-title" aria-label={text} style={{
+    <Heading id={id} tabIndex={id ? -1 : undefined} className="account-title" aria-label={count == null ? text : `${text} ${count}`} style={{
       '--account-title-font-size': `${FONT_SIZE}px`,
       '--account-title-width': `${width / FONT_SIZE}em`,
       '--account-title-draw-duration': `${DRAW_DURATION}ms`,
@@ -57,6 +57,7 @@ export default function AccountTitle({ text, children, as: Heading = 'h1' }) {
           {letters.map((letter, index) => <tspan key={index}>{letter}</tspan>)}
         </text>
       </svg>
+      {count != null && <span className="account-title-count" aria-hidden="true">{count}</span>}
     </Heading>
   );
 }

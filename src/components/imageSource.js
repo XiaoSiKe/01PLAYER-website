@@ -1,22 +1,41 @@
 import { siteAsset } from '../editorial/content.js';
 import assets from '../data/image-assets.json' with { type: 'json' };
 
-// Select by decoded pixels, not compressed bytes. Never ask a high-DPR phone
-// to decode a desktop image for a small avatar. QR sources are left untouched.
-export function imageSource(src, width, height = Infinity, dpr = 1.5, fit = 'contain') {
+const variantOriginals = new Map(Object.entries(assets).flatMap(([source, asset]) =>
+  asset.variants.map(variant => [variant.src, asset.canonicalSrc || source])));
+let publishedImages;
+let publishedOriginals = new Map();
+
+// Every display size points back to the same original, including old thumbnail
+// URLs and sizes created by the operations media library.
+export function imageOriginal(src) {
+  const images = globalThis.__clubContent?.images;
+  if (images !== publishedImages) {
+    publishedImages = images;
+    publishedOriginals = new Map(Object.entries(images || {}).flatMap(([source, asset]) =>
+      asset.variants.map(variant => [variant.src, source])));
+  }
   src = siteAsset(src);
+  src = publishedOriginals.get(src) || variantOriginals.get(src) || src;
+  return siteAsset(assets[src]?.canonicalSrc || src);
+}
+
+// Use enough pixels for the actual display and screen density. If the available
+// variants are too small, use the original instead of stretching a thumbnail.
+export function imageSource(src, width, height = Infinity, dpr = globalThis.devicePixelRatio || 1, fit = 'contain') {
+  src = imageOriginal(src);
   const asset = globalThis.__clubContent?.images?.[src] || assets[src];
   if (!asset) return src;
   const scale = fit === 'cover'
     ? Math.max(width / asset.width, height / asset.height)
     : Math.min(width / asset.width, height / asset.height);
   const edge = Math.max(asset.width, asset.height) * scale * dpr;
-  return (asset.variants.find(item => Math.max(item.width, item.height) >= edge)
-    || asset.variants.at(-1)).src;
+  if (edge >= Math.max(asset.width, asset.height)) return src;
+  return asset.variants.find(item => Math.max(item.width, item.height) >= edge)?.src || src;
 }
 
 export function imageDimensions(src) {
-  src = siteAsset(src);
+  src = imageOriginal(src);
   const asset = globalThis.__clubContent?.images?.[src] || assets[src];
   return asset ? { width: asset.width, height: asset.height } : {};
 }

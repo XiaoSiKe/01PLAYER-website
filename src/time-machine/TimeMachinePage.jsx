@@ -4,13 +4,12 @@ import SiteNavigation, { MENU_COLORS } from '../components/SiteNavigation';
 import StaggeredMenu from '../StaggeredMenu';
 import useMediaQuery from '../components/useMediaQuery';
 import SpecularButton from '../SpecularButton';
-import { imageDimensions, imageSource } from '../components/imageSource';
+import { imageDimensions, imageOriginal } from '../components/imageSource';
 import PhantomGallery from './PhantomGallery';
 import EventAlbumPhotoForm from './EventAlbums';
 import { communityApi } from '../community/api';
 import { AccountHeading } from '../community/account/AccountForms';
 import { useLanguage } from '../Language';
-import { siteAsset } from '../editorial/content';
 import { historicalPhotoId, historicalTimeMachineAlbums, timeMachinePhotos } from './photos';
 import { archiveCategories as categories, archiveModules, archivePhotoCategory, archivePhotoMatches, archiveAlbumMatches } from '../../server/archive-categories.mjs';
 import { eventCategories } from '../../server/event-categories.mjs';
@@ -152,12 +151,12 @@ export default function TimeMachinePage() {
       const edit = editsById.get(historicalPhotoId(item));
       const title = edit?.title ?? item.title;
       const originalSrc = item.fullImage || item.image;
-      const fullSrc = siteAsset(edit?.fullImage || originalSrc);
+      const fullSrc = imageOriginal(edit?.fullImage || originalSrc);
       const { width, height } = imageDimensions(fullSrc);
       const originalRatio = !edit || edit.fullImage === originalSrc ? item.fullAspectRatio || item.aspectRatio : undefined;
       return {
         title,
-        src: imageSource(fullSrc, 260),
+        src: fullSrc,
         fullSrc,
         aspectRatio: width && height ? width / height : originalRatio,
         year: (item.date || title).match(/(?:19|20)\d{2}(?!\d)/)?.[0] || '',

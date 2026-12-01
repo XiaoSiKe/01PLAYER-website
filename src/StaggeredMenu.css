@@ -593,12 +593,11 @@
 }
 .sm-header-actions { position: relative; }
 .sm-header-return { position: static; flex: none; }
-.staggered-menu-header .sm-header-return .site-nav-return { min-height: 36px; padding: 0 12px; font-size: 13px; }
 @media(min-width:761px) {
   .community-page .staggered-menu-header .sm-header-return .site-nav-return { min-width: 88px; min-height: 48px; padding-inline: 16px; font-size: 14px; }
 }
 @media(max-width:760px) {
-  .staggered-menu-header .sm-header-actions :is(.nav-control, .sm-toggle) {
+  .staggered-menu-header :is(.sm-header-actions, .sm-header-return) :is(.nav-control, .sm-toggle) {
     min-height: var(--mobile-header-control-height);
     font-size: var(--mobile-header-control-font);
   }

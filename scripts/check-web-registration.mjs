@@ -123,7 +123,8 @@ try {
   const headingRect=await ticketBox.getByRole('heading',{name:'报名成功',exact:true}).boundingBox();
   const sealRect=await ticketBox.locator('.registration-ticket-seal').boundingBox();
   assert.ok(Math.abs((headingRect.y+headingRect.height/2)-(sealRect.y+sealRect.height/2))<2 && sealRect.x+sealRect.width<=headingRect.x);
-  assert.equal(await page.locator('.registration-receipt-status > .discovery-detail-back').innerText(),'返回');
+  const receiptBack = page.locator('.registration-receipt-status').getByRole('link',{name:'返回',exact:true});
+  assert.equal(await receiptBack.count(), 1);
   assert.equal(await page.getByRole('link',{name:'详情',exact:true}).count(),0);
   const refreshRect=await page.getByRole('button',{name:'刷新状态',exact:true}).boundingBox();
   const backRect=await page.locator('.registration-receipt-status').getByRole('link',{name:'返回',exact:true}).boundingBox();
@@ -153,6 +154,12 @@ try {
       back:document.querySelector('.registration-receipt-status > .discovery-detail-back').getBoundingClientRect().toJSON(),
     }));
     assert.ok(save.x+save.width<=back.x && Math.abs(save.y+save.height/2-back.y-back.height/2)<2,'票根操作应同排，返回靠右 '+JSON.stringify({width,save,back,row}));
+    if (width <= 760) {
+      assert.equal(await receiptBack.innerText(), '');
+      assert.equal(await receiptBack.locator('svg[aria-hidden="true"]').count(), 1);
+      assert.equal(back.width, 44);
+      assert.equal(back.height, 44);
+    } else assert.equal(await receiptBack.innerText(), '返回');
     assert.ok(row.x+row.width<=width && await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   await page.goto(origin+'/players?event=web-direct');

@@ -7,13 +7,15 @@ import { Button, Field, Frame } from '../CommunityUi';
 import { AccountAccess } from './AccountAccess';
 import { AccountForm, PasswordField } from './AccountForm';
 import { accountLink, announceSessionChange, pageLocation } from './navigation';
-import { AVATAR_EDGE, prepareAvatar } from './profile';
+import { AVATAR_EDGE, PLAYER_BIO_MAX_LENGTH, prepareAvatar } from './profile';
 import useMediaQuery from '../../components/useMediaQuery';
+import useReturnControl from '../../components/useReturnControl';
 import { playerIdentityForAccount, playerIdentityLabels } from './identity';
 export { AccountHeading } from './AccountAccess';
 
 export function AccountReturn({ href }) {
-  return <Button href={href} className="account-switch"><FiArrowLeft aria-hidden="true" />返回</Button>;
+  const control = useReturnControl('返回');
+  return <Button href={href} {...control.surfaceProps} ariaLabel="返回" style={control.style} className="account-switch">{control.mobile ? control.content : <><FiArrowLeft aria-hidden="true" />返回</>}</Button>;
 }
 
 function AccountAvatar({ src }) {
@@ -75,7 +77,6 @@ export function LoginForm({ title, register, onModeChange, onSuccess, purpose, n
 export function PlayerSpace({ user, section, back, continuation, action, onContinue, notice, tab, onTabChange: showTab, children }) {
   const desktop = useMediaQuery('(min-width: 761px)');
   const shortcuts = useRef(null);
-  const heading = useRef(null);
   const previousTab = useRef(tab);
   const recordsOpen = tab === 'records';
   const showPlayerSystem = playerSystemAvailable();
@@ -84,7 +85,7 @@ export function PlayerSpace({ user, section, back, continuation, action, onConti
     if (previousTab.current === tab) return;
     previousTab.current = tab;
     window.scrollTo({ top: 0, behavior: 'instant' });
-    const target = recordsOpen ? shortcuts.current?.querySelector('button') : heading.current;
+    const target = recordsOpen ? shortcuts.current?.querySelector('button') : document.getElementById('player-space-page-title');
     target?.focus({ preventScroll: true });
   }, [tab]);
   return (
@@ -102,12 +103,20 @@ export function PlayerSpace({ user, section, back, continuation, action, onConti
               </p>
             </div>
           </div>
-          {user.publicContact && <p className="player-space-contact">联系方式：{user.publicContact}</p>}
+          {user.bio && <p className="player-space-bio">{user.bio}</p>}
           </div>
           <nav className="player-space-shortcuts" aria-label="玩家空间入口" ref={shortcuts}>
             {[['saved','我的收藏'],['liked','我的喜欢'],['profile','玩家资料'],['settings','账号设置']].map(([key,label]) =>
               <SpecularButton key={key} onClick={() => showTab(key)}>{label}</SpecularButton>)}
           </nav>
+          {!desktop && <div className="player-space-actions">
+            <div className="hero-entry">
+              <SpecularButton className="hero-button" href={accountLink('publish', pageLocation(), section)}>发布项目</SpecularButton>
+            </div>
+            <div className="hero-entry">
+              <SpecularButton className="hero-button" href={link('players')}>参与活动</SpecularButton>
+            </div>
+          </div>}
           {(continuation || action || showPlayerSystem || canReview) && (
             <div className="account-links">
               {continuation && <a href={continuation.href}>{continuation.label} <FiArrowRight aria-hidden="true" /></a>}
@@ -117,25 +126,16 @@ export function PlayerSpace({ user, section, back, continuation, action, onConti
                 </button>
               )}
               {showPlayerSystem && <a href="/player/">打开玩家系统 <FiArrowRight aria-hidden="true" /></a>}
+              {canReview && showPlayerSystem && <a href="/player/#operations">Shadow 运营后台 <FiArrowRight aria-hidden="true" /></a>}
               {canReview && <a href={accountLink('review', back, section)}>审核管理 <FiArrowRight aria-hidden="true" /></a>}
             </div>
           )}
         </Frame>
       </aside>}
       <div className="player-space-content">
-        <div className="player-space-toolbar">
-          <h2 ref={heading} tabIndex={-1}>{{records:'参与记录',profile:'玩家资料',settings:'账号设置',saved:'我的收藏',liked:'我的喜欢'}[tab]}</h2>
-          {recordsOpen && !desktop && (
-            <div className="player-space-actions">
-              <div className="hero-entry">
-                <SpecularButton className="hero-button" href={accountLink('publish', pageLocation(), section)}>发布项目</SpecularButton>
-              </div>
-              <div className="hero-entry">
-                <SpecularButton className="hero-button" href={link('players')}>参与活动</SpecularButton>
-              </div>
-            </div>
-          )}
-        </div>
+        {recordsOpen && <div className="player-space-toolbar">
+          <h2>参与记录</h2>
+        </div>}
         {notice && <p className="community-feedback" role="status">{notice}</p>}
         {children}
       </div>
@@ -149,11 +149,8 @@ export function PlayerProfileSettings({ user, back, section, mode = 'profile', n
   return (
     <div className="player-space-settings">
       {mode === 'profile' ? <EditProfile user={user} onSaved={onSaved} notice={notice} /> : <Frame as="section" className="player-space-card player-account-settings" radius={16} flush
-        aria-labelledby="player-account-settings-heading">
-        <div className="player-settings-heading">
-          <h3 id="player-account-settings-heading">账号设置</h3>
-        </div>
-        <h4 className="player-password-heading">修改密码</h4>
+        aria-labelledby="player-space-page-title">
+        <h2 className="player-password-heading">修改密码</h2>
         <ChangePassword user={user} back={back} section={section} />
         <div className="player-account-actions">
           <Button shineOnInteraction disabled={loggingOut} onClick={async () => {
@@ -221,13 +218,10 @@ function EditProfile({ user, onSaved, notice }) {
   const displayedAvatar = avatar ?? user.avatar;
   return (
     <Frame as="section" className="player-space-card player-profile-edit" radius={16} flush
-      aria-labelledby="player-profile-edit-heading">
-      <div className="player-settings-heading">
-        <h3 id="player-profile-edit-heading">头像与资料</h3>
-      </div>
+      aria-labelledby="player-space-page-title">
       <AccountForm shineOnInteraction submit="保存资料" pending="正在保存…" disabled={preparing}
-        onSubmit={async ({ name, university, publicContact }) => {
-          const result = await api('account/profile', { name, university, publicContact, avatar }, user.id);
+        onSubmit={async ({ name, university, bio }) => {
+          const result = await api('account/profile', { name, university, bio, avatar }, user.id);
           setAvatar(undefined);
           onSaved(result.user);
         }}>
@@ -255,8 +249,8 @@ function EditProfile({ user, onSaved, notice }) {
         {error && <p className="community-feedback" role="alert">{error}</p>}
         <Field label="昵称" name="name" defaultValue={user.name} required maxLength={40} autoComplete="nickname" />
         <Field label="大学（选填）" name="university" defaultValue={user.university || ''} maxLength={100} />
-        <Field label="联系方式（选填）" name="publicContact" defaultValue={user.publicContact || ''} maxLength={200} placeholder="微信、邮箱或其他联系渠道" />
-        <p className="community-muted">昵称、头像、大学和填写的联系方式会展示在公开玩家主页。</p>
+        <Field label="玩家简介（选填）" name="bio" multiline rows={3} defaultValue={user.bio || ''} maxLength={PLAYER_BIO_MAX_LENGTH} placeholder="用50字以内介绍自己" />
+        <p className="community-muted">昵称、头像、大学和玩家简介会展示在公开玩家主页。</p>
       </AccountForm>
       {notice && <p className="community-feedback" role="status">{notice}</p>}
     </Frame>

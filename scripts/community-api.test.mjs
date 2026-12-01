@@ -677,6 +677,20 @@ test('运营人员可以修改既有历史照片，保留原图并同步到公�
   const replacement = '/cms-api/media/file/history-replacement.webp';
   assert.equal((await api.staff(path, { imageUrl: replacement })).data.fullImage, replacement);
   assert.equal((await api.send('albums?historical=1')).data.historicalPhotos[0].image, replacement);
+  const sources = (await api.send('albums?view=photo-sources')).data;
+  assert.equal(sources[original.image], replacement);
+  assert.equal(sources[original.fullImage], replacement);
+  assert.ok(Object.values(sources).every(value => typeof value === 'string'));
+  const library = (await api.send('albums?view=photo-library')).data;
+  assert.equal(library.length, historicalArchivePhotos.length);
+  assert.equal(library.find(photo => photo.id === original.id).src, replacement);
+  for (const id of ['activity-07', 'activity-17', 'activity-18', 'activity-19', 'activity-20', 'activity-21', 'activity-22'])
+    assert.ok(library.some(photo => photo.id === 'history-photo-' + id), 'shared archive photo ' + id);
+  assert.ok(library.every(photo => Object.keys(photo).every(key => ['id', 'src', 'title', 'width', 'height', 'variants'].includes(key))));
+  await api.restart();
+  assert.deepEqual((await api.send('albums?view=photo-sources')).data, sources);
+  assert.equal((await api.staff(path + '/remove', {})).status, 200);
+  assert.deepEqual((await api.send('albums?view=photo-sources')).data, {});
 });
 
 test('草稿与归档活动对新报名不可见，活动结束瞬间关闭报名入口并保留原回执', async t => {
@@ -891,7 +905,7 @@ test('运营查询账号按真实状态分页和搜索，旧字段可缺省，�
   const legacy = (await api.staff('staff/users/demo-player')).data;
   assert.deepEqual(Object.keys(legacy).sort(), [
     'id','name','email','role','status','createdAt','lastLoginAt','disabledAt','activeSessions','projectCount','registrationCount','accountHistory','accountRevision','university','likedCount','savedCount',
-    'publicContact','profileRevision','identity',
+    'bio','profileRevision','identity',
   ].sort());
   assert.equal(legacy.createdAt, null);
   assert.equal(legacy.status, 'active');
@@ -915,11 +929,12 @@ test('头号玩家可编辑公开玩家资料，重复保存幂等且旧版本�
   const headers = { 'x-community-request': '1', cookie: player.cookie };
   const { data: original } = await api.staff(path);
   const profile = {
-    name: '运营更新的昵称', university: '福州大学', publicContact: 'new@example.test',
+    name: '运营更新的昵称', university: '福州大学', bio: 'new@example.test',
     expectedProfileRevision: original.profileRevision,
   };
   assert.equal((await api.staff(path + '/profile', profile, 'operator')).status, 403);
   assert.equal((await api.send(path + '/profile', profile, headers)).status, 403);
+  assert.equal((await api.staff(path + '/profile', { ...profile, bio: '字'.repeat(51) }, 'owner')).status, 400);
   const saved = await api.staff(path + '/profile', profile, 'owner');
   assert.equal(saved.status, 200);
   assert.equal(saved.data.name, profile.name);
@@ -930,7 +945,7 @@ test('头号玩家可编辑公开玩家资料，重复保存幂等且旧版本�
   assert.deepEqual((await api.staff(path + '/profile', profile, 'owner')).data, saved.data);
   const session = (await api.send('session', undefined, headers)).data.user;
   assert.equal(session.university, profile.university);
-  assert.equal(session.publicContact, profile.publicContact);
+  assert.equal(session.bio, profile.bio);
   assert.equal(session.email, playerLogin.email);
   await api.send('account/profile', { name: '玩家自己的昵称', university: profile.university }, headers);
   const stale = await api.staff(path + '/profile', { ...profile, expectedProfileRevision: saved.data.profileRevision }, 'owner');
@@ -1436,15 +1451,15 @@ test('公开主页展示昵称头像和大学，不披露账号与报名资料',
  const {client}=await fixture(t),visitor=client(),player=client(),admin=client();
  const user=(await player('login',playerLogin)).user;await admin('login',adminLogin);
  const pending=await player('projects',{...submission,name:'尚未公开的作品',description:'私人审核中的正文。'});
- await player('account/profile',{name:'公开主页玩家',university:'公开主页大学',publicContact:'微信：公开联系号'});
+ await player('account/profile',{name:'公开主页玩家',university:'公开主页大学',bio:'喜欢学习、分享和动手实践。'});
  await player('events/weekend-lab/registrations',{name:'报名姓名',phone:'13898765432',wechat:'private_wechat',answers:{},idempotencyKey:'profile-private-registration-key'});
  const team=await player('recruitments',{eventId:'ai-build-sprint',projectId:pending.id,title:'寻找伙伴',description:'一起完成实用项目',recruitment});
  let profile=await visitor('profiles/'+user.id);
- assert.deepEqual(Object.keys(profile).sort(),['avatar','id','name','projects','publicContact','recruitments','university']);
+ assert.deepEqual(Object.keys(profile).sort(),['avatar','bio','id','name','projects','recruitments','university']);
  assert.equal(profile.name,'公开主页玩家');assert.ok(!profile.projects.some(project=>project.id===pending.id));
  assert.ok(profile.recruitments.some(row=>row.id===team.id));
  const serialized=JSON.stringify(profile);for(const value of [playerLogin.email,'13898765432','private_wechat','私人审核中的正文。'])assert.ok(!serialized.includes(value));
- assert.equal(profile.university,'公开主页大学');assert.equal(profile.publicContact,'微信：公开联系号');assert.equal(profile.avatar,'');assert.ok(!Object.hasOwn(profile,'registrations'));
+ assert.equal(profile.university,'公开主页大学');assert.equal(profile.bio,'喜欢学习、分享和动手实践。');assert.equal(profile.avatar,'');assert.ok(!Object.hasOwn(profile,'registrations'));
  await admin('review/'+pending.id,{status:'approved'});profile=await visitor('profiles/'+user.id);
  assert.ok(profile.projects.some(project=>project.id===pending.id));
  const newcomer=client();const newUser=(await newcomer('register',{email:'no-public-profile@example.test',password:'Safe-Test-12345',name:'未公开玩家'})).user;
@@ -1519,15 +1534,36 @@ test('投稿和修改必须有封面与横幅，项目链接可留空',async t=>
 });
 
 
-test('选填公开联系方式可保存、沿用和清空，不从报名资料自动填入',async t=>{
+test('玩家简介自行填写，最多50字，可沿用或清空',async t=>{
  const {client}=await fixture(t),player=client(),visitor=client();const {user}=await player('login',playerLogin);
- assert.equal((await visitor('profiles/'+user.id)).publicContact,'');
- let saved=await player('account/profile',{name:user.name,university:'测试大学',publicContact:'  微信：contact_demo  '});
- assert.equal(saved.user.publicContact,'微信：contact_demo');
- assert.equal((await visitor('profiles/'+user.id)).publicContact,'微信：contact_demo');
- saved=await player('account/profile',{name:user.name,university:'测试大学'});assert.equal(saved.user.publicContact,'微信：contact_demo');
- await player('account/profile',{name:user.name,publicContact:'字'.repeat(201)},400);
- await player('account/profile',{name:user.name,publicContact:123},400);
- saved=await player('account/profile',{name:user.name,university:'测试大学',publicContact:''});
- assert.equal(saved.user.publicContact,undefined);assert.equal((await visitor('profiles/'+user.id)).publicContact,'');
+ assert.equal((await visitor('profiles/'+user.id)).bio,'');
+ let saved=await player('account/profile',{name:user.name,university:'测试大学',bio:'  喜欢把想法做成作品。  '});
+ assert.equal(saved.user.bio,'喜欢把想法做成作品。');
+ assert.equal((await visitor('profiles/'+user.id)).bio,'喜欢把想法做成作品。');
+ saved=await player('account/profile',{name:user.name,university:'测试大学'});assert.equal(saved.user.bio,'喜欢把想法做成作品。');
+ saved=await player('account/profile',{name:user.name,bio:'字'.repeat(50)});
+ assert.equal(saved.user.bio.length,50);
+ await player('account/profile',{name:user.name,bio:'字'.repeat(51)},400);
+ await player('account/profile',{name:user.name,bio:123},400);
+ saved=await player('account/profile',{name:user.name,university:'测试大学',bio:''});
+ assert.equal(saved.user.bio,undefined);assert.equal((await visitor('profiles/'+user.id)).bio,'');
+});
+
+test('旧联系方式保留在原数据中，不自动成为简介或继续公开，简介重启后仍可读取', async t => {
+ const api=await businessFixture(t);
+ const state=JSON.parse(readFileSync(api.dataFile,'utf8'));
+ state.users.find(user=>user.id==='demo-player').publicContact='legacy-contact@example.test';
+ writeFileSync(api.dataFile,JSON.stringify(state));
+ await api.restart();
+ const signed=await api.send('login',playerLogin,{'x-community-request':'1'});
+ assert.equal(signed.data.user.bio,undefined);
+ assert.equal(Object.hasOwn(signed.data.user,'publicContact'),false);
+ const profile=(await api.send('profiles/demo-player')).data;
+ assert.equal(profile.bio,'');assert.equal(Object.hasOwn(profile,'publicContact'),false);
+ const saved=await api.send('account/profile',{name:signed.data.user.name,bio:'这是我自己填写的简介。'},{'x-community-request':'1',cookie:signed.cookie});
+ assert.equal(saved.status,200);
+ const updated=JSON.parse(readFileSync(api.dataFile,'utf8')).users.find(user=>user.id==='demo-player');
+ assert.equal(updated.publicContact,'legacy-contact@example.test');assert.equal(updated.bio,'这是我自己填写的简介。');
+ await api.restart();
+ assert.equal((await api.send('profiles/demo-player')).data.bio,'这是我自己填写的简介。');
 });

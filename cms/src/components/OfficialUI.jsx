@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { useTheme as useAdminTheme } from '@payloadcms/ui';
 import { ThemeContext, ThemeSwitch } from '../../../src/ThemeControl';
 import { DeskLanguageProvider, useDeskLanguage } from './DeskLanguage';
+import useReturnControl from '../../../src/components/useReturnControl';
 import '../app/(payload)/official-controls.scss';
 
 const storageKey = '01ai-theme';
@@ -81,6 +82,7 @@ export function DeskTitle({ title, id, heading: Heading = 'h1', children }) {
 }
 export function DeskBack(props) {
   const { t } = useDeskLanguage();
-  return <Action {...props} className="op-back">{t('返回')}</Action>;
+  const control = useReturnControl(t('返回'));
+  return <Action {...props} aria-label={t('返回')} style={control.mobile ? { ...props.style, ...control.style } : props.style} className="op-back">{control.content}</Action>;
 }
 export { ThemeSwitch };

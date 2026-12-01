@@ -8,7 +8,7 @@ const startGroup = {
   title: '开始阅读',
   chapters: [
     { ...introMetadata, id: 'overview', title: '攻略首页',
-      body: '一本面向大学生的学习、生活与 AI 实践指南。\n\n[浏览章节目录](/earth#reading)' },
+      body: '一本面向大学生的学习、生活与 AI 实践指南。' },
     { ...introMetadata, id: 'skill', title: '安装 Skill',
       body: [
         '在支持 Agent Skills 的 AI 助手里，带着一个课程问题、学习卡点或小项目开始。',
@@ -44,6 +44,7 @@ export function validateGuide(content) {
     for (const group of rows) {
       if (!group || typeof group !== 'object') throw Error('目录格式无效。');
       id(group.id, true); text(group.title, 120, '目录标题', true);
+      if (group.collection !== undefined) text(group.collection, 120, '所属合集');
       if (!Array.isArray(group.chapters)) throw Error('文章列表格式无效。');
       for (const article of group.chapters) {
         if (!article || typeof article !== 'object') throw Error('文章格式无效。');
@@ -80,7 +81,9 @@ export function readGuideGroups(content) {
 export function guideContent(content) {
   const rows = readGuideGroups(content);
   return {
-    groups: rows.map(({ id, title, chapters }) => ({ id, title, chapters: chapters.map(({ id, title }) => ({ id, title })) })),
+    groups: rows.map(({ id, title, collection, chapters }) => ({ id, title,
+      ...(collection?.trim() ? { collection: collection.trim() } : {}),
+      chapters: chapters.map(({ id, title }) => ({ id, title })) })),
     articles: Object.fromEntries(rows.flatMap(group => group.chapters.map(({ id, title, body, author, university, uploadedAt }) =>
       [id, { title, body, author, university, uploadedAt }]))),
   };

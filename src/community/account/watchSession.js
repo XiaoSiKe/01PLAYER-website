@@ -20,7 +20,7 @@ export function watchSession(user, protectedView, onChange) {
     lastRead = Date.now();
     try {
       const session = await communityApi('session');
-      if (alive && ['id', 'role', 'identity', 'name', 'email', 'university', 'publicContact', 'avatar'].some((key) => user?.[key] !== session.user?.[key])) {
+      if (alive && ['id', 'role', 'identity', 'name', 'email', 'university', 'bio', 'avatar'].some((key) => user?.[key] !== session.user?.[key])) {
         alive = false;
         onChange(session);
       }

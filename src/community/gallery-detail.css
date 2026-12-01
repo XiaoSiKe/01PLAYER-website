@@ -102,7 +102,7 @@
   line-height: 1.5;
 }
 
-.gallery-demo-link, .discovery-detail :is(.detail-action-link, .detail-share-button), .recruitment-detail-actions .detail-share-button {
+.gallery-demo-link, .discovery-detail :is(.detail-action-link, .detail-share-button) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -114,7 +114,7 @@
   font-weight: 550;
   white-space: nowrap;
 }
-.discovery-detail .detail-share-button, .recruitment-detail-actions .detail-share-button {
+.discovery-detail .detail-share-button {
   color: var(--site-ink);
   background: transparent;
   font-family: inherit;
@@ -291,7 +291,7 @@
 }
 
 .community-form > .community-page-return { margin-bottom: 0; }
-.public-player-contact, .player-space-contact { overflow-wrap: anywhere; white-space: pre-wrap; }
+.public-player-bio, .player-space-bio { overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 760px) {
   .recruitment-detail-heading h1 { margin-block: 4px 8px; }
   .recruitment-detail-meta { margin-block: 6px 12px; }
@@ -307,6 +307,14 @@
     padding-block: 0;
     line-height: 1;
     border-radius: 18px;
+  }
+  .community-page .staggered-menu-header .recruitment-detail-actions > .gallery-demo-link {
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+    padding-inline: 10px;
+    font-size: 14px;
+    border-radius: 16px;
   }
   .discovery-detail:is(.discovery-detail--event, .discovery-detail--project) .detail-section-actions { width: 100%; margin-inline-start: auto; justify-content: flex-end; }
   .event-participation-actions:has(.event-registration-closed) { flex-direction: column; align-items: stretch; }

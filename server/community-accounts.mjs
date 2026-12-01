@@ -1,17 +1,19 @@
 import { createHash } from 'node:crypto';
+import { readFileSync, statSync } from 'node:fs';
 import { fail, positiveInteger, text } from './community-input.mjs';
 import { parseAccountAvatar } from './account-avatar.mjs';
 import { projectReactionsByUser, projectsByOwner, rowsById } from './community-indexes.mjs';
 import { pageBounds } from './community-registrations.mjs';
 import { isPublished } from './event-state.mjs';
 import { playerIdentityForAccount, playerIdentityLabels } from '../src/community/account/identity.js';
+import { PLAYER_BIO_MAX_LENGTH } from '../src/community/account/profile.js';
 
 export function updateAccountProfile(user, body) {
   const profile = {
     ...user,
     name: text(body.name, '昵称', 40),
     university: text(body.university ?? '', '大学', 100, false),
-    publicContact: text(body.publicContact ?? user.publicContact ?? '', '联系方式', 200, false),
+    bio: text(body.bio ?? user.bio ?? '', '玩家简介', PLAYER_BIO_MAX_LENGTH, false),
   };
   if (body.avatar === '') {
     delete profile.avatar;
@@ -23,6 +25,22 @@ export function updateAccountProfile(user, body) {
 
 export function accountStatus(user) {
   return user.status == null || user.status === 'active' ? 'active' : 'disabled';
+}
+
+// Other processes can publish a new identity snapshot while an authorized job is running.
+export function createAccountRevisionReader(dataFile) {
+  let version, revisions;
+  return function activeAccountRevision(id) {
+    const { dev, ino, ctimeNs, mtimeNs, size } = statSync(dataFile, { bigint: true });
+    const current = [dev, ino, ctimeNs, mtimeNs, size].join('/');
+    if (current !== version) {
+      const { users } = JSON.parse(readFileSync(dataFile, 'utf8'));
+      revisions = new Map(users.filter(user => accountStatus(user) === 'active')
+        .map(user => [user.id, user.accountRevision ?? 0]));
+      version = current;
+    }
+    return revisions.get(id);
+  };
 }
 
 function sessionCounts(db) {
@@ -80,7 +98,7 @@ function accountDetail(db, user, registrations) {
   return {
     ...accountRow(user, sessionCounts(db)),
     university: user.university || '',
-    publicContact: user.publicContact || '',
+    bio: user.bio || '',
     ...(user.avatar && { avatar: 'data:image/jpeg;base64,' + user.avatar.data }),
     profileRevision: profileRevision(user),
     accountRevision: user.accountRevision ?? 0,
@@ -136,7 +154,7 @@ export function advanceAccountRevision(user) {
 
 function profileRevision(user) {
   return createHash('sha256').update(JSON.stringify([
-    user.name, user.university || '', user.publicContact || '', user.avatar?.version || '',
+    user.name, user.university || '', user.bio || '', user.avatar?.version || '',
   ])).digest('hex');
 }
 

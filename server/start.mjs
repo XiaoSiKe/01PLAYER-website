@@ -1,5 +1,4 @@
-import { serveEditorial } from './editorial-snapshot.mjs';
-import { serveEarthGuide } from './earth-guide.mjs';
+import { serveSiteContent } from './site-content.mjs';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
@@ -17,7 +16,7 @@ const server = createServer({
   connectionsCheckingInterval: 5000,
   keepAliveTimeout: 5000,
   maxHeaderSize: 16384,
-}, (req,res)=>serveEarthGuide(req,res,()=>serveEditorial(req,res,()=>api(req,res,()=>{
+}, (req,res)=>serveSiteContent(req,res,()=>api(req,res,()=>{
   let pathname; try { pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname); } catch { res.writeHead(400); return res.end(); }
   const pagePath = pathname === '/' || pageFromPath(pathname) ? '/index.html' : pathname;
   const file = resolve(root, `.${pagePath}`);
@@ -39,7 +38,7 @@ const server = createServer({
   res.setHeader('Content-Length', statSync(selected).size);
   if (req.method==='HEAD') return res.end();
   createReadStream(selected).pipe(res);
-}))));
+})));
 server.maxConnections = 1024;
 server.maxRequestsPerSocket = 1000;
 function shutdown() {

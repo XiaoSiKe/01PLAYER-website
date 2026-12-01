@@ -1,3 +1,4 @@
+import { sharedBusinessPhotos } from '../time-machine/shared-business-photos.js';
 import { siteRows } from '../editorial/content.js';
 // Newly featured photos come first, in the order supplied by the user.
 // User-supplied captions: title is displayed first; organization follows below
@@ -35,4 +36,4 @@ export const activityPhotos = siteRows('activityPhotos', [
     organization: '零一沙龙｜福州大学社团巡礼', title: '记二零二六社团巡礼纳新：技术进步，如何成为每个人从零到一的机会？' },
   { id: 'activity-12', src: '/images/activity-photos/activity-12.jpg', width: 960, height: 960, alt: '活动展位的电脑演示与交流现场拼图',
     organization: '零一沙龙｜福州大学社团巡礼', title: '记二零二六社团巡礼纳新：技术进步，如何成为每个人从零到一的机会？' }
-]);
+].map(photo => sharedBusinessPhotos.find(shared => shared.id === photo.id) || photo).concat(sharedBusinessPhotos.filter(photo => photo.id !== 'activity-07')));

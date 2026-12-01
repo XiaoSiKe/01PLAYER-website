@@ -1,0 +1,31 @@
+.folder-root.ecosystem-folder { --folder-ground: #000000b3; --folder-ground-soft: #00000080; }
+.folder-root.ecosystem-folder[data-variant='solid'] .folder-back-fill {
+  background: radial-gradient(ellipse at 20% 0%, #ffffff0d, transparent 62%), linear-gradient(150deg, #202023, #0b0b0d 75%);
+}
+.folder-root.ecosystem-folder[data-variant='solid'] .folder-face-outer {
+  background:
+    radial-gradient(ellipse at 8% 0%, #ffffff10, transparent 56%),
+    linear-gradient(125deg, #ffffff03 14%, #ffffff09 27%, transparent 42%),
+    linear-gradient(155deg, #1a1a1e 0%, #101013 38%, #070709 76%, #101013 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff66,
+    inset 1px 0 0 #ffffff26,
+    inset -1px 0 0 #ffffff0d,
+    inset 0 -2px 1px #000000e6,
+    0 1px 0 #070709,
+    0 3px 0 #151518,
+    0 4px 0 #ffffff14,
+    0 5px 0 #030304,
+    2px 10px 8px #000000b3,
+    4px 18px 24px #00000066;
+}
+.folder-root.ecosystem-folder[data-variant='solid'] .folder-face-outer::before {
+  position: absolute; inset: 0; border-radius: inherit; content: ''; pointer-events: none;
+  background: linear-gradient(112deg, transparent 36%, #ffffff05 48%, #ffffff0a 49%, transparent 63%);
+}
+.folder-root.ecosystem-folder .folder-focus { stroke: #ffffff30; stroke-width: 1; }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .folder-root.ecosystem-folder[data-variant="solid"] .folder-face-outer { background: #101013; box-shadow: inset 0 0 0 1px #ffffff66, 0 4px 0 #030304; }
+  .folder-root.ecosystem-folder[data-variant="solid"] .folder-face-outer::before { display: none; }
+}

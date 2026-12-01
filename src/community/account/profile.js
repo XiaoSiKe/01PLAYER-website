@@ -1,5 +1,6 @@
 export const AVATAR_EDGE = 160;
 export const AVATAR_DATA_LIMIT = 30_000;
+export const PLAYER_BIO_MAX_LENGTH = 50;
 
 export async function prepareAvatar(file) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))

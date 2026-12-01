@@ -61,6 +61,18 @@ export const businesses = siteRows('businesses', [
     members: physicsosBusinessMembers,
     membersExample: false,
   },
+  {
+    id: 'architecture-atlas',
+    cutout: true,
+    src: '/images/business-architecture-atlas.png',
+    alt: '零一·建筑图谱 Logo',
+    title: '零一·建筑图谱',
+    imageScale: 0.96,
+    subtitle: '以玩家的方式，探索建筑。',
+    href: '/architecture-atlas.html',
+    members: [],
+    membersExample: false,
+  },
 ]).map(business => ({
   ...business,
   members: (business.members || []).map(member => ({

@@ -48,7 +48,7 @@ export default function ImageLightbox({ item, opener, onClose, visualCaption }) 
       <figure className="image-lightbox__figure">
         <div className="image-lightbox__media" aria-busy={!ready && !failed}>
           {!ready && <ResponsiveImage className="image-lightbox__preview" src={item.image || item.src} alt="" aria-hidden="true" eager />}
-          <ResponsiveImage className={`image-lightbox__full${ready ? ' is-ready' : ''}`} src={item.fullImage || item.image || item.src} eager
+          <ResponsiveImage className={`image-lightbox__full${ready ? ' is-ready' : ''}`} src={item.fullImage || item.image || item.src} eager original
             alt={t(item.title || item.alt || '')} decoding="async" onLoad={() => setReady(true)} onError={() => setFailed(true)} />
           {!ready && !failed && <div className="image-lightbox__loading"><UniqueLoading /></div>}
         </div>
