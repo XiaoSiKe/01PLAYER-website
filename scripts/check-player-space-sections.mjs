@@ -47,20 +47,27 @@ try {
       const boxes = await modules.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x:r.x,y:r.y,width:r.width }; }));
       assert.equal(boxes[0].y, boxes[1].y);
       assert.ok(boxes[2].y > boxes[0].y && Math.abs(boxes[2].width - (boxes[1].x + boxes[1].width - boxes[0].x)) < 1);
-      const profile = sidebar.locator('.account-identity'), shortcuts = sidebar.locator('.player-space-shortcuts');
-      const left = await profile.boundingBox(), right = await shortcuts.boundingBox();
+      const profile = sidebar.locator('.account-identity');
+      const left = await profile.boundingBox(), right = await sidebar.locator('.player-space-bio').boundingBox();
       assert.ok(left.x + left.width <= right.x);
+      assert.ok(Math.abs(left.y - right.y) < 1);
       assert.equal(await profile.evaluate(el => getComputedStyle(el).textAlign), 'left');
-      const buttons = await shortcuts.getByRole('button').evaluateAll(nodes => nodes.map(node => {
-        const { x, y } = node.getBoundingClientRect();
-        return { x, y };
+      const buttons = await sidebar.locator('.player-space-shortcuts button, .player-space-actions a').evaluateAll(nodes => nodes.map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x, y, width, height };
       }));
-      assert.equal(buttons[0].y, buttons[1].y);
-      assert.equal(buttons[2].y, buttons[3].y);
-      assert.ok(buttons[0].x < buttons[1].x && buttons[0].y < buttons[2].y);
+      assert.equal(buttons.length, 6);
+      for (let row = 0; row < 3; row++) {
+        const first = buttons[row * 2], second = buttons[row * 2 + 1];
+        assert.equal(first.y, second.y);
+        assert.ok(first.x < second.x);
+        assert.equal(first.x, buttons[0].x);
+        assert.equal(second.x, buttons[1].x);
+        if (row) assert.ok(first.y > buttons[(row - 1) * 2].y);
+      }
       const identity = await sidebar.locator('.player-space-identity').boundingBox();
-      assert.ok(Math.abs(right.y - identity.y) < 1 && Math.abs(right.height - identity.height) < 1);
-      assert.ok(await shortcuts.getByRole('button').evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().height >= 56)));
+      assert.ok(buttons[0].y >= identity.y + identity.height);
+      assert.ok(buttons.every(button => button.height >= 44 && Math.abs(button.height - buttons[0].height) < 1 && Math.abs(button.width - buttons[0].width) < 1));
       assert.equal(await page.locator('.player-space-toolbar h2').evaluate(el => getComputedStyle(el).fontSize), '22px');
       assert.equal(await page.locator('.player-record-group h3').first().evaluate(el => getComputedStyle(el).fontSize), '18px');
       assert.equal(await page.locator('.player-record-group h4').first().evaluate(el => getComputedStyle(el).fontSize), '15px');

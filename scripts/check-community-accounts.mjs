@@ -244,7 +244,10 @@ try {
   const registration = await signup.json();
   await page.reload();
   await heading('玩家空间').waitFor();
-  await page.getByText('报名成功', { exact: true }).waitFor();
+  const registrationStatus = page.getByRole('region', { name: '我的报名', exact: true }).locator('.player-record-registration-success');
+  await registrationStatus.waitFor({ state: 'attached' });
+  assert.equal(await registrationStatus.textContent(), '报名成功');
+  assert.equal(await registrationStatus.isVisible(), false);
   assert.equal(await page.getByText('报名编号：' + registration.id, { exact: true }).isVisible(),false);
   const archive = await fetch(base + '/api/community/staff/events/' + eventId + '/archive', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-01-Staff-Secret': testBridge }, body: '{}',
@@ -252,7 +255,11 @@ try {
   assert.equal(archive.status, 200);
   await page.reload();
   await page.getByText('历史活动', { exact: true }).waitFor();
-  await page.getByText('报名成功', { exact: true }).waitFor();
+  assert.equal(await registrationStatus.isVisible(), false);
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await registrationStatus.waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await registrationStatus.waitFor({ state: 'hidden' });
   const archivedReceipt=page.getByRole('link', {name:'历史活动'});
   assert.equal(await archivedReceipt.count(),1);
   assert.equal(new URL(await archivedReceipt.getAttribute('href'),base).searchParams.get('receipt'),registration.id);
