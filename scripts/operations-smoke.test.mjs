@@ -81,7 +81,7 @@ test('部署冒烟及只读运维命令识别静态首页回落', async t => {
   function json(value, status = 200) { return [status, 'application/json', JSON.stringify(value)]; }
   const routes = new Map([
     ['/', [200, 'text/html', homepage]], ['/version.json', json({commit})],
-    ['/api/community/health', json({service: '01player-community', status: 'ok', demo: false})],
+    ['/api/community/health', json({service: '01player-community', status: 'ok', demo: false, revision: commit})],
     ['/api/community/events', json([])], ['/site-content/manifest.json', json({})],
     ['/admin', [307, 'text/plain', '', '/admin/login']], ['/admin/login', [200, 'text/html', login]],
     [js, [200, 'text/javascript', 'console.log("ready");']], [css, [200, 'text/css', 'body{}']],
@@ -101,6 +101,13 @@ test('部署冒烟及只读运维命令识别静态首页回落', async t => {
   const check = () => checkOperationsSite(origin, {expectedCommit: commit, requireProduction: true});
   await check();
   assert.deepEqual(requested.toSorted(), [...routes.keys()].filter(path => path !== '/game.html').sort());
+  await t.test('静态版本正确但后台仍为旧提交时拒绝通过', async () => {
+    const original = routes.get('/api/community/health');
+    try {
+      routes.set('/api/community/health', json({service:'01player-community',status:'ok',demo:false,revision:'b'.repeat(40)}));
+      await assert.rejects(check, /业务运行时提交号/);
+    } finally { routes.set('/api/community/health', original); }
+  });
   await t.test('本地快照可用于预览，正式验收需要实际提交', async () => {
     const original = routes.get('/version.json');
     try {

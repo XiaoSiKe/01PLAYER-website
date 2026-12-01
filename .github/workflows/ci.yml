@@ -74,9 +74,12 @@ jobs:
           GUIDE_BROWSER: '1'
           EVENT_ENTRY_BROWSER: '1'
 
+  package:
+    uses: ./.github/workflows/runtime.yml
+
   publish:
     name: Publish only after all checks and explicit enablement
-    needs: [build, operations]
+    needs: [build, operations, package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLUB_AUTO_DEPLOY == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -88,13 +91,15 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Trigger Flow and verify the production revision
+        id: publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLUB_AUTO_DEPLOY == '1'
         run: node scripts/trigger-flow.mjs
         env:
           CLUB_AUTO_DEPLOY: ${{ vars.CLUB_AUTO_DEPLOY }}
           CLUB_FLOW_WEBHOOK_URL: ${{ secrets.CLUB_FLOW_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Verify the live registration service and operations console
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLUB_AUTO_DEPLOY == '1' && vars.CLUB_REQUIRE_BUSINESS == '1'
+        if: steps.publish.outputs.deployed == 'true'
         run: node deploy/operations/smoke.mjs https://club.01aiedu.com "$GITHUB_SHA"
         env:
           REQUIRE_PRODUCTION: '1'

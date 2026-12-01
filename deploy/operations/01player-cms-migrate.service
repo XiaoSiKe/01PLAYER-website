@@ -13,7 +13,7 @@ Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 Environment=PATH=/opt/node-v24.22.3/bin:/usr/bin:/bin
 EnvironmentFile=/etc/01player-runtime/bridge.env
 EnvironmentFile=/etc/01player-runtime/cms.env
-ExecStart=/opt/node-v24.22.3/bin/npm run migrate
+ExecStart=/opt/node-v24.22.3/bin/node node_modules/payload/bin.js migrate
 TimeoutStartSec=300
 UMask=0027
 NoNewPrivileges=yes

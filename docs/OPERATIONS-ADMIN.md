@@ -25,18 +25,13 @@
 
 **禁止在生产 ECS 执行依赖安装、官网构建或 CMS 构建。** 生产机只接收已经验证的制品，执行校验、配套备份、迁移、切换和冒烟。
 
-默认使用 GitHub Actions 的 `Package operations runtime` 工作流。PR 和 main 推送会在独立的 Ubuntu 22.04 x64 构建机运行，也可手动选择已提交分支执行。它复用 `deploy/operations/build-runtime.sh`：按锁文件安装依赖，构建同一提交的官网和 CMS，以临时数据库演练迁移，再调用现有暂存脚本检查模块、迁移和静态清单。制品不包含构建数据库或构建凭据。
+日常发布已接入 main 自动链路，流程见[日常发布](OPERATIONS.md#2-日常发布)。GitHub 的 `Website checks` 调用复用的 `Package operations runtime` 工作流；独立 Ubuntu 22.04 x64 构建机会验证完整归档，三个检查任务成功后由云效独立构建机生成并推送正式制品。两处复用 `deploy/operations/build-runtime.sh`，按锁文件构建官网与 CMS、演练临时数据库迁移并校验模块和静态清单。
 
-从对应 main 提交的 Actions 下载 `operations-runtime-<完整提交号>`，解包其中的 GitHub artifact 后，在归档所在目录执行 `sha256sum -c 01player-runtime-<完整提交号>.tgz.sha256`，确认通过再通过可信渠道上传生产机。该制品保留一天，服务器上的正式发布版本和配套备份继续按下文管理。
+完整归档中的 `static-release.tgz` 是 CI 生成的静态成品，运行时不重复携带第二份静态目录。可信接收器验证它并展开为同版本 `dist/`，生产机不做代码编译或依赖安装。归档不包含构建数据库、生产数据或构建凭据。GitHub artifact 保留一天作为检查记录，正式运行时保留最近五个自动发布成功版本，并额外保护 current、previous 及历史人工版本；配套业务快照不自动删除。
 
-手动构建也必须在独立 Linux x64 构建机使用 `bash deploy/operations/build-runtime.sh /绝对路径/新的制品目录`。脚本检测到 `/etc/01player-runtime` 或 `/etc/01PLAYER` 时立即拒绝构建。
+手动构建只允许在独立 Linux x64 构建机使用 `bash deploy/operations/build-runtime.sh /绝对路径/新的制品目录`。Node 与 `cms/.nvmrc` 一致，当前为 24.22.3；GNU/Linux 原生依赖需兼容目标 Ubuntu 22.04 的 glibc 2.35。脚本检测到 `/etc/01player-runtime` 或 `/etc/01PLAYER` 时拒绝运行。构建时使用临时 `CLUB_CMS_DATA` 与一次性构建凭据，生产配置仅在运行时加载。
 
-1. 从同一已提交版本在与目标机器同架构、同 libc 的 Linux 构建机安装与 CMS 锁定版本一致的 Node 24.22.3，并按 [Node 官方 SHA-256 清单](https://nodejs.org/dist/v24.22.3/SHASUMS256.txt) 核验对应架构的归档。在这个环境安装 CMS 依赖及原生 sharp、SQLite 包。已有独立静态网页流水线继续使用自己的 Node 24.16.0 固定版本。
-2. 官网根目录执行 `npm ci`、`npm run test:community`、`npm run build`。通过原有静态发布流程得到带版本与 SHA-256 清单的 dist。CMS 运行 `npm --prefix cms ci` 和 `npm --prefix cms run build`。构建阶段将 `CLUB_CMS_DATA` 指向构建机专用的临时目录，并使用仅用于构建的 `PAYLOAD_SECRET`、`COMMUNITY_STAFF_BRIDGE_SECRET`、`CMS_OWNER_EMAIL` 和 `CMS_OWNER_PASSWORD`。所有生产凭据只在运行时提供。
-3. 执行 `deploy/operations/stage-runtime.sh "$PWD" /tmp/01player-release-candidate`，目标为全新目录。脚本校验静态制品，复制业务源码、CMS 构建、数据库迁移和本机 npm 依赖，再从候选目录载入迁移索引及其模块。缺失或为空的迁移会中止打包；数据库升级在切换时执行。Next 缓存使用单独的运行目录。制品内的 `deploy/operations/` 包含与程序配套的单元、配置模板、冒烟及恢复工具。后续安装和验收从这个版本读取。用已有可信传输渠道和校验和把运行时目录交给服务器管理员，安装为 `/opt/01player-runtime/releases/<完整提交号>`，属主为 root。目标机路径 `/opt/node-v24.22.3/bin/node` 和 `npm` 与上述版本对应。运行服务仅对持久目录及缓存有写权限。
-4. 预发布机使用自己的域名、环境文件、数据根与脱敏资料，执行下文单元启动、迁移和冒烟流程。核对当前部署的 Nginx 配置、站点静态 root、现有 `/player` 规则及 CDN 规则。本仓已有部署文档中同时出现过 `01PLAYER` 和 `01aiclub` 目录名，实际值从 `nginx -T` 和已验证的 current 指针读取。共享限流区在 `http` 层定义一次，使用限流区的路由只合入官网 HTTPS server。
-
-[运行时制品暂存脚本](../deploy/operations/stage-runtime.sh) · [原静态发布流程](../DEPLOYMENT.md)
+[构建入口](../deploy/operations/build-runtime.sh) · [完整制品校验](../deploy/operations/verify-release.py) · [暂存工具](../deploy/operations/stage-runtime.sh)
 
 ## 玩家管理与运营权限
 
@@ -183,26 +178,19 @@ PR [#64](https://github.com/XiaoSiKe/01PLAYER-website/pull/64) 合并后自动�
 
 ## 切换与验收
 
-以下示例假定运行时已按完整提交号放入 `releases`。变更前记下旧的两个 current 指针。使用原有发布工具单独切换该提交对应的静态制品。静态接收端拒绝本地工作区快照，并将源站返回的版本、首页、Logo 及抽查的 JS、CSS 与制品逐字节核对。资源返回首页也会触发静态回退。
+日常合并 main 后无需人工切换。服务器管理员仅需首次从已审核的 `deploy/` 目录安装受限入口：
 
 ```bash
-set -e
-release_id=填入已验收的完整提交号
-test -s "/opt/01player-runtime/releases/$release_id/cms/.next/BUILD_ID"
-test "$(/opt/node-v24.22.3/bin/node -p 'require(process.argv[1]).commit' "/opt/01player-runtime/releases/$release_id/dist/version.json")" = "$release_id"
-ln -s "releases/$release_id" "/opt/01player-runtime/.candidate-$release_id"
-systemctl stop 01player-cms.service 01player-community.service
-# 已有业务数据时，在此执行下文的 backup 和 verify。保持两项服务停止，直至迁移完成。
-mv -Tf "/opt/01player-runtime/.candidate-$release_id" /opt/01player-runtime/current
-systemctl start 01player-cms-migrate.service
-systemctl enable --now 01player-community.service 01player-cms.service
-nginx -t && systemctl reload nginx
-REQUIRE_PRODUCTION=1 /opt/node-v24.22.3/bin/node /opt/01player-runtime/current/deploy/operations/smoke.mjs https://club.01aiedu.com "$release_id"
+bash deploy/operations/install-autodeploy.sh
 ```
 
-在终端逐步执行，迁移有错误即停在该步。迁移单元运行 CMS 已提交的 schema 迁移，完成后启动 CMS，并由其建立初始负责人和栏目。目录需保存完整的 `cms/src/migrations`。修改 schema 的发布须先在恢复出的预发布数据上验证升级。Nginx 与云效静态流水线继续使用原有受限发布密钥。运行时由服务器管理员独立安装，不扩大该密钥权限。
+安装器验证 Nginx 与 sudoers，保留原配置，并把现行 CI 公钥的强制命令切换到 `/usr/local/lib/01player-release/ssh-entry.sh`。私钥不变，仍只在云效私密变量组中保存；网络白名单不扩大。旧静态 `publish` 协议不再用于日常自动发布。接收器及备份工具由管理员安装并归 root 管理，永不把归档中的脚本作为 root 执行；迁移及 Next/业务代码由既有受限运行用户执行。
 
-用负责人在预发布上传一张图片，打开详细信息查看缩略图，进入一个栏目替换引用，保存草稿后确认游客看到旧图，预览确认新图后发布。检查桌面与移动端使用的尺寸，进入素材信息核对引用位置。再建一场审核制活动，配置一道必答题并发布，在官网提交后在工作台审核，刷新回执。正式切换只运行只读冒烟。首次业务验收通过后，将 GitHub 仓库 Actions 变量 `CLUB_REQUIRE_BUSINESS` 设为 `1`，后续 main 发布在确认静态版本后自动复验正式域名的报名接口、登录页与后台权限。报名、资料或素材的写入演练留在预发布数据。
+每次完整发布验证当前 main 与 GitHub 检查，维护门禁 `/var/lib/01player-release/maintenance` 开启后才停写和备份。运行时目录为 `/opt/01player-runtime/releases/<提交号>-<归档摘要前12位>`，current 与 previous 原子切换。只有本机 HTTPS 验收确认静态提交、业务 `revision`、登录及权限都正确后才开放外部访问。GitHub 最后从公网复验同一提交；Webhook HTTP 200 不代表上线完成。
+
+迁移、静态切换或启动失败时，门禁内自动恢复原静态版本、运行时和配套数据；恢复失败或异常断电留下的维护标记不可直接删除。管理员应先核对 current 指针、数据库及保存的快照，恢复一致状态后再开放访问，避免旧快照覆盖后续业务数据。恢复点和两套指针记在 `/var/lib/01player-release/successful/` 的发布记录中。
+
+用负责人在预发布上传一张图片，打开详细信息查看缩略图，进入一个栏目替换引用，保存草稿后确认游客看到旧图，预览确认新图后发布。检查桌面与移动端使用的尺寸，进入素材信息核对引用位置。再建一场审核制活动，配置一道必答题并发布，在官网提交后在工作台审核，刷新回执。正式切换只运行只读冒烟。每次完整自动发布都会核对官网与业务运行时提交，再复验正式域名的报名接口、登录页与后台权限。报名、资料或素材的写入演练留在预发布数据。
 
 ## 备份与恢复
 

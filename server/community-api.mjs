@@ -38,7 +38,8 @@ function newPassword(value) {
 }
 
 export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE || resolve('.local/community.json'), demo = false, secure = false, adminEmail = process.env.COMMUNITY_ADMIN_EMAIL, adminPassword = process.env.COMMUNITY_ADMIN_PASSWORD, eventsFile = process.env.COMMUNITY_EVENTS_FILE, publicRoot = resolve('public'),
-  staffSecret = process.env.COMMUNITY_STAFF_BRIDGE_SECRET, passwordQueue = runPasswordWork } = {}) {
+  staffSecret = process.env.COMMUNITY_STAFF_BRIDGE_SECRET, passwordQueue = runPasswordWork, revision } = {}) {
+  if (revision !== undefined && !/^[a-f0-9]{40}$/.test(revision)) throw Error('业务运行时提交号无效。');
   const imageDirectory = resolve(dirname(dataFile), 'project-media');
   let state, usersById, usersByEmail, usersByLogin, sessionsByToken;
   if (existsSync(dataFile)) {
@@ -246,7 +247,7 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
             if (db.registrationStore) accessSync(registrationFile(dataFile), constants.R_OK | constants.W_OK);
           }
           catch { fail(503, '活动数据存储暂不可用。'); }
-          return send({ service: '01player-community', status: 'ok', demo });
+          return send({ service: '01player-community', status: 'ok', demo, ...(revision && { revision }) });
         }
         if (route === 'session') {
           const session = { user: sessionUser(user), demo };

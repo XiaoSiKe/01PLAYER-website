@@ -1,13 +1,16 @@
 import { serveSiteContent } from './site-content.mjs';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { createCommunityApi } from './community-api.mjs';
 import { pageFromPath } from '../src/data/page-paths.js';
 const demo = process.env.COMMUNITY_DEMO === '1';
 if (process.env.NODE_ENV === 'production' && demo) throw Error('正式环境禁止使用示例账号。');
-const api = process.env.COMMUNITY_EXTERNAL === '1' ? (_req, _res, next) => next() : createCommunityApi({ demo, secure: process.env.NODE_ENV === 'production' });
 const root = resolve('dist');
+const versionFile = resolve(root, 'version.json');
+const version = existsSync(versionFile) ? JSON.parse(readFileSync(versionFile, 'utf8')) : null;
+const revision = /^[a-f0-9]{40}$/.test(version?.commit || '') && version?.source !== 'working-tree-snapshot' ? version.commit : undefined;
+const api = process.env.COMMUNITY_EXTERNAL === '1' ? (_req, _res, next) => next() : createCommunityApi({ demo, revision, secure: process.env.NODE_ENV === 'production' });
 if (!existsSync(resolve(root, 'index.html'))) throw Error('请先运行 npm run build。');
 const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp', '.jpg':'image/jpeg', '.woff2':'font/woff2', '.ico':'image/x-icon' };
 const server = createServer({

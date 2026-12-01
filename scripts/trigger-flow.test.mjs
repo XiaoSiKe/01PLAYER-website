@@ -92,3 +92,18 @@ test('an accepted trigger cannot pass while production remains on an older commi
   } }), /等待发布超时/);
   assert.equal(calls, 120);
 });
+
+test('完整发布必须同时匹配静态与业务提交', async () => {
+  let runtimeCalls=0;
+  const result=await waitForProduction({commit,requireRuntime:true,wait:immediate,fetchImpl:async url=>{
+    if(url.endsWith('/version.json')) return response({commit});
+    runtimeCalls++;
+    return response({service:'01player-community',status:'ok',demo:false,revision:runtimeCalls===1?'b'.repeat(40):commit});
+  }});
+  assert.equal(result,true); assert.equal(runtimeCalls,2);
+});
+
+test('更新的 main 接续发布时旧工作流不再等待或覆盖', async () => {
+  assert.equal(await waitForProduction({commit,latestCommit:async()=> 'b'.repeat(40),
+    fetchImpl:async()=>assert.fail('superseded push should not probe production')}),false);
+});

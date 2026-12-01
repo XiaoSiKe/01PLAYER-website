@@ -37,6 +37,9 @@ export CMS_OWNER_PASSWORD="$(node -e 'console.log(require("node:crypto").randomB
 npm --prefix cms run migrate
 npm --prefix cms run build
 bash deploy/operations/stage-runtime.sh "$source_dir" "$build_dir/runtime"
+# Ship static files once. The trusted receiver verifies and expands this CI-built archive.
+tar -czf "$build_dir/runtime/static-release.tgz" -C "$build_dir/runtime/dist" .
+rm -rf -- "$build_dir/runtime/dist"
 
 archive="01player-runtime-$commit.tgz"
 tar -czf "$build_dir/$archive" -C "$build_dir/runtime" .
