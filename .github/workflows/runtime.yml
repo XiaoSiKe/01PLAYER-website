@@ -1,0 +1,41 @@
+name: Package operations runtime
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operations-runtime-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Build Linux runtime outside production
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up the production Node version
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: cms/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cms/package-lock.json
+      - name: Build, validate and package with disposable data
+        run: bash deploy/operations/build-runtime.sh "$RUNNER_TEMP/operations-release"
+      - name: Retain the revision and checksum for deployment
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: operations-runtime-${{ github.sha }}
+          path: ${{ runner.temp }}/operations-release/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
