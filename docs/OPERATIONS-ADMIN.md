@@ -23,6 +23,14 @@
 
 ## 构建和预发布
 
+**禁止在生产 ECS 执行依赖安装、官网构建或 CMS 构建。** 生产机只接收已经验证的制品，执行校验、配套备份、迁移、切换和冒烟。
+
+默认使用 GitHub Actions 的 `Package operations runtime` 工作流。PR 和 main 推送会在独立的 Ubuntu 22.04 x64 构建机运行，也可手动选择已提交分支执行。它复用 `deploy/operations/build-runtime.sh`：按锁文件安装依赖，构建同一提交的官网和 CMS，以临时数据库演练迁移，再调用现有暂存脚本检查模块、迁移和静态清单。制品不包含构建数据库或构建凭据。
+
+从对应 main 提交的 Actions 下载 `operations-runtime-<完整提交号>`，解包其中的 GitHub artifact 后，在归档所在目录执行 `sha256sum -c 01player-runtime-<完整提交号>.tgz.sha256`，确认通过再通过可信渠道上传生产机。该制品保留一天，服务器上的正式发布版本和配套备份继续按下文管理。
+
+手动构建也必须在独立 Linux x64 构建机使用 `bash deploy/operations/build-runtime.sh /绝对路径/新的制品目录`。脚本检测到 `/etc/01player-runtime` 或 `/etc/01PLAYER` 时立即拒绝构建。
+
 1. 从同一已提交版本在与目标机器同架构、同 libc 的 Linux 构建机安装与 CMS 锁定版本一致的 Node 24.22.3，并按 [Node 官方 SHA-256 清单](https://nodejs.org/dist/v24.22.3/SHASUMS256.txt) 核验对应架构的归档。在这个环境安装 CMS 依赖及原生 sharp、SQLite 包。已有独立静态网页流水线继续使用自己的 Node 24.16.0 固定版本。
 2. 官网根目录执行 `npm ci`、`npm run test:community`、`npm run build`。通过原有静态发布流程得到带版本与 SHA-256 清单的 dist。CMS 运行 `npm --prefix cms ci` 和 `npm --prefix cms run build`。构建阶段将 `CLUB_CMS_DATA` 指向构建机专用的临时目录，并使用仅用于构建的 `PAYLOAD_SECRET`、`COMMUNITY_STAFF_BRIDGE_SECRET`、`CMS_OWNER_EMAIL` 和 `CMS_OWNER_PASSWORD`。所有生产凭据只在运行时提供。
 3. 执行 `deploy/operations/stage-runtime.sh "$PWD" /tmp/01player-release-candidate`，目标为全新目录。脚本校验静态制品，复制业务源码、CMS 构建、数据库迁移和本机 npm 依赖，再从候选目录载入迁移索引及其模块。缺失或为空的迁移会中止打包；数据库升级在切换时执行。Next 缓存使用单独的运行目录。制品内的 `deploy/operations/` 包含与程序配套的单元、配置模板、冒烟及恢复工具。后续安装和验收从这个版本读取。用已有可信传输渠道和校验和把运行时目录交给服务器管理员，安装为 `/opt/01player-runtime/releases/<完整提交号>`，属主为 root。目标机路径 `/opt/node-v24.22.3/bin/node` 和 `npm` 与上述版本对应。运行服务仅对持久目录及缓存有写权限。
