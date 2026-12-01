@@ -3,7 +3,7 @@ import catalog from '../content/catalog.json';
 import { addHuoyeProject } from '../content/huoye-project.mjs';
 
 export async function up({ payload, req }: MigrateUpArgs): Promise<void> {
-  const row = catalog.find(section => section.key === 'businesses')?.rows.find(row => row.id === 'huoye');
+  const row = catalog.find(section => section.key === 'businesses')?.rows.find(row => 'id' in row && row.id === 'huoye');
   if (!row) throw Error('零一活页项目缺少已提交的栏目资料');
   await addHuoyeProject(payload, row, req);
 }
