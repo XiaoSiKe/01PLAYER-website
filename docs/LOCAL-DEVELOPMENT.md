@@ -6,7 +6,9 @@
 
 「零一·建筑图谱」作为第六个项目接入首页「零一商业」，项目页为 `/architecture-atlas.html`。用户选用 B「楼板剖面」的纯图形，不包含中英文字和社区标识；从原 SVG 提取楼板图形，保存为 `public/images/business-architecture-atlas.svg`，轮播 PNG 由该矢量文件导出，深浅主题沿用轮播的黑白适配。用户确认 Slogan 为「以玩家的方式，探索建筑。」，展示于项目副标题。
 
-项目页为独立仓库 `XiaoSiKe/01-architecture-atlas` 的单文件图鉴副本，包含十九座建筑及三维旋转、构件展开、目录搜索。源工程在本机 `关于展示/零一建筑建模/`，更新时先在源工程运行 `npm run build`，再将生成的 `建筑档案.html` 同步到 `public/architecture-atlas.html`。页面与 Logo 均按 2026-12-01 本地版本接入。
+正式入口为 `https://arch.01aiedu.com/`，2026-12-01 按用户指定独立部署。官网 `/architecture-atlas.html` 保留，兼容已交付的参赛 PDF、二维码和快捷方式。线上「零一商业」以 CMS 已发布栏目为准，新增源码默认项后还须在 CMS 补充并发布 `architecture-atlas` 项目，避免被旧的五项栏目覆盖。
+
+项目页为独立仓库 `XiaoSiKe/01-architecture-atlas` 的单文件图鉴副本，包含十九座建筑及三维旋转、构件展开、目录搜索。源工程在本机 `关于展示/零一建筑建模/`，更新时先在源工程运行 `npm run build`，再将生成的 `建筑档案.html` 同步到独立站点；官网兼容副本按需同步到 `public/architecture-atlas.html`。独立站点的服务器路径、证书和发布方法见源工程 `DEPLOYMENT.md`。页面与 Logo 均按 2026-12-01 本地版本接入。
 
 ## 分社计划搜索
 

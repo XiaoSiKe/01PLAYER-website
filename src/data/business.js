@@ -69,7 +69,7 @@ export const businesses = siteRows('businesses', [
     title: '零一·建筑图谱',
     imageScale: 0.96,
     subtitle: '以玩家的方式，探索建筑。',
-    href: '/architecture-atlas.html',
+    href: 'https://arch.01aiedu.com/',
     members: [],
     membersExample: false,
   },
