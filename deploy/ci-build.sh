@@ -4,6 +4,8 @@ set -euo pipefail
 # 构建阶段不持有发布密钥。
 unset CLUB_DEPLOY_SSH_KEY_B64
 test "$(cat .nvmrc)" = '24.16.0'
+BUILD_VCS_NUMBER=$(bash deploy/source-revision.sh)
+export BUILD_VCS_NUMBER
 
 node_runtime=$(mktemp -d)
 archive="$node_runtime/node-v24.16.0-linux-x64.tar.gz"

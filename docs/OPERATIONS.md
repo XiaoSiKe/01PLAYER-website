@@ -37,6 +37,8 @@
 
 官网与 CMS 构建均在独立 CI 或构建机完成，禁止在生产 ECS 安装构建依赖或执行构建。后台制品由 `Package operations runtime` 工作流提供，并附带对应提交的 SHA-256 校验文件。
 
+两条正式构建入口先通过 `deploy/source-revision.sh` 核对干净源码并固定提交号，再执行依赖安装和派生产物生成。地图数据在不同构建环境中重新生成时可能改变被跟踪的派生文件；这些构建内变更不应把已核对来源的 CI 制品标成工作区快照。构建前已有未提交变更仍会被拒绝，本地直接构建的快照规则保持不变。
+
 GitHub 工作流在触发云效后会等待官网 `version.json` 返回本次 main 提交 SHA；仅收到 Webhook 的 HTTP 200 不代表发布成功。触发入口最多重试三次，同时检查云效响应的 `successful` 字段。发布只允许当前仓库 main 分支的 push 事件，PR 检查不会触发生产发布。同一分支的 GitHub 工作流串行执行。
 
 `CLUB_FLOW_WEBHOOK_URL` 保存在该 GitHub 仓库的 Actions Secret 中，必须使用 `https://flow-openapi.aliyun.com/scm/webhook/…`。不在源码、日志或配置模板中保存完整地址；云效界面返回的 HTTP 示例也必须升级为 HTTPS。此前的 GitHub 原生 push Webhook（ID `672788547`）已停用，避免与工作流重复发布。云效通用 Git 来源接收工作流转发的 push，不自行轮询发布。暂停期间不得重启原生 Webhook、手动运行云效或直接执行 `ci-publish.sh`。
