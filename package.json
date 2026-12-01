@@ -24,7 +24,7 @@
     "bench:enrollment": "node scripts/benchmark-enrollment.mjs",
     "bench:guide": "node scripts/benchmark-guide.mjs",
     "test:community": "node --test scripts/community*.test.mjs",
-    "test:deployment": "node --test scripts/trigger-flow.test.mjs scripts/static-deploy.test.mjs scripts/source-revision.test.mjs scripts/operations-stage.test.mjs scripts/operations-snapshot.test.mjs",
+    "test:deployment": "python3 -B scripts/full-release.test.py && node --test scripts/trigger-flow.test.mjs scripts/static-deploy.test.mjs scripts/source-revision.test.mjs scripts/operations-stage.test.mjs scripts/operations-snapshot.test.mjs",
     "test:registration:browser": "node scripts/check-web-registration.mjs",
     "test:community:browser": "node scripts/check-community-pages.mjs",
     "test:accounts:browser": "node scripts/check-community-accounts.mjs",

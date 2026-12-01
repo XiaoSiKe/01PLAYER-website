@@ -1,17 +1,11 @@
 name: Package operations runtime
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: operations-runtime-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   package:
@@ -31,6 +25,8 @@ jobs:
             cms/package-lock.json
       - name: Build, validate and package with disposable data
         run: bash deploy/operations/build-runtime.sh "$RUNNER_TEMP/operations-release"
+      - name: Verify the actual complete archive with the production parser
+        run: python3 -B deploy/operations/verify-release.py "$RUNNER_TEMP/operations-release/01player-runtime-$GITHUB_SHA.tgz" "$GITHUB_SHA"
       - name: Retain the revision and checksum for deployment
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

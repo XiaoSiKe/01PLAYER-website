@@ -17,10 +17,10 @@ defaultWorkspace: website
 
 stages:
   release_stage:
-    name: 检查、构建与独立发布
+    name: 独立 CI 构建与完整发布
     jobs:
       build_job:
-        name: 云端构建与零一玩家官网受限 SSH 发布
+        name: 官网与后台完整制品构建及受限发布
         runsOn:
           group: public/cn-hongkong
           container: build-steps-public-registry.cn-beijing.cr.aliyuncs.com/build-steps/alinux3:latest
@@ -28,12 +28,12 @@ stages:
         timeoutMinutes: 20
         steps:
           build_step:
-            name: 固定环境、检查与构建
+            name: 固定环境与完整制品构建
             step: Command
             with:
               run: bash deploy/ci-build.sh
           publish_step:
-            name: 校验后发布零一玩家官网
+            name: 校验后发布官网与后台
             step: Command
             with:
               run: bash deploy/ci-publish.sh

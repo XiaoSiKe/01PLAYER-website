@@ -110,10 +110,11 @@ async function checkAdmin(origin) {
   fail(page.pathname, '运营后台跳转次数过多');
 }
 
-async function checkCommunity(origin, requireProduction) {
+async function checkCommunity(origin, requireProduction, expectedCommit) {
   const health = await readJSON(origin, '/api/community/health');
   if (health?.service !== '01player-community' || health.status !== 'ok') fail('/api/community/health', '社区服务未就绪');
   if (requireProduction && health.demo !== false) fail('/api/community/health', '未确认正式业务模式');
+  if (expectedCommit && health.revision !== expectedCommit) fail('/api/community/health', '业务运行时提交号与预期版本不匹配');
   if (!Array.isArray(await readJSON(origin, '/api/community/events'))) fail('/api/community/events', '活动目录响应无效');
   const manifest = await readJSON(origin, '/site-content/manifest.json');
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) fail('/site-content/manifest.json', '发布快照响应无效');
@@ -130,8 +131,8 @@ async function checkAll(probes) {
   if (failures.length) throw Error(failures.map(result => result.reason.message).join('\n'));
 }
 
-export async function checkBusinessRoutes(origin, { requireProduction = false } = {}) {
-  await checkAll([checkCommunity(origin, requireProduction), checkCms(new URL(origin))]);
+export async function checkBusinessRoutes(origin, { requireProduction = false, expectedCommit } = {}) {
+  await checkAll([checkCommunity(origin, requireProduction, expectedCommit), checkCms(new URL(origin))]);
 }
 
 async function checkStatic(origin, expectedCommit, requireProduction) {
@@ -152,7 +153,7 @@ export async function checkOperationsSite(address, { expectedCommit, requireProd
   if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password) {
     throw Error('需要不含凭据的 HTTP(S) 站点地址。');
   }
-  await checkAll([checkStatic(origin, expectedCommit, requireProduction), checkBusinessRoutes(origin, { requireProduction })]);
+  await checkAll([checkStatic(origin, expectedCommit, requireProduction), checkBusinessRoutes(origin, { requireProduction, expectedCommit })]);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
