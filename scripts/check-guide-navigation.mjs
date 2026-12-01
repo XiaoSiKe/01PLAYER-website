@@ -23,7 +23,8 @@ try {
     gap:document.querySelector('.guide-folder-sleeve').getBoundingClientRect().top-document.querySelector('#reading').getBoundingClientRect().bottom,
   }));
   assert.equal(geometry.columns,3);assert.equal(new Set(geometry.rows.slice(0,3)).size,1);assert.ok(geometry.rows[3]>geometry.rows[0]);
-  assert.ok(geometry.gap<40);
+  // Approved desktop spacing: 15px heading margin + 12px grid padding + 16.5px cover inset.
+  assert.ok(Math.abs(geometry.gap - 43.5) < .5, JSON.stringify(geometry));
   await page.locator('.guide-folder').first().getByRole('heading',{name:'开始阅读',exact:true}).waitFor();
   const desktopHome = page.locator('.guide-directory-desktop .guide-home-link');
   assert.equal(await desktopHome.getAttribute('href'), '#overview');
@@ -31,7 +32,7 @@ try {
   assert.equal(await desktopHome.evaluate(el => getComputedStyle(el).fontSize),
     await page.locator('.guide-directory-desktop .guide-directory h2').first().evaluate(el => getComputedStyle(el).fontSize));
   assert.equal(await page.locator('#guide-content .guide-home-heading').count(), 0);
-  await page.getByRole('navigation',{name:'首页小节'}).getByRole('link',{name:'章节目录',exact:true}).waitFor();
+  assert.equal(await page.getByRole('navigation',{name:'首页小节'}).count(), 0);
   await page.locator('.guide-folder-sleeve').first().scrollIntoViewIfNeeded();
   const folderGeometry = () => page.evaluate(() => {
     const positions = selector => [...document.querySelectorAll(selector)].map(node => {
