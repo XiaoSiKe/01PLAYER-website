@@ -326,23 +326,24 @@ a.player-record-item:active > .border-glow-content {
 .player-record-group--plain ul, .player-record-group--plain .player-record-empty { margin-top: 0; }
 @media(max-width:760px) {
   .community-page--player-space .community-shell { padding-top: 76px; }
-  .player-space-profile > .border-glow-content { display: grid; grid-template-columns: minmax(0,1fr) min(62%, 176px); gap: 12px; align-items: stretch; }
-  .player-space-identity { min-width: 0; overflow-wrap: anywhere; }
+  .player-space-profile > .border-glow-content { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .player-space-identity { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: start; gap: 16px; min-width: 0; margin-bottom: 8px; overflow-wrap: anywhere; }
   .player-space-profile .account-identity { justify-items: start; text-align: left; }
   .player-space-profile .account-avatar { inline-size: min(100%,88px); }
   .player-space-profile .account-identity h2 { font-size: 21px; overflow-wrap: anywhere; }
   .player-space-profile .account-identity p > span { display: inline-block; max-width: 100%; }
+  .player-space-profile .player-space-bio { min-width: 0; margin: 0; font-size: 14px; line-height: 1.65; }
   .player-space-profile .account-links { grid-column: 1 / -1; }
   .player-space-profile .player-space-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin: 0; }
   .player-space-profile .player-space-actions .hero-entry { width: 100%; min-width: 0; }
   .player-space-profile .player-space-actions .hero-button { width: 100%; }
-  .player-space-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0,1fr)); align-self: stretch; gap: 6px; margin-top: 0; }
-  .community-page .player-space-shortcuts .specular-button { min-height: 56px; height: 100%; padding: 10px 4px; font-size: 14px; }
+  .player-space-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
+  .community-page .player-space-shortcuts .specular-button { min-height: var(--mobile-header-control-height); padding: 6px 10px; font-size: var(--mobile-header-control-font); line-height: 1.15; }
   .player-space-records { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
   .player-space:not(.player-space--settings) .player-space-toolbar h2 { font-size: 22px; }
   .player-space-records .player-record-group h3 { font-size: 18px; }
   .player-space-records .player-record-group h4 { font-size: 15px; }
   .player-space-records :is(.player-record-empty, .player-record-title > span) { font-size: 13px; }
   .player-space-actions .hero-entry .hero-button { min-height: var(--mobile-header-control-height); padding: 6px 10px; font-size: var(--mobile-header-control-font); }
-  .player-record-project-summary, .player-record-project-status, .player-record-project-review { display: none; }
+  .player-record-project-summary, .player-record-project-status, .player-record-project-review, .player-record-registration-success { display: none; }
 }

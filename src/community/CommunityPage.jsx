@@ -123,7 +123,7 @@ function PlayerSpaceRecords({ submitted, result, spaceUrl }) {
               <div>
                 <div className="player-record-title">
                   <h4>{name || '历史活动'}</h4>
-                  <span>{registrationStatuses[row.status] || '状态待确认'}</span>
+                  <span className={row.status === 'approved' ? 'player-record-registration-success' : undefined}>{registrationStatuses[row.status] || '状态待确认'}</span>
                 </div>
               </div>
               {name && <FiArrowUpRight aria-hidden="true" />}
