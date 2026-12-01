@@ -1,8 +1,20 @@
 import { sharedPortrait } from './member-portraits.js';
 import { siteRows } from '../editorial/content.js';
-import { ezcutBusinessMembers, exdrinkBusinessMembers, smartbotBusinessMembers, timetableBusinessMembers, physicsosBusinessMembers } from './business-members.js';
+import { ezcutBusinessMembers, exdrinkBusinessMembers, smartbotBusinessMembers, timetableBusinessMembers, physicsosBusinessMembers, huoyeBusinessMembers } from './business-members.js';
 
 export const businesses = siteRows('businesses', [
+  {
+    id: 'huoye',
+    cutout: true,
+    src: '/images/business-huoye.png',
+    alt: '零一活页双扣 Logo',
+    title: '零一活页',
+    imageScale: 0.76,
+    subtitle: '每一页，都有改写的余地。',
+    href: 'https://print.01aiedu.com/',
+    members: huoyeBusinessMembers,
+    membersExample: false,
+  },
   {
     id: 'ezcut',
     cutout: true,

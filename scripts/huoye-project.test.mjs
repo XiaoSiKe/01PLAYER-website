@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { addHuoyeProject } from '../cms/src/content/huoye-project.mjs';
+import { businesses } from '../src/data/business.js';
+
+const row = businesses.find(business => business.id === 'huoye');
+test('Huoye uses its live domain, selected logo, slogan and the shared member identity', () => {
+  assert.equal(row.href, 'https://print.01aiedu.com/');
+  assert.equal(row.subtitle, '每一页，都有改写的余地。');
+  assert.equal(row.src, '/images/business-huoye.png');
+  assert.equal(row.members[0].memberId, 'XiaoSiKe');
+  assert.equal(row.members[0].name, '零一扬');
+  assert.equal(row.members[0].src, '/images/business-members-exdrink/04-lingyiyang.jpg');
+});
+test('the content upgrade publishes the added project while preserving existing edits and drafts', async () => {
+  const published = { id: 5, _status: 'published', rows: [{ id: 'custom', title: '运营已修改' }] };
+  const draft = { ...published, _status: 'draft', rows: [{ id: 'custom', title: '尚未发布' }] };
+  const writes = [];
+  const payload = { find: async ({draft: useDraft}) => ({ docs: [useDraft ? draft : published] }),
+    update: async input => { writes.push(input); } };
+  await addHuoyeProject(payload, row);
+  assert.deepEqual(writes[0].data.rows.map(item => item.id), ['huoye', 'custom']);
+  assert.equal(writes[0].data.rows[1].title, '运营已修改');
+  assert.equal(writes[0].data._status, 'published');
+  assert.equal(writes[1].draft, true);
+  assert.equal(writes[1].data.rows[1].title, '尚未发布');
+  assert.equal(writes[1].data._status, 'draft');
+});
+test('re-running the content upgrade retains an already edited Huoye entry', async () => {
+  const existing = { id: 5, _status: 'published', rows: [{ ...row, subtitle: '运营更新的标语' }] };
+  const payload = { find: async () => ({docs:[existing]}), update: async () => assert.fail('should not overwrite operator content') };
+  await addHuoyeProject(payload, row);
+});
