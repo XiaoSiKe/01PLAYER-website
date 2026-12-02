@@ -28,6 +28,7 @@
     "test:registration:browser": "node scripts/check-web-registration.mjs",
     "test:community:browser": "node scripts/check-community-pages.mjs",
     "test:accounts:browser": "node scripts/check-community-accounts.mjs",
+    "test:resilience:browser": "node scripts/check-community-resilience.mjs",
     "test:release:browser": "node scripts/check-release-pages.mjs",
     "test:operations:browser": "node scripts/check-operations-editor.mjs",
     "cms:prepare": "node scripts/prepare-editorial.mjs",

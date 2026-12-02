@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
+import { readDeskOptions, readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
 
 export async function verifyEventEntry({site,operator,desk}) {
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -20,16 +21,16 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('heading',{name:'新建玩家计划',exact:true}).waitFor();
     console.log('活动入口浏览器：编辑内外部报名设置…');
     const category=page.getByRole('combobox',{name:'活动类型',exact:true});
-    assert.deepEqual(await category.locator('option').allTextContents(),['赛事','沙龙','合作']);
-    await category.selectOption('activity');
+    assert.deepEqual(await readDeskOptions(category),['赛事','沙龙','合作']);
+    await selectDeskValue(category,'activity');
     const name='报名入口验收 '+randomUUID();
     await page.getByLabel('活动名称',{exact:true}).fill(name);
     await page.getByLabel('活动介绍',{exact:true}).fill(Array.from({length:70},(_,i)=>'第 '+i+' 段：一起探索并完成一个真实项目，记录各自的尝试和反馈。').join('\n\n'));
     await page.getByLabel('对外展示日期',{exact:true}).fill((new Date().getUTCFullYear()+1)+'.12.01');
     const entry=page.getByLabel('报名入口',{exact:true});
-    assert.equal(await entry.inputValue(),'website');
-    await page.getByLabel('报名确认方式',{exact:true}).selectOption('review');
-    await entry.selectOption('external');
+    assert.equal(await readDeskValue(entry),'website');
+    await selectDeskValue(page.getByLabel('报名确认方式',{exact:true}),'review');
+    await selectDeskValue(entry,'external');
     assert.equal(await page.getByRole('heading',{name:'报名问题',exact:true}).count(),0);
     const externalUrl='https://example.test/enroll?event=01';
     const detailUrl='https://example.test/event-details';
@@ -107,11 +108,11 @@ export async function verifyEventEntry({site,operator,desk}) {
     console.log('活动入口浏览器：切换官网报名并发布招募…');
     // Check both kinds of registration with the actual editor and business API.
     await page.goto(site+'/admin/operations?tab=events&edit='+id);
-    await entry.selectOption('website');
+    await selectDeskValue(entry,'website');
     const detailField = page.getByLabel('详情跳转链接（选填）', { exact: true });
     assert.equal(await detailField.inputValue(), detailUrl);
     await detailField.fill('');
-    assert.equal(await page.getByLabel('报名确认方式',{exact:true}).inputValue(),'review');
+    assert.equal(await readDeskValue(page.getByLabel('报名确认方式',{exact:true})),'review');
     await page.getByRole('heading',{name:'报名问题',exact:true}).waitFor();
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();

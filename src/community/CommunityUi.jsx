@@ -138,7 +138,10 @@ export function Form({ children, onSubmit, submit = '提交', draftKey, secondar
   }, [draftKey]);
   return <form ref={form} className="community-form" onChange={() => { if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(new FormData(form.current)))); } catch { /* Submission still works. */ } }} onSubmit={async e => {
     e.preventDefault(); if (busy) return; setError(''); setBusy(true);
-    try { await onSubmit(Object.fromEntries(new FormData(e.currentTarget))); if (draftKey) sessionStorage.removeItem(draftKey); } catch (err) { setError(err.message); } finally { setBusy(false); }
+    try {
+      await onSubmit(Object.fromEntries(new FormData(e.currentTarget)));
+      if (draftKey) try { sessionStorage.removeItem(draftKey); } catch { /* The submission already succeeded; draft storage is optional. */ }
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
   }}>
     {secondaryAction && <div className="community-page-return">{secondaryAction}</div>}
     {children}

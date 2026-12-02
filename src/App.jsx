@@ -352,6 +352,11 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              <div className="hero-scroll-cue" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 5 6 6 6-6M6 12l6 6 6-6" />
+                </svg>
+              </div>
             </div>
           </div>
         </PerspectiveTunnelHero>

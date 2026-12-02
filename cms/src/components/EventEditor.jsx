@@ -1,4 +1,5 @@
 'use client';
+import DeskSelect from './DeskSelect';
 import { useDeskLanguage } from './DeskLanguage';
 import { Action } from './OfficialUI';
 import React, { useEffect, useRef, useState } from 'react';
@@ -32,13 +33,13 @@ function Options({ label, value, options, onChange }) {
   return (
     <label className="community-field">
       {t(label)}
-      <select aria-label={t(label)} value={value} onChange={(e) => onChange(e.target.value)}>
+      <DeskSelect aria-label={t(label)} value={value} onChange={(e) => onChange(e.target.value)}>
         {Object.entries(options).map(([key, title]) => (
           <option key={key} value={key}>
             {t(title)}
           </option>
         ))}
-      </select>
+      </DeskSelect>
     </label>
   );
 }

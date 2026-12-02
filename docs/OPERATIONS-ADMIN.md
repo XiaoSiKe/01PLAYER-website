@@ -11,7 +11,9 @@
 | 后台、后台 API、Next 资源 | `/admin`、`/cms-api/`、`/_next/` → 本机 4317 | `CLUB_CMS_DATA/cms.sqlite`、`media/`、`manifest.json` |
 | 已发布内容 | `/site-content/manifest.json` → 本机 4173 | 同一份 `CLUB_CMS_DATA/manifest.json` |
 
-**已有同域玩家系统时先确认身份来源。** 06 服务通过同一个 `createCommunityApi` 实例解析账号和会话，它的数据目录还包含玩家档案、加密材料与配对的身份文件。当前由 06 持有官网身份时，将本次更新的 05 社区模块与兼容的 06 版本按原先的相邻目录结构一起部署，保留已有 `/player/`、`/api/player/` 和 `/api/community/` upstream。为 06 配置桥接密钥和报名数据目录。4173 单元的社区环境增加 `COMMUNITY_EXTERNAL=1`，只供应静态文件和公开快照。CMS 的 `COMMUNITY_INTERNAL_ORIGIN` 改成该唯一业务 upstream，默认玩家端口为 4186。每个 `community.json` 只能由一个进程持有。测试既有玩家账号仍可登录、打开自己的档案及跳回官网。独立 05 业务模式使用表内 4173 的默认配置。
+**官网与 Shadow 共用账号时先确认唯一身份来源。** Shadow 独立工程通过同一个 `createCommunityApi` 实例解析账号和会话，它的数据目录还包含玩家档案、加密材料与配对的身份文件，无需相邻目录或源码软链接。官网和 Shadow 的 `/api/community/` 均指向同一个 Shadow 服务（默认 `127.0.0.1:4186`）；官网使用 `community-player.inc`，4173 单元设置 `COMMUNITY_EXTERNAL=1`，只供应静态文件和公开快照。CMS 的 `COMMUNITY_INTERNAL_ORIGIN` 也指向该唯一服务，CMS 与 Shadow 配置同一个私有 `COMMUNITY_STAFF_BRIDGE_SECRET`。每个 `community.json` 只能由一个进程持有。两端域名分别保留 Cookie，账号密码一致不代表跨域自动登录。
+
+若官网和 Shadow 已分别积累正式账号、报名或项目，切换前先取得两端配套备份，逐项核对邮箱、登录名、玩家 ID 与业务归属的冲突，在隔离实例验证迁移后再切换 upstream。不得用空身份库、示例数据或直接覆盖 JSON 替代迁移。上线验收应包含两边注册登录、双向改密、旧会话撤销、原玩家档案、报名及项目；本地联调见[共用账号](LOCAL-DEVELOPMENT.md#官网与-shadow-共用账号2026-12-02)。独立官网业务模式仍使用表内 4173 的默认配置。
 
 ## 运行栈与报名存储
 
