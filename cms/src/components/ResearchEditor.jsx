@@ -1,8 +1,9 @@
 'use client';
+import DeskSelect from './DeskSelect';
 
 import { useEffect, useRef, useState } from 'react';
 import { FiPlus } from 'react-icons/fi';
-import { Action, DeskBack, DeskTitle } from './OfficialUI';
+import { Action, DeskBack, DeskRefresh, DeskTitle } from './OfficialUI';
 import { useDeskLanguage } from './DeskLanguage';
 import { readDeskJson, uploadDeskImage } from './desk';
 
@@ -95,8 +96,9 @@ export default function ResearchEditor() {
   const rows = catalog?.rows.filter(row => kind === 'all' || row.kind === kind) ?? [];
   return <main className="community-page op-shell">
     <DeskTitle title="零一科研与竞赛">
+      {editing && <DeskRefresh mobileOnly disabled />}
       {!editing && <div className="op-line">
-          <Action disabled={Boolean(busy)} onClick={() => load()}>{t('刷新')}</Action>
+          <DeskRefresh disabled={Boolean(busy)} onClick={() => load()} />
           {catalog?.status === 'draft' && <Action disabled={Boolean(busy)} onClick={() => save('published')}>{t('发布到官网')}</Action>}
           <Action disabled={Boolean(busy) || !catalog} onClick={() => {
             setError('');
@@ -117,9 +119,9 @@ export default function ResearchEditor() {
           <input value={editing.title} onChange={event => change({ title: event.target.value })} maxLength={250} />
         </label>
         <label className="community-field">{t('素材分类')}
-          <select aria-label={t('素材分类')} value={editing.kind} onChange={event => change({ kind: event.target.value })}>
+          <DeskSelect aria-label={t('素材分类')} value={editing.kind} onChange={event => change({ kind: event.target.value })}>
             {Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
-          </select>
+          </DeskSelect>
         </label>
         {editing.image && <img className="op-thumb" src={editing.image} alt={t('所选图片')} />}
         <div className="op-line">

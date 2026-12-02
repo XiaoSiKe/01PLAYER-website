@@ -1,0 +1,38 @@
+.op-select { width: 100%; min-width: 0; font: 400 16px/1.5 var(--site-font-family); color: var(--site-ink); }
+.op-select > select { display: none !important; }
+.op-select__control {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--site-background);
+  cursor: pointer;
+}
+.op-select__control--is-focused { outline: 2px solid var(--site-ink); outline-offset: 2px; }
+.op-select__control--is-disabled { opacity: .55; cursor: default; }
+.op-select__control--initial { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; font: inherit; color: inherit; opacity: 1; text-align: start; }
+.op-select__control--initial > .op-select__value-container { display: block; }
+.op-select__control--initial svg { display: block; width: 20px; height: 20px; }
+.op-select__value-container { min-width: 0; padding: 8px 12px; }
+.op-select__single-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-select__placeholder { color: var(--muted); }
+.op-select__indicators { padding-inline: 0 10px; }
+.op-select__indicator-separator { display: none; }
+.op-select__dropdown-indicator { color: var(--muted); }
+.op-select input { min-height: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.op-select__menu {
+  margin-top: 6px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--site-background);
+  color: var(--site-ink);
+  font: 400 16px/1.5 var(--site-font-family);
+}
+.op-select__menu-list { padding: 0; overscroll-behavior: contain; }
+.op-select__group-heading { padding: 8px 12px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.op-select__option { min-height: 44px; padding: 10px 12px; border-radius: 7px; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.op-select__option--is-focused { background: var(--guide-hover, color-mix(in srgb, var(--site-ink) 8%, transparent)); }
+.op-select__option--is-selected { background: var(--site-ink); color: var(--site-background); font-weight: 650; }
+.op-select__option--is-disabled { opacity: .45; cursor: default; }
+.op-select__menu-notice { padding: 12px; color: var(--muted); }
+.op-select-error { display: block; margin-top: 6px; font-size: 14px; color: var(--site-ink); }

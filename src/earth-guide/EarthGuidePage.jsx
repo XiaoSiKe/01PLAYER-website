@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FiArrowLeft, FiArrowRight, FiFolder, FiGithub, FiSearch, FiX } from 'react-icons/fi';
+import { FiArrowLeft, FiArrowRight, FiChevronRight, FiFolder, FiGithub, FiSearch, FiX } from 'react-icons/fi';
 import SiteNavigation, { MENU_COLORS, SiteReturn } from '../components/SiteNavigation';
 import StaggeredMenu from '../StaggeredMenu';
 import useMediaQuery from '../components/useMediaQuery';
@@ -18,13 +18,20 @@ const title = '「零一玩家」地球生存攻略';
 const homeId = 'overview';
 const repository = 'https://github.com/XiaoSiKe/01player-earth-survival-guide';
 function ChapterDirectory({ groups, current, homeTitle, onNavigate, animated = false }) {
+  const { t } = useLanguage();
   const label = text => animated ? <span className="sm-panel-itemLabel">{text}</span> : text;
   const renderGroup = (group, nested = false) => {
-    const Heading = nested ? 'h3' : 'h2';
+    const articles = group.chapters.map(chapter => <a key={chapter.id} href={`#${chapter.id}`}
+      aria-current={chapter.id === current ? 'page' : undefined} onClick={onNavigate}>{label(chapter.title)}</a>);
+    if (nested) return <details key={group.id} className="guide-directory-folder">
+      <summary><h3>{label(group.title)}</h3><FiChevronRight aria-hidden="true" /></summary>
+      <div className="guide-directory-folder-content">
+        {articles.length ? articles : <p>{t('暂无文章')}</p>}
+      </div>
+    </details>;
     return <section key={group.id}>
-      <Heading><a href={`#${group.id}`} onClick={onNavigate}>{label(group.title)}</a></Heading>
-      {group.chapters.map(chapter => <a key={chapter.id} href={`#${chapter.id}`}
-        aria-current={chapter.id === current ? 'page' : undefined} onClick={onNavigate}>{label(chapter.title)}</a>)}
+      <h2><a href={`#${group.id}`} onClick={onNavigate}>{label(group.title)}</a></h2>
+      {articles}
     </section>;
   };
   return <nav aria-label="章节导航" className="guide-directory">

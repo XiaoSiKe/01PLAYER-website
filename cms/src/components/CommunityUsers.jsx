@@ -1,4 +1,5 @@
 'use client';
+import DeskSelect from './DeskSelect';
 import { useDeskLanguage } from './DeskLanguage';
 import { Action, DeskBack, DeskTitle } from './OfficialUI';
 import React, { useEffect, useRef, useState } from 'react';
@@ -75,10 +76,6 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
       returnFocus.current = '';
     }
   }, [result, returnFocus]);
-  function clear() {
-    setInput('');
-    changeFilters({ q: '', status: 'all', role: 'all', page: 1 });
-  }
   const pageCount = result ? Math.max(1, result.totalPages) : 1;
   return (
     <>
@@ -100,16 +97,16 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
         </label>
         <label className="community-field">
           <span id="cu-role-label">{t("身份")}</span>
-          <select aria-labelledby="cu-role-label" value={role} onChange={(e) =>
+          <DeskSelect aria-labelledby="cu-role-label" value={role} onChange={(e) =>
             changeFilters({ ...filters, role: e.target.value, q: input.trim(), page: 1 })
           }>
             <option value="all">{t("全部身份")}</option>
             {Object.entries(playerIdentityLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-          </select>
+          </DeskSelect>
         </label>
         <label className="community-field">
           <span id="cu-status-label">{t("账号状态")}</span>
-          <select
+          <DeskSelect
             aria-labelledby="cu-status-label"
             value={status}
             onChange={(e) =>
@@ -119,7 +116,7 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
             <option value="all">{t("全部状态")}</option>
             <option value="active">{t("正常")}</option>
             <option value="disabled">{t("已停用")}</option>
-          </select>
+          </DeskSelect>
         </label>
         <Action type="submit">{t("搜索")}</Action>
       </form>
@@ -171,8 +168,7 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
               })}
             </ul>
           ) : (
-            <div className="op-empty">{t("没有符合条件的账号。")}{(q || status !== 'all' || role !== 'all') && <Action onClick={clear}>{t("清除筛选")}</Action>}
-            </div>
+            <div className="op-empty">{t("没有符合条件的账号。")}</div>
           )}
           {(pageCount > 1 || page > 1) && (
             <nav className="cu-pagination" aria-label={t("账号列表分页")}>
@@ -404,9 +400,9 @@ function UserDetail({ id, staffAccount, viewerId, viewerCommunityId, isOwner, ac
           {canEditLevel ? <Form key={identity} submit={t('保存级别')} onSubmit={saveLevel}>
             <label className="community-field">
               <span>{t('玩家级别')}</span>
-              <select name="identity" defaultValue={identity} disabled={Boolean(pending)}>
+              <DeskSelect aria-label={t('玩家级别')} name="identity" defaultValue={identity} disabled={Boolean(pending)}>
                 {Object.entries(playerIdentityLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-              </select>
+              </DeskSelect>
             </label>
           </Form> : <p>{t('玩家级别')} · {t(playerIdentityLabels[identity])}</p>}
           {isOwner && staffAccount && <StaffAccountForm account={person} onSubmit={saveCredentials} />}
@@ -506,10 +502,10 @@ function StaffAccountForm({ account, onSubmit }) {
       <Field label={t('邮箱')} name="email" type="email" autoComplete="off" required defaultValue={account?.email} />
       {creating && <label className="community-field">
         <span id="cu-staff-role-label">{t('运营身份')}</span>
-        <select name="role" aria-labelledby="cu-staff-role-label" defaultValue="operator">
+        <DeskSelect name="role" aria-labelledby="cu-staff-role-label" defaultValue="operator">
           <option value="operator">{t(playerIdentityLabels.pioneer)}</option>
           <option value="owner">{t(playerIdentityLabels.head)}</option>
-        </select>
+        </DeskSelect>
       </label>}
       <Field label={creating ? t('密码') : t('新密码（可选）')} name="password" type="password"
         autoComplete="new-password" required={creating} />

@@ -364,6 +364,29 @@ async function run() {
     const dashboard = await request(admin + '/admin', { cookie: 'payload-token=' + operator });
     assert.match(dashboard.toString(), /class="op-chart-plot"/);
     assert.doesNotMatch(dashboard.toString(), /class="op-traffic-placeholder"/);
+    console.log('核验刷新首帧的手机返回图标、导航开关与当前页名…');
+    for (const [route, title] of [
+      ['/admin', '零一运营'], ['/admin/research', '零一科创'],
+      ['/admin/operations?tab=photos', '时光机'], ['/admin/guide', '生存攻略'],
+    ]) {
+      const html = route === '/admin' ? dashboard.toString()
+        : (await request(admin + route, { cookie: 'payload-token=' + operator })).toString();
+      const header = html.match(/<header class="op-mobile-header">([\s\S]*?)<\/header>/)?.[1];
+      assert.ok(header, route + ': mobile header must be server rendered');
+      const back = header.match(/<div class="op-mobile-return"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+      assert.match(back || '', /<svg\b/, route + ': first paint must contain the mobile return icon');
+      assert.doesNotMatch(back, />返回</, route + ': desktop return text must never flash in the mobile header');
+      assert.match(back, /width:44px/, route + ': return geometry must be fixed before hydration');
+      const refresh = header.match(/<div class="op-mobile-refresh"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+      assert.match(refresh || '', /<svg\b/, route + ': first paint must include the refresh icon');
+      assert.doesNotMatch(refresh, />刷新</, route + ': refresh is icon-only');
+      assert.match(refresh, /width:44px/, route + ': refresh geometry must be fixed before hydration');
+      assert.ok(header.indexOf('class="op-mobile-refresh"') < header.indexOf('class="op-mobile-return"'),
+        route + ': refresh must precede the return button');
+      assert.match(header, /class="op-mobile-nav-toggle/, route + ': navigation must exist before hydration');
+      assert.match(header, /aria-expanded="false"/, route + ': mobile navigation starts closed');
+      assert.ok(header.includes('>' + title + '</span>'), route + ': initial title must match the current route');
+    }
     await endpoint('staff',{method:'POST',auth:operator,body:{email:'denied@example.test',password:token(),role:'owner'},status:403});
     await endpoint('health-board',{status:403});
     const board = await endpoint('health-board',{auth});

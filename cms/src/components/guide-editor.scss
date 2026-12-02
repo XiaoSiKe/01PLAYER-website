@@ -1,5 +1,7 @@
+.guide-editor { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; }
 .guide-editor > .op-head { flex-wrap: wrap; }
-.guide-editor-actions { justify-content: flex-end; }
+.guide-editor-actions { grid-column: 2; grid-row: 1; align-self: center; justify-content: flex-end; }
+.guide-editor > :is(.guide-editor-feedback, .guide-editor-workspace) { grid-column: 1 / -1; }
 html[data-theme] .guide-editor .specular-button.guide-publish { color: var(--site-background); background: var(--site-ink); }
 html[data-theme] .guide-editor .specular-button.guide-publish:hover:enabled { color: var(--site-background); background: var(--muted); }
 .guide-editor-feedback { margin: 0 0 14px; color: var(--muted); }
@@ -64,5 +66,15 @@ html[data-theme] .guide-editor .specular-button.guide-publish:hover:enabled { co
   .guide-editor-workspace, .guide-editor-metadata { grid-template-columns: minmax(0, 1fr); }
   .guide-editor-directory { position: static; }
   .guide-directory-items { max-height: 240px; }
-  .guide-editor-actions { justify-content: flex-start; }
+}
+@media (max-width: 760px) {
+  .guide-editor { display: flex; flex-direction: column; }
+  .guide-editor-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-top: 20px;
+  }
+  .guide-editor-actions .op-action { min-width: 0; min-height: 44px; padding-inline: 6px; font-size: 14px; white-space: nowrap; }
 }

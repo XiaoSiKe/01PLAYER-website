@@ -440,6 +440,30 @@ a {
   margin-top: 22px;
 }
 
+.hero-scroll-cue {
+  position: absolute;
+  top: calc(100% + 26px);
+  left: 50%;
+  color: var(--site-ink);
+  opacity: 0.65;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.hero-scroll-cue svg {
+  display: block;
+  animation: hero-scroll-cue 2.4s cubic-bezier(.25, .46, .45, .94) infinite;
+}
+
+@keyframes hero-scroll-cue {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-scroll-cue svg { animation: none; }
+}
+
 .hero-button {
   width: 100%;
   min-width: 0;

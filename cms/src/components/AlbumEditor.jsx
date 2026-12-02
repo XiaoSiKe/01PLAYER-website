@@ -1,10 +1,11 @@
 'use client';
+import DeskSelect from './DeskSelect';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiPlus } from 'react-icons/fi';
 import { archiveCategories, archivePhotoCategory, archiveAlbumMatches } from '../../../server/archive-categories.mjs';
 import { useDeskLanguage } from './DeskLanguage';
-import { Action, DeskTitle } from './OfficialUI';
+import { Action, DeskRefresh, DeskTitle } from './OfficialUI';
 import { desk, uploadDeskImage } from './desk';
 import { historicalArchiveAlbums, historicalArchivePhotos } from '../../../src/time-machine/photos';
 
@@ -115,20 +116,44 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
 
   return (
     <>
-      <DeskTitle title={title}>
-        <div className="op-line op-album-actions">
-          <Action disabled={busy || Boolean(editing)} onClick={refresh}>{t('刷新')}</Action>
-          <Action disabled={busy || Boolean(editing) || eventsLoading || Boolean(eventsError) || !writableAlbums.length}
-            onClick={() => {
-              setError('');
-              const eventId = writableAlbums.find(item => item.id === event)?.id
-                ?? (writableAlbums.length === 1 ? writableAlbums[0].id : '');
-              setEditing({ ...emptyPhoto, eventId, ...(category === 'team-building' && {category:'team-building'}) });
-            }}>
-            <FiPlus aria-hidden="true" /> {t('添加照片')}
-          </Action>
-        </div>
-      </DeskTitle>
+      <div className="op-album-toolbar">
+        <DeskTitle title={title}>
+          <div className="op-line op-album-actions">
+            <DeskRefresh disabled={busy || Boolean(editing)} onClick={refresh} />
+            <Action disabled={busy || Boolean(editing) || eventsLoading || Boolean(eventsError) || !writableAlbums.length}
+              onClick={() => {
+                setError('');
+                const eventId = writableAlbums.find(item => item.id === event)?.id
+                  ?? (writableAlbums.length === 1 ? writableAlbums[0].id : '');
+                setEditing({ ...emptyPhoto, eventId, ...(category === 'team-building' && {category:'team-building'}) });
+              }}>
+              <FiPlus aria-hidden="true" /> {t('添加照片')}
+            </Action>
+          </div>
+        </DeskTitle>
+        {!editing && <>
+          <div className="op-tabs op-category-tabs" role="group" aria-label={t('相册分类')}>
+            {filters.map(key => <button key={key} type="button" aria-pressed={category === key} onClick={() => {
+              setCategory(key);
+              setEvent('');
+              setPage(1);
+            }}>{t(key === 'all' ? '全部' : archiveCategories[key])}</button>)}
+          </div>
+          <div className="op-filters op-album-filters">
+            <label className="community-field">
+              <span className="op-album-filter-label">{t('选择活动')}</span>
+              <DeskSelect aria-label={t('选择活动')} value={event} onChange={changeEvent => {
+                setEvent(changeEvent.target.value);
+                setPage(1);
+              }}>
+                <option value="">{t('所有活动')}</option>
+                {filteredAlbums.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </DeskSelect>
+            </label>
+            {!loadingAlbum && !error && !eventsError && <span role="status">{t('{0} 张照片', [shown.length])}</span>}
+          </div>
+        </>}
+      </div>
       {editing ? (
         <fieldset disabled={busy || uploading} className="op-photo-form op-editor-fields op-form-section">
           <h2>{t(editing.id ? '编辑照片' : '添加照片')}</h2>
@@ -138,12 +163,12 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
             <div className="op-photo-fields">
               <label className="community-field">
                 {t('所属活动')}
-                <select aria-label={t('所属活动')} value={editing.eventId} disabled={Boolean(editing.id)}
+                <DeskSelect aria-label={t('所属活动')} value={editing.eventId} disabled={Boolean(editing.id)}
                   onChange={event => change('eventId', event.target.value)}>
                   <option value="" disabled>{t('选择活动')}</option>
                   {(editingAlbum && editing.id ? [editingAlbum] : writableAlbums).map(item =>
                     <option key={item.id} value={item.id}>{t(item.name)}</option>)}
-                </select>
+                </DeskSelect>
               </label>
               <label className="community-field">
                 {t('照片说明')}
@@ -175,26 +200,6 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
         </fieldset>
       ) : (
         <section className="op-album" aria-label={t('活动相册')}>
-          <div className="op-tabs op-category-tabs" role="group" aria-label={t('相册分类')}>
-            {filters.map(key => <button key={key} type="button" aria-pressed={category === key} onClick={() => {
-              setCategory(key);
-              setEvent('');
-              setPage(1);
-            }}>{t(key === 'all' ? '全部' : archiveCategories[key])}</button>)}
-          </div>
-          <div className="op-filters op-album-filters">
-            <label className="community-field">
-              {t('选择活动')}
-              <select aria-label={t('选择活动')} value={event} onChange={changeEvent => {
-                setEvent(changeEvent.target.value);
-                setPage(1);
-              }}>
-                <option value="">{t('所有活动')}</option>
-                {filteredAlbums.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-            {!loadingAlbum && !error && !eventsError && <span role="status">{t('{0} 张照片', [shown.length])}</span>}
-          </div>
           {(eventsError || error) && <p role="alert">{t(eventsError || error)}</p>}
           {pictures.length ? <ul className="op-album-grid">
               {pictures.map(photo => {

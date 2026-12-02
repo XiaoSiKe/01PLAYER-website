@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { readDeskOptions, readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
 
 // Called from the isolated operations integration run with disposable staff and player accounts.
 export async function verifyUserDirectory({ admin, site, owner, operator, email, password, id }) {
@@ -24,13 +25,13 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
       await page.goto('/admin/community-users');
       await page.getByRole('heading', { name: '玩家管理' }).waitFor();
       const identities = page.getByRole('combobox', { name: '身份', exact: true });
-      assert.deepEqual(await identities.locator('option').allTextContents(),
+      assert.deepEqual(await readDeskOptions(identities),
         ['全部身份', '头号玩家', '先锋玩家', '零一玩家']);
-      await identities.selectOption('pioneer');
+      await selectDeskValue(identities, 'pioneer');
       await page.getByText('共 1 个账号', { exact: true }).waitFor();
       assert.ok((await page.locator('.cu-role').allTextContents()).every(identity => identity === '先锋玩家'));
       if (role === 'owner') {
-        await identities.selectOption('all');
+        await selectDeskValue(identities, 'all');
         const administratorEmail = 'directory-' + crypto.randomUUID() + '@example.test';
         const initialPassword = crypto.randomUUID();
         const updatedPassword = crypto.randomUUID();
@@ -38,8 +39,8 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await page.getByLabel('邮箱').fill(administratorEmail);
         await page.getByLabel('密码', { exact: false }).fill(initialPassword);
         const staffIdentity = page.getByRole('combobox', { name: '运营身份' });
-        assert.equal(await staffIdentity.inputValue(), 'operator');
-        await staffIdentity.selectOption('owner');
+        assert.equal(await readDeskValue(staffIdentity), 'operator');
+        await selectDeskValue(staffIdentity, 'owner');
         await page.getByRole('button', { name: '创建零一账号' }).click();
         await page.getByRole('heading', { name: administratorEmail }).waitFor();
         await page.getByRole('region', { name: '账号资料' }).getByText('头号玩家', { exact: true }).waitFor();
@@ -61,7 +62,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         });
         assert.equal(login.status, 200);
         await login.body?.cancel();
-        await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+        await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
       } else {
         assert.equal(await page.getByRole('link', { name: '新增零一账号' }).count(), 0);
         await page.locator('.cu-list a').click();
@@ -73,8 +74,8 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await staffProfile.getByRole('textbox', { name: '大学' }).fill('福州大学');
         await staffProfile.getByRole('button', { name: '保存资料' }).click();
         await staffActions.getByText('玩家资料已保存。').waitFor();
-        await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
-        await identities.selectOption('all');
+        await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+        await selectDeskValue(identities, 'all');
       }
       await page.getByLabel('搜索账号').fill(email);
       await page.getByRole('button', { name: '搜索', exact: true }).click();
@@ -107,7 +108,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await accountButton.click();
         await account.getByText('先锋玩家可查看用户资料。账号状态与登录设备由头号玩家管理。').waitFor();
       } else {
-        await account.getByRole('combobox', { name: '玩家级别', exact: true }).selectOption('pioneer');
+        await selectDeskValue(account.getByRole('combobox', { name: '玩家级别', exact: true }), 'pioneer');
         await account.getByRole('button', { name: '保存级别', exact: true }).click();
         await actions.getByText('玩家级别已保存。', { exact: true }).waitFor();
         await activity.getByRole('button', { name: '报名记录 1' }).click();
@@ -191,7 +192,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await page.getByRole('button', { name: '停用账号', exact: true }).waitFor();
         await player.close();
       }
-      await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+      await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
       await page.getByText('共 1 个账号').waitFor();
       assert.equal(await page.getByLabel('搜索账号').inputValue(), email);
       assert.deepEqual(errors, []);
