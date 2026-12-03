@@ -508,8 +508,9 @@ function StaffAccountForm({ account, onSubmit }) {
       {creating && <Field label={t('昵称')} name="name" autoComplete="off" maxLength={40} />}
       <Field label={t('邮箱')} name="email" type="email" autoComplete="off" required defaultValue={account?.email} />
       {creating && <label className="community-field">
-        <span id="cu-staff-role-label">{t('运营身份')}</span>
-        <DeskSelect name="role" aria-labelledby="cu-staff-role-label" defaultValue="operator">
+        <span id="cu-staff-role-label">{t('玩家级别')}</span>
+        <DeskSelect name="role" aria-labelledby="cu-staff-role-label" defaultValue="player">
+          <option value="player">{t(playerIdentityLabels.player)}</option>
           <option value="operator">{t(playerIdentityLabels.pioneer)}</option>
           <option value="owner">{t(playerIdentityLabels.head)}</option>
         </DeskSelect>

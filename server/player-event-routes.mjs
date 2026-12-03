@@ -256,7 +256,7 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
     } else if (id === 'projects' && action && subAction === 'review') {
       const project = db.projects.find(item => item.id === action);
       if (!project) fail(404, '项目不存在。');
-      result = reviewProject(project, body, staff.id);
+      result = reviewProject(project, body, staff.id, db);
     } else fail(404, '后台接口不存在。');
     persist(db);
     send(changedEvent ? eventView(changedEvent, db, true) : result);
@@ -273,7 +273,10 @@ function saveStaffProject(db, body, existingId, staffId, imageDirectory) {
   if (eventId && eventId !== project?.eventId && !db.events.some(event => event.id === eventId && isPublished(event))) {
     fail(404, '关联的活动不存在或尚未发布。');
   }
-  const data = { ...projectFields(body, eventId, imageDirectory), author: text(body.author, '公开署名', 80) };
+  const ownerId = text(body.ownerId, '用户', 120);
+  const owner = db.users.find(user => user.id === ownerId);
+  if (!owner) fail(400, '所选用户不存在，请重新选择用户。');
+  const data = { ...projectFields(body, eventId, imageDirectory), ownerId: owner.id, author: owner.name };
   if (project) {
     if ((existingId || project.createdByStaff === staffId) &&
         Object.entries(data).every(([key, value]) => isDeepStrictEqual(project[key], value)) &&
@@ -283,17 +286,19 @@ function saveStaffProject(db, body, existingId, staffId, imageDirectory) {
     return { project, changed: true };
   }
   const created = {
-    ...data, id, ownerId: null, createdByStaff: staffId, status: 'pending', reviewNote: '',
+    ...data, id, createdByStaff: staffId, status: 'pending', reviewNote: '',
     example: db.demo, createdAt: new Date().toISOString(),
   };
   db.projects.unshift(created);
   return { project: created, changed: true };
 }
 
-export function reviewProject(project, body, actorId) {
+export function reviewProject(project, body, actorId, db) {
   if (body.reviewRevision !== undefined && body.reviewRevision !== digest(JSON.stringify(project))) fail(409,'作品内容或状态已变化，请重新核对。');
   if (project.status !== 'pending') fail(409, '该项目已处理，请刷新列表。');
   if (!['approved', 'returned'].includes(body.status)) fail(400, '请选择审核结果。');
+  if (body.status === 'approved' && project.createdByStaff && !db.users.some(user => user.id === project.ownerId))
+    fail(400, '作品必须关联用户账号，请退回并选择用户后重新提交。');
   project.reviewNote = body.status === 'returned' ? text(body.note, '修改建议', 1500) : '';
   project.status = body.status; project.reviewedBy = actorId; project.reviewedAt = new Date().toISOString();
   return project;

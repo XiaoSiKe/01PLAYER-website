@@ -38,13 +38,23 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await page.getByRole('link', { name: '新增', exact: true }).click();
         await page.getByLabel('邮箱').fill(administratorEmail);
         await page.getByLabel('密码', { exact: false }).fill(initialPassword);
-        const staffIdentity = page.getByRole('combobox', { name: '运营身份' });
-        assert.equal(await readDeskValue(staffIdentity), 'operator');
-        await selectDeskValue(staffIdentity, 'owner');
+        const staffIdentity = page.getByRole('combobox', { name: '玩家级别', exact: true });
+        assert.deepEqual(await readDeskOptions(staffIdentity), ['零一玩家', '先锋玩家', '头号玩家']);
+        assert.equal(await readDeskValue(staffIdentity), 'player');
         await page.getByRole('button', { name: '创建零一账号' }).click();
         await page.getByRole('heading', { name: administratorEmail }).waitFor();
-        await page.getByRole('region', { name: '账号资料' }).getByText('头号玩家', { exact: true }).waitFor();
+        const facts = page.getByRole('region', { name: '账号资料' });
+        await facts.getByText('零一玩家', { exact: true }).waitFor();
         const staffActions = page.getByRole('region', { name: '账号操作' });
+        const settings = staffActions.getByRole('region', { name: '账号设置', exact: true });
+        const level = settings.getByRole('combobox', { name: '玩家级别', exact: true });
+        assert.deepEqual(await readDeskOptions(level), ['头号玩家', '先锋玩家', '零一玩家']);
+        for (const [identity, label] of [['pioneer', '先锋玩家'], ['head', '头号玩家'], ['player', '零一玩家'], ['head', '头号玩家']]) {
+          await selectDeskValue(level, identity);
+          await settings.getByRole('button', { name: '保存级别', exact: true }).click();
+          await facts.getByText(label, { exact: true }).waitFor();
+          assert.equal(await readDeskValue(level), identity);
+        }
         await staffActions.getByRole('button', { name: '玩家资料', exact: true }).click();
         const staffProfile = staffActions.getByRole('region', { name: '玩家资料', exact: true });
         await staffProfile.getByRole('textbox', { name: /^昵称/ }).fill('头号玩家资料验收');

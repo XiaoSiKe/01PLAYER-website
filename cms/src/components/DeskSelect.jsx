@@ -21,7 +21,7 @@ function optionsFrom(children, disabled = false) {
   });
 }
 
-export default function DeskSelect({ children, value, defaultValue, onChange, onInvalid, disabled, id, ...props }) {
+export default function DeskSelect({ children, value, defaultValue, onChange, onInvalid, disabled, id, searchable = false, ...props }) {
   const { t } = useDeskLanguage();
   const instance = useId();
   const native = useRef(null);
@@ -72,7 +72,7 @@ export default function DeskSelect({ children, value, defaultValue, onChange, on
       }}
       value={flatOptions.find(option => option.value === selected) || null}
       isDisabled={Boolean(disabled || inheritedDisabled)} isClearable={false}
-      isSearchable={false} placeholder={t('请选择')}
+      isSearchable={searchable} placeholder={t('请选择')}
       noOptionsMessage={() => t('没有匹配项')}
       menuPlacement="bottom" menuPosition="absolute" menuPortalTarget={portal}
       menuShouldScrollIntoView minMenuHeight={88} maxMenuHeight={288}

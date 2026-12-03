@@ -32,6 +32,16 @@ export function desk(path, data, query, signal) {
     body: JSON.stringify({ path, method: data === undefined ? 'GET' : 'POST', data, query }),
   }, signal);
 }
+export async function readProjectUsers(signal) {
+  const users = new Map();
+  let page = 1;
+  while (true) {
+    const result = await desk('staff/users', undefined, { status: 'all', page: String(page), pageSize: '100' }, signal);
+    for (const user of result.items) users.set(user.id, user);
+    if (result.page >= result.totalPages) return [...users.values()];
+    page = result.page + 1;
+  }
+}
 export async function uploadDeskImage(file, alt) {
   const body = new FormData();
   body.set('file', file);

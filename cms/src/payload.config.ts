@@ -105,7 +105,7 @@ export default buildConfig({
           name: 'role',
           type: 'select',
           label: '身份',
-          defaultValue: 'operator',
+          defaultValue: 'player',
           admin: { hidden: true },
           required: true,
           options: [
