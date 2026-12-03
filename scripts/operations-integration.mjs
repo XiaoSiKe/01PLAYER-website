@@ -237,6 +237,17 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
   const directory = await endpoint('player-directory?q=' + encodeURIComponent(email), { cookie });
   assert.deepEqual(directory.items.map(row => [row.id, row.identity, row.source]), [[id, 'head', 'community']]);
   await deskAsPlayer(path + '/level', { status: 400, body: { method: 'POST', path: path + '/level', data: { identity: 'player' } } });
+  const disposableStaff = (await endpoint('staff', { method: 'POST', auth: owner, status: 201,
+    body: { email: 'retired-' + randomUUID() + '@example.test', password: token(), role: 'owner' } })).doc;
+  const staffKey = 'staff:' + disposableStaff.id;
+  const remove = (keys, status = 200) => endpoint('player-directory/bulk-delete', {
+    method: 'POST', staff: true, cookie, body: { keys }, status,
+  });
+  await remove([id, staffKey], 400);
+  assert.equal((await endpoint('player-directory?q=' + encodeURIComponent(disposableStaff.email), { cookie })).total, 1);
+  assert.deepEqual(await remove([staffKey]), { deleted: 1 });
+  assert.equal((await endpoint('player-directory?q=' + encodeURIComponent(disposableStaff.email), { cookie })).total, 0);
+  assert.equal((await endpoint('staff/me', { cookie })).user.communityUserId, id);
 
   if (process.env.OPERATIONS_BROWSER === '1') {
     const { chromium } = await import('playwright-core');
@@ -255,7 +266,7 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
       assert.equal(await form.count(), 1);
       assert.equal(await page.getByRole('group', { name: '登录方式', exact: true }).count(), 0);
       await logIn({ email, password });
-      await page.getByRole('link', { name: '新增零一账号', exact: true }).waitFor();
+      await page.getByRole('link', { name: '新增', exact: true }).waitFor();
       const expand = page.getByRole('button', { name: '展开导航', exact: true });
       if (await expand.isVisible()) await expand.click();
       const profile = page.locator('.op-nav__profile');
@@ -265,7 +276,7 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
       await setLevel('pioneer');
       await page.goto('/admin/community-users');
       await page.getByRole('heading', { name: '玩家管理', exact: true }).waitFor();
-      assert.equal(await page.getByRole('link', { name: '新增零一账号', exact: true }).count(), 0);
+      assert.equal(await page.getByRole('link', { name: '新增', exact: true }).count(), 0);
       if (await expand.isVisible()) await expand.click();
       await page.getByRole('button', { name: '登出', exact: true }).click();
       await page.waitForURL(url => url.pathname === '/admin/login');
@@ -281,7 +292,7 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
       await page.goto('/admin/community-users');
       await page.waitForURL(url => url.pathname === '/admin/login');
       await logIn(legacyLogin);
-      await page.getByRole('link', { name: '新增零一账号', exact: true }).waitFor();
+      await page.getByRole('link', { name: '新增', exact: true }).waitFor();
       const existing = (await (await page.request.get('/cms-api/staff/me')).json()).user;
       assert.equal(existing.email, legacyLogin.email);
       assert.ok(!existing.communityUserId);
