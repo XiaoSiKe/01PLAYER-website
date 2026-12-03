@@ -127,9 +127,11 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     await page.goto(site+'/players?event='+id);
+    const websiteEntry = page.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/});
+    await websiteEntry.waitFor();
     assert.equal(await details.count(), 0);
     assert.equal(await report.count(), 0);
-    await page.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).click();
+    await websiteEntry.click();
     await page.getByRole('button',{name:'提交报名',exact:true}).waitFor();
     await page.getByText('主办方审核后确认报名。',{exact:false}).waitFor();
 
@@ -173,7 +175,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await desk('staff/events/'+id,'POST',{status:'active',category:'competition',submissionsOpen:true});await desk('staff/events/'+id+'/publish','POST',{});
     await page.goto(site+'/players?event='+id);
     await page.getByRole('link',{name:'参与赛事',exact:true}).waitFor();
-    assert.equal(await page.getByRole('link',{name:'查看本场影像',exact:false}).count(),0);
+    await page.getByRole('link',{name:'查看本场影像',exact:true}).waitFor();
     await page.getByRole('link',{name:'参与赛事',exact:true}).click();
     await page.getByRole('button',{name:'提交报名',exact:true}).waitFor();
     for(let i=0;i<3;i++){
