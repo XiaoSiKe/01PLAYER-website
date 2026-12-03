@@ -1,3 +1,4 @@
+import { posterFrameStyle } from './poster-frame.js';
 import FilterSearch from '../FilterSearch';
 import useMediaQuery from '../../components/useMediaQuery';
 import { useEffect, useState } from 'react';
@@ -26,13 +27,27 @@ const statusOptions = [{ id: 'all', label: '全部状态' }, ...Object.entries(e
 
 function EventPoster({ event, eager = false }) {
   const [failed, setFailed] = useState('');
+  const [loaded, setLoaded] = useState('');
   const sample = !event.coverUrl && event.example ? sampleEventPosters[event.id] : null;
   const image = event.coverUrl || sample?.src;
   const available = image && failed !== image;
+  const style = posterFrameStyle(event.coverPosition) || { objectPosition: sample?.position };
+  const preview = event.coverPreview || (/^\/cms-api\/media\/file\/[^/?#]+$/.test(image) ? image + '?previewWidth=240' : '');
+  async function finishPreview(event) {
+    if (!preview) return;
+    const element = event.currentTarget;
+    const source = element.currentSrc;
+    try {
+      await element.decode();
+      if (element.isConnected && element.currentSrc === source) setLoaded(image);
+    } catch { /* Keep the preview if resizing or navigation interrupts decoding. */ }
+  }
   return <div className="event-poster">
     <img aria-hidden="true" className="event-poster-mark" src={siteAsset('/images/club-logo-white.svg')} alt="" />
+    {preview && loaded !== image && <img className="event-poster-image" style={style} alt="" src={preview}
+      loading={eager ? 'eager' : 'lazy'} decoding="async" />}
     {available && <ResponsiveImage className="event-poster-image" src={image} alt="" fit="cover"
-      style={sample?.position ? { objectPosition: sample.position } : undefined} eager={eager} onError={() => setFailed(image)} />}
+      style={style} eager={eager} fetchPriority={eager ? 'high' : 'auto'} onLoad={finishPreview} onError={() => setFailed(image)} />}
   </div>;
 }
 

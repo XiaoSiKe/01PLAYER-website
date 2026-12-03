@@ -730,7 +730,12 @@ async function run() {
     assert.equal(thumbResponse.status, 200);
     assert.equal(new URL(thumbResponse.url).pathname, albumAsset.sizes.thumb.url);
     assert.equal((await sharp(Buffer.from(await thumbResponse.arrayBuffer())).metadata()).width, 240);
-    assert.deepEqual(await request(new URL(albumAsset.url + '?previewWidth=640', admin)), img);
+    const originalResponse = await fetch(new URL(albumAsset.url + '?previewWidth=640', admin));
+    assert.equal(new URL(originalResponse.url).pathname, albumAsset.url);
+    assert.deepEqual(Buffer.from(await originalResponse.arrayBuffer()), img);
+    assert.match(thumbResponse.headers.get('cache-control'), /max-age=3600/);
+    const legacyCover = await fetch(new URL(albumAsset.sizes.thumb.url + '?previewWidth=120', admin), { redirect: 'manual' });
+    assert.equal(legacyCover.headers.get('location'), albumAsset.sizes.thumb.url);
     await desk('staff/events/'+eventId,'POST',{status:'active'});
     await desk('staff/events/'+eventId+'/publish','POST',{});
     const photo=await desk('staff/photos','POST',{eventId,title:'活动合影',category:'activity',imageUrl:albumAsset.url,credit:'拍摄者'});

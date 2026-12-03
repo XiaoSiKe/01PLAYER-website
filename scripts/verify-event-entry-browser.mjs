@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
 import { readDeskOptions, readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
@@ -27,6 +29,22 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByLabel('活动名称',{exact:true}).fill(name);
     await page.getByLabel('活动介绍',{exact:true}).fill(Array.from({length:70},(_,i)=>'第 '+i+' 段：一起探索并完成一个真实项目，记录各自的尝试和反馈。').join('\n\n'));
     await page.getByLabel('对外展示日期',{exact:true}).fill((new Date().getUTCFullYear()+1)+'.12.01');
+    const sharp = createRequire(new URL('../cms/package.json', import.meta.url))('sharp');
+    const fixture = fileURLToPath(new URL('../public/images/activity-photos/activity-05.jpg', import.meta.url));
+    const poster = await sharp(fixture).png().toBuffer();
+    assert.ok(poster.length > 256 * 1024);
+    const posted = page.waitForResponse(r => new URL(r.url()).pathname === '/cms-api/media' && r.request().method() === 'POST');
+    await page.getByLabel('上传活动海报').setInputFiles({ name: 'event-poster.png', mimeType: 'image/png', buffer: poster });
+    const media = (await (await posted).json()).doc;
+    assert.equal(media.mimeType, 'image/webp');
+    assert.ok(media.filesize < poster.length);
+    const legacy = await context.request.get(site + media.sizes.card.url + '?previewWidth=240');
+    assert.equal(new URL(legacy.url()).pathname, media.sizes.thumb.url);
+    await page.getByText('海报已上传。', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '调整展示区域' }).click();
+    await page.getByLabel('垂直位置').press('End');
+    await page.getByLabel('放大倍数').press('ArrowRight');
+    await page.getByRole('button', { name: '使用此区域' }).click();
     const entry=page.getByLabel('报名入口',{exact:true});
     assert.equal(await readDeskValue(entry),'website');
     await selectDeskValue(page.getByLabel('报名确认方式',{exact:true}),'review');
@@ -67,6 +85,44 @@ export async function verifyEventEntry({site,operator,desk}) {
     console.log('活动入口浏览器：检查活动详情与固定布局…');
     await page.goto(site+'/players?event='+id);
     await page.getByRole('heading',{name,exact:true}).waitFor();
+    assert.deepEqual(external.coverPosition, { x: 50, y: 100, zoom: 1.1 });
+    assert.match(external.coverPreview, /^data:image\/webp;base64,/);
+    const cover = page.locator('.detail-hero .event-poster-image[data-image-managed]');
+    await cover.evaluate(async el => {
+      while (!el.currentSrc) await new Promise(requestAnimationFrame);
+      await el.decode();
+    });
+    assert.equal(await cover.evaluate(el => getComputedStyle(el).objectPosition), '50% 100%');
+    // A new document must reuse the poster bytes in the browser HTTP cache.
+    await page.goto(site + '/players?event=' + id + '&from=%2Fplayers');
+    await cover.evaluate(async el => {
+      while (!el.currentSrc) await new Promise(requestAnimationFrame);
+      await el.decode();
+    });
+    const transferred = await cover.evaluate(el => performance.getEntriesByName(el.currentSrc).at(-1)?.transferSize);
+    assert.equal(transferred, 0, 'Reopening the event should reuse the cached poster');
+    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 2, hasTouch: true });
+    try {
+      const phone = await mobile.newPage();
+      let release;
+      const hold = new Promise(resolve => { release = resolve; });
+      await phone.route('**/cms-api/media/file/**', async route => {
+        await hold;
+        await route.continue();
+      });
+      try {
+        await phone.goto(site + '/players?event=' + id, { waitUntil: 'domcontentloaded' });
+        const tiny = phone.locator('.detail-hero img[src^="data:image/webp"]');
+        await tiny.waitFor();
+        await tiny.evaluate(el => el.decode());
+        assert.equal(await tiny.evaluate(el => el.naturalWidth > 0 && getComputedStyle(el).objectPosition === '50% 100%'), true);
+      } finally { release(); }
+      await phone.waitForFunction(() => {
+        const full = document.querySelector('.detail-hero img[data-image-managed]');
+        return full?.complete && full.naturalWidth > 0 && !document.querySelector('.detail-hero img[src^="data:image/webp"]');
+      });
+    } finally { await mobile.close(); }
+    console.log('海报上传 ' + poster.length + ' → ' + media.filesize + ' 字节；详情再次进入传输 ' + transferred + ' 字节。');
     assert.equal(await page.getByRole('link',{name:'活动报名',exact:true}).count(),0);
     await page.getByRole('link',{name:'参与团建',exact:true}).waitFor();
     const participation=page.locator('.event-entry-facts .event-entry-participation');
@@ -91,11 +147,16 @@ export async function verifyEventEntry({site,operator,desk}) {
     assert.deepEqual(await team.evaluate(style),await share.evaluate(style));
     async function pinned(selector) {
       const side=page.locator(selector);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const start=await side.evaluate(el=>el.getBoundingClientRect().top+scrollY);
-      await page.evaluate(y=>scrollTo(0,y),start+200);
-      const first=await side.evaluate(el=>el.getBoundingClientRect().top);
-      await page.evaluate(y=>scrollTo(0,y),start+600);
-      const second=await side.evaluate(el=>el.getBoundingClientRect().top);
+      const topAfterScroll = y => side.evaluate(async (el, target) => {
+        scrollTo({ top: target, behavior: 'instant' });
+        // The sticky offset is updated by ResizeObserver after layout.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return el.getBoundingClientRect().top;
+      }, y);
+      const first=await topAfterScroll(start+200);
+      const second=await topAfterScroll(start+600);
       assert.ok(Math.abs(first-second)<2,`信息栏未固定：${first} -> ${second}`);
       assert.ok(second>=0);
       assert.equal(await side.evaluate(el=>getComputedStyle(el).position),'sticky');

@@ -5,6 +5,7 @@ import { dir } from '../env.mjs';
 
 const blankManifest = () => ({ sections: {}, copy: {}, assets: {}, images: {} });
 const mediaIndex = new Map();
+const mediaOriginals = new Map();
 export function manifest() {
   const path = resolve(dir, 'manifest.json');
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : blankManifest();
@@ -54,21 +55,24 @@ export function publishedImage(doc) {
     .map((s) => ({ src: s.url, width: s.width, height: s.height }))
     .sort((a, b) => Math.max(a.width, a.height) - Math.max(b.width, b.height));
   variants.push({ src: doc.url, width: doc.width, height: doc.height });
+  for (const variant of variants) mediaOriginals.set(variant.src, doc.url);
   mediaIndex.set(doc.url, { width: doc.width, height: doc.height, variants });
 }
 export function forgetImage(url) {
+  for (const variant of mediaIndex.get(url)?.variants || []) mediaOriginals.delete(variant.src);
   mediaIndex.delete(url);
 }
 export function serveMediaPreview(req, { params }) {
   const width = Number(req.searchParams?.get('previewWidth'));
   if (!Number.isSafeInteger(width) || width <= 0) return;
-  const original = '/cms-api/media/file/' + encodeURIComponent(params.filename);
-  const image = mediaIndex.get(original);
-  if (!image || width >= image.width) return;
-  const preview = image.variants.find(variant => variant.width >= width);
-  if (preview && preview.src !== original) {
-    return new Response(null, { status: 302, headers: { Location: preview.src, 'Cache-Control': 'public, max-age=300' } });
-  }
+  const requested = '/cms-api/media/file/' + encodeURIComponent(params.filename);
+  const image = mediaIndex.get(mediaOriginals.get(requested));
+  if (!image) return;
+  // Older events store the wide variant. Respect that upper bound and reuse
+  // the same underlying file URL for every viewport requesting this size.
+  const limit = image.variants.find(variant => variant.src === requested)?.width || image.width;
+  const preview = image.variants.find(variant => variant.width >= Math.min(width, limit));
+  if (preview) return new Response(null, { status: 302, headers: { Location: preview.src, 'Cache-Control': 'private, max-age=3600' } });
 }
 export async function restorePublishedContent(payload, defaults) {
   // Recover the public read model from committed SQLite content, including after a restore.

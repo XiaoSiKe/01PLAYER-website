@@ -223,6 +223,10 @@ export default buildConfig({
       upload: {
         staticDir: resolve(dir, 'media'),
         handlers: [serveMediaPreview],
+        modifyResponseHeaders: ({ headers }) => {
+          if (headers.has('Content-Type')) headers.set('Cache-Control', 'private, max-age=3600');
+          return headers;
+        },
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'],
         imageSizes: [
           { name: 'thumb', width: 240, withoutEnlargement: true },
