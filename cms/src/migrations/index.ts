@@ -3,6 +3,7 @@ import * as migration_20261129_022130_player_profiles from './20261129_022130_pl
 import * as migration_20261129_032053_community_login from './20261129_032053_community_login';
 import * as migration_20261201_010000_player_bio from './20261201_010000_player_bio';
 import * as migration_20261201_140000_huoye_project from './20261201_140000_huoye_project';
+import * as migration_20261203_033000_business_order from './20261203_033000_business_order';
 
 export const migrations = [
   {
@@ -29,5 +30,10 @@ export const migrations = [
     up: migration_20261201_140000_huoye_project.up,
     down: migration_20261201_140000_huoye_project.down,
     name: '20261201_140000_huoye_project',
+  },
+  {
+    up: migration_20261203_033000_business_order.up,
+    down: migration_20261203_033000_business_order.down,
+    name: '20261203_033000_business_order',
   },
 ];
