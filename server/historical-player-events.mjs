@@ -25,10 +25,9 @@ export function backfillHistoricalEvents(existing) {
       }
       continue;
     }
-    const team = album.category === 'team-building';
     events.push({
-      id: album.playerEventId, name: album.name, type: team ? '团建' : eventCategories[album.category],
-      category: team ? 'activity' : album.category, series: album.series || '', ...detail,
+      id: album.playerEventId, name: album.name, type: eventCategories[album.category],
+      category: album.category, series: album.series || '', ...detail,
       coverUrl: album.photos[0].fullImage || album.photos[0].image, rules: [], formFields: [],
       status: 'ended', submissionsOpen: false, example: false, publicationStatus: 'published', managedBy: 'archive',
     });

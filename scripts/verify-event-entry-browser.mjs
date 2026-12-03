@@ -21,8 +21,8 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('heading',{name:'新建玩家计划',exact:true}).waitFor();
     console.log('活动入口浏览器：编辑内外部报名设置…');
     const category=page.getByRole('combobox',{name:'活动类型',exact:true});
-    assert.deepEqual(await readDeskOptions(category),['赛事','沙龙','合作']);
-    await selectDeskValue(category,'activity');
+    assert.deepEqual(await readDeskOptions(category),['赛事','沙龙','合作','团建']);
+    await selectDeskValue(category,'team-building');
     const name='报名入口验收 '+randomUUID();
     await page.getByLabel('活动名称',{exact:true}).fill(name);
     await page.getByLabel('活动介绍',{exact:true}).fill(Array.from({length:70},(_,i)=>'第 '+i+' 段：一起探索并完成一个真实项目，记录各自的尝试和反馈。').join('\n\n'));
@@ -57,7 +57,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     const id=new URL(page.url()).searchParams.get('edit');assert.ok(id);
     const external=await desk('staff/events/'+id);assert.equal(external.registrationDestination,'external');
-    assert.equal(external.category,'activity');assert.equal(external.type,'合作');
+    assert.equal(external.category,'team-building');assert.equal(external.type,'团建');
     await page.getByRole('button',{name:'预览活动',exact:true}).click();
     await page.getByRole('heading',{name:'外部报名',exact:true}).waitFor();
     await page.getByText(externalUrl,{exact:true}).waitFor();
@@ -68,10 +68,10 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.goto(site+'/players?event='+id);
     await page.getByRole('heading',{name,exact:true}).waitFor();
     assert.equal(await page.getByRole('link',{name:'活动报名',exact:true}).count(),0);
-    await page.getByRole('link',{name:'参与合作',exact:true}).waitFor();
+    await page.getByRole('link',{name:'参与团建',exact:true}).waitFor();
     const participation=page.locator('.event-entry-facts .event-entry-participation');
     assert.equal(await participation.locator('dt').innerText(),'参与方式');
-    assert.equal(await participation.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).getAttribute('href'),externalUrl);
+    assert.equal(await participation.getByRole('link',{name:/^参与(赛事|沙龙|合作|团建)$/}).getAttribute('href'),externalUrl);
     const details = page.getByRole('link', { name: '详情', exact: true });
     const report = page.getByRole('link', { name: '报道', exact: true });
     assert.equal(await report.getAttribute('href'), reportUrl);
@@ -141,7 +141,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     await page.goto(site+'/players?event='+id);
-    const websiteEntry = page.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/});
+    const websiteEntry = page.getByRole('link',{name:/^参与(赛事|沙龙|合作|团建)$/});
     await websiteEntry.waitFor();
     assert.equal(await details.count(), 0);
     assert.equal(await report.count(), 0);
@@ -219,7 +219,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.goto(site+'/admin/operations?tab=events&category=activity');
     const typeFilters=page.getByRole('group',{name:'活动类型'});
     await typeFilters.getByRole('button',{name:'合作',exact:true}).waitFor();
-    assert.deepEqual(await typeFilters.getByRole('button').allTextContents(),['全部','赛事','沙龙','合作']);
+    assert.deepEqual(await typeFilters.getByRole('button').allTextContents(),['全部','赛事','沙龙','合作','团建']);
     await page.waitForFunction(()=>document.querySelector('.op-category-tabs [aria-pressed="true"]')?.textContent==='合作');
     await page.getByText(name,{exact:true}).waitFor();
     console.log('活动入口浏览器通过：后台内外部切换、外链跳转、官网报名表、两种状态组队发布、同款按钮、桌面活动及项目固定、短屏与手机滚动。');

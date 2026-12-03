@@ -81,8 +81,8 @@ test('open listings and registration links expire at the same instant', () => {
 });
 
 
-test('活动类型按赛事、沙龙、共创排序，旧活动编码兼容共创',()=>{
- assert.deepEqual(Object.values(eventCategories),['赛事','沙龙','合作']);
+test('活动类型按赛事、沙龙、合作、团建排序，兼容旧编码',()=>{
+ assert.deepEqual(Object.values(eventCategories),['赛事','沙龙','合作','团建']);
  assert.equal(eventParticipationLabels.activity,'参与合作');
  assert.equal(eventCategory({type:'AI 共创活动'}),'activity');
  assert.equal(eventCategory({category:'activity',type:'共创'}),'activity');
@@ -90,11 +90,12 @@ test('活动类型按赛事、沙龙、共创排序，旧活动编码兼容共�
 });
 
 
-test('合作类型兼容旧共创标记，团建独立归档且不增加玩家计划类型',()=>{
+test('合作类型兼容旧共创标记，历史团建使用团建类型并独立归档',()=>{
  assert.equal(eventType({category:'activity',type:'共创'}),'合作');
  assert.equal(eventType({type:'共创活动'}),'合作');
  assert.equal(eventType({category:'salon',type:'沙龙'}),'沙龙');
- assert.equal(eventCategories['team-building'],undefined);
+ assert.equal(eventCategory({category:'activity',type:'团建'}),'team-building');
+ assert.equal(eventParticipationLabels['team-building'],'参与团建');
  assert.deepEqual(Object.values(archiveCategories),['零一赛事','零一沙龙','零一合作','零一团建']);
  const album={category:'competition',photos:[{category:'competition'},{category:'team-building'},{category:'certificate'}]};
  assert.equal(archiveAlbumMatches(album,'team-building'),true);
