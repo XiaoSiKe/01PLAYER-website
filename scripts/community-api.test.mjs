@@ -200,14 +200,14 @@ test('活动结束后保留已提交作品的退回修改通道，但禁止新�
  const resubmitted=await player('edit/campus-agent',{...submission,description:'根据审核建议完善的详细说明'});assert.equal(resubmitted.status,'pending');
 });
 
-test('活动开始自动建专题、历史回填幂等、改名结束保留照片且不能跨活动串库',async t=>{
+test('活动发布即有专题、历史回填幂等、改名结束保留照片且不能跨活动串库',async t=>{
  const {client,dataFile}=await fixture(t),admin=client(),player=client(),visitor=client();
- const initial=await visitor('albums');assert.equal(initial.length,2);assert.ok(!initial.some(a=>a.eventId==='weekend-lab'));
+ const initial=await visitor('albums');assert.equal(initial.length,3);
+ const album=initial.find(a=>a.eventId==='weekend-lab');assert.equal(album.id,'weekend-lab');assert.equal(album.photos.length,0);
  await player('login',playerLogin);await admin('login',adminLogin);
  await player('event-status/weekend-lab',{status:'active'},403);
- await admin('photos',{eventId:'weekend-lab',title:'未开始的活动',imageUrl:'https://example.test/image.jpg',category:'activity'},409);
  await admin('event-status/weekend-lab',{status:'active',submissionsOpen:true});
- const album=(await visitor('albums')).find(a=>a.eventId==='weekend-lab');assert.equal(album.id,'weekend-lab');assert.equal(album.photos.length,0);
+ assert.equal((await visitor('albums')).find(a=>a.eventId==='weekend-lab').createdAt,album.createdAt);
  await admin('event-status/weekend-lab',{status:'active',submissionsOpen:true});assert.equal((await visitor('albums')).length,3);
  const photo={eventId:'weekend-lab',title:'本场合照',imageUrl:'https://example.test/photo.jpg',category:'activity',credit:'示例摄影'};
  await player('photos',photo,403);const added=await admin('photos',photo);assert.equal(added.eventId,'weekend-lab');
@@ -285,14 +285,16 @@ test('报名时保存投稿开关，活动开始才兑现，并在结束时停�
   const before = (await api.send('events/' + id)).data;
   assert.equal(before.status, 'open');
   assert.equal(before.registrationOpen, false);
-  assert.equal(before.hasAlbum, false);
+  assert.equal(before.hasAlbum, true);
+  const archive = (await api.send('albums')).data.find(album => album.eventId === id);
+  assert.equal(archive.id, id);
   assert.equal((await submit(id)).status, 409);
 
   t.mock.timers.setTime(Date.parse(startsAt));
   const current = (await api.send('events/' + id)).data;
   assert.equal(current.status, 'active');
   assert.equal(current.hasAlbum, true);
-  assert.equal((await api.send('albums')).data.find(album => album.eventId === id).createdAt, startsAt);
+  assert.equal((await api.send('albums')).data.find(album => album.eventId === id).createdAt, archive.createdAt);
   assert.equal((await submit(id)).data.status, 'pending');
   assert.equal((await submit(unchecked)).status, 409);
 
@@ -636,11 +638,11 @@ test('同一网络上查看已持有的回执，不会耗尽其他玩家提交�
 });
 
 
-test('运营人员管理已开始的专题照片，公开更新归档和图片引用', async t => {
+test('活动发布后即可上传专题照片，公开更新归档和图片引用', async t => {
   const api = await businessFixture(t);
   const body = { eventId:'ai-build-sprint', title:'活动合照', credit:'示例', category:'activity', imageUrl:'/cms-api/media/file/workshop-photo.webp' };
   assert.equal((await api.send('staff/photos')).status,401);
-  assert.equal((await api.staff('staff/photos',{...body,eventId:'weekend-lab'})).status,409);
+  assert.equal((await api.staff('staff/photos',{...body,eventId:'weekend-lab'})).status,200);
   const photo=(await api.staff('staff/photos',body)).data;
   assert.ok(photo.id); assert.equal(photo.image,body.imageUrl);
   assert.equal((await api.staff('staff/photos',body)).status,409);
@@ -1398,6 +1400,34 @@ test('活动详情链接跟随草稿发布，可独立编辑和清空', async t 
   await admin(path + '/publish', { draftRevision: cleared.draftRevision });
   assert.equal((await visitor(publicPath)).detailUrl, '');
   assert.equal((await visitor(publicPath)).registrationDestination, 'website');
+});
+
+test('报道与系列随活动发布，同一场次始终使用同一时光机专题', async t => {
+  const api = await businessFixture(t);
+  const eventId = 'review-series-archive';
+  const path = 'staff/events/' + eventId;
+  const reportUrl = 'https://mp.weixin.qq.com/s/example';
+  const draft = await api.staff('staff/events', {
+    ...staffEvent, id: eventId, category: 'salon', status: 'open', series: 'AI 锐评会', reportUrl,
+  });
+  assert.equal(draft.status, 200);
+  assert.equal((await api.send('albums')).data.some(album => album.eventId === eventId), false);
+  assert.equal((await api.staff(path + '/publish', { draftRevision: draft.data.draftRevision })).status, 200);
+  const album = (await api.send('albums')).data.find(item => item.eventId === eventId);
+  assert.equal(album.id, eventId);
+  assert.equal(album.reportUrl, reportUrl);
+  assert.equal(album.series, 'AI 锐评会');
+  assert.equal((await api.send('events/' + eventId)).data.reportUrl, reportUrl);
+  assert.equal((await api.staff(path, { reportUrl: 'javascript:void(0)' })).status, 400);
+  const edit = await api.staff(path, { reportUrl: '', series: '' });
+  assert.equal((await api.send('albums')).data.find(item => item.eventId === eventId).reportUrl, reportUrl);
+  assert.equal((await api.staff(path + '/publish', { draftRevision: edit.data.draftRevision })).status, 200);
+  await api.restart();
+  const albums = (await api.send('albums')).data.filter(item => item.eventId === eventId);
+  assert.equal(albums.length, 1);
+  assert.equal(albums[0].createdAt, album.createdAt);
+  assert.equal(albums[0].reportUrl, '');
+  assert.equal(albums[0].series, '');
 });
 
 test('报名中及进行中均可组队招募，结束和下架后禁止新增招募',async t=>{

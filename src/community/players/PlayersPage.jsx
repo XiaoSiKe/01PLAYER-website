@@ -16,6 +16,7 @@ import { acceptsProjectSubmissions, acceptsRecruitment, usesExternalRegistration
 import { acceptsSignup, eventDate, eventLocationLabel, eventStatuses, eventStatus, sortCalendarEvents } from './events';
 import { listFilters, matchesSearch, selectedOption, updateFilters } from '../filters';
 import { featuredInSlots } from '../featured';
+import { timeMachineHref } from '../../time-machine/archive-navigation';
 
 const samplePosters = {
   'weekend-lab': { src: '/images/activity-photos/activity-14-kaiwu-venue.jpg', position: 'center 91%' },
@@ -190,6 +191,12 @@ function EventDetail({ data, event, query, user, load }) {
       <DetailSections label="活动详情目录" sections={sections}>
         {event.detailUrl && <a className="detail-action-link" href={event.detailUrl}
           target="_blank" rel="noopener noreferrer">详情</a>}
+        {event.hasAlbum && <a className="detail-action-link"
+          href={linkWithSource(timeMachineHref({ eventId: event.id }))}>查看本场影像</a>}
+        {event.reportUrl && <a className="detail-action-link" href={event.reportUrl}
+          target="_blank" rel="noopener noreferrer">报道</a>}
+        {event.series && <a className="detail-action-link"
+          href={linkWithSource(timeMachineHref({ category: eventCategory(event), series: event.series }))}>系列</a>}
         {recruiting && <a className="detail-share-button"
           href={accountLink('team',pageLocation(),'players',{event:event.id})}>组队招募</a>}
         <a className="detail-share-button" href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</a>
@@ -210,9 +217,8 @@ function EventDetail({ data, event, query, user, load }) {
             </dd></div>
           </dl>
           {!mobile && submissionAction}
-          {ended && <div className="event-ended-actions">
+          {ended && <div className="event-related-actions">
             <Button size="sm" className="discovery-action" href="#event-works">查看本场作品 <FiArrowRight aria-hidden="true" /></Button>
-            {event.hasAlbum && <Button size="sm" className="discovery-action" href={linkWithSource(`/?page=time-machine&event=${encodeURIComponent(event.id)}`)}>查看本场影像 <FiArrowUpRight aria-hidden="true" /></Button>}
           </div>}
           {user?.role === 'admin' && <EventStatusForm event={event} user={user} onSaved={load} />}
         </aside>
@@ -244,7 +250,7 @@ function EventStatusForm({ event, user, onSaved }) {
   return <details className="community-demo-login"><summary>管理活动状态</summary><Form submit="保存活动状态" onSubmit={async values => { await api(`event-status/${event.id}`, { status: values.status, submissionsOpen: values.submissionsOpen === 'on' },user.id); await onSaved(); }}>
     <label className="community-field"><span>活动状态</span><select name="status" defaultValue={event.status}><option value="open">报名中</option><option value="active">进行中</option><option value="ended">已结束</option></select></label>
     <label className="community-check"><input type="checkbox" name="submissionsOpen" defaultChecked={event.submissionsOpen} />开放作品提交</label>
-    <p className="community-muted">开始活动时自动建立时光机专题；已结束活动保留原有作品与照片。</p>
+    <p className="community-muted">发布活动后自动建立时光机专题。</p>
   </Form></details>;
 }
 

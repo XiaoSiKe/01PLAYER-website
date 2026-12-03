@@ -110,9 +110,10 @@ export function eventView(event, db, staff = false) {
     registrationDestination: view.registrationDestination || 'website', registrationUrl: view.registrationUrl || '',
     registrationMode: view.registrationMode || 'direct', formFields: view.formFields || [],
     detailUrl: view.detailUrl || '',
+    reportUrl: view.reportUrl || '', series: view.series || '',
     startsAt: dates.startsAt || null, endsAt: dates.endsAt || null,
     registrationClosesAt: view.registrationClosesAt || null, registrationOpen: acceptsRegistration(view, now),
-    hasAlbum: rowsByEvent(db.albums).has(event.id) || eventAllowsAlbum(event, now),
+    hasAlbum: rowsByEvent(db.albums).has(event.id) || eventAllowsAlbum(event),
     ...(staff ? {
       ticketGroupQrUrl: ticketGroupQrUrl || '',
       // Media usage scans this staff view. Keep the live QR referenced while a draft changes it.
@@ -133,6 +134,8 @@ function eventContent(input, previous) {
   value.registrationDestination = oneOf(merged.registrationDestination ?? 'website', ['website', 'external'], '报名入口');
   value.registrationUrl = usesExternalRegistration(value) ? url(merged.registrationUrl || '', '外部报名链接') : '';
   value.detailUrl = url(merged.detailUrl, '详情跳转链接');
+  value.reportUrl = url(merged.reportUrl, '公众号报道链接');
+  value.series = text(merged.series ?? '', '系列名称', 80, false).normalize('NFKC').replace(/\s+/g, ' ');
   value.registrationMode = oneOf(merged.registrationMode ?? 'direct', ['direct', 'review'], '报名模式');
   value.rules = list(merged.rules ?? [], '参与规则', 50, 1500);
   value.formFields = survey(merged.formFields ?? []);
@@ -226,7 +229,7 @@ export function setEventPhase(event, input) {
   Object.assign(event, phase);
   if (event.draft) {
     Object.assign(event.draft, phase);
-    if (isDeepStrictEqual(eventContent({}, event), { detailUrl: '', ...event.draft })) delete event.draft;
+    if (isDeepStrictEqual(eventContent({}, event), eventContent({}, event.draft))) delete event.draft;
   }
   recordMutation(event, 'phase', before);
   return event;

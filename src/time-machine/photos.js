@@ -15,15 +15,16 @@ export const historicalTimeMachineAlbums = [
     photos: siteActivityPhotos.filter(photo => photo.organization === organization),
   })),
   ...[
-    ['business-review', 'AI 商业锐评会'],
-    ['research-review', 'AI 科研锐评会'],
+    ['business-review', 'AI 商业锐评会', 'AI 锐评会第1期'],
+    ['research-review', 'AI 科研锐评会', 'AI 锐评会第2期'],
     ['first-ai-salon', '梦开始的地方'],
     ['campus-club-fair', '福州大学社团巡礼'],
-  ].map(([id, name]) => ({
-    eventId: 'history:' + id, category: 'salon', name,
+  ].map(([id, name, episode]) => ({
+    eventId: 'history:' + id, category: 'salon', name: episode || name,
+    ...(episode && { series: 'AI 锐评会', originalName: name }),
     photos: siteActivityPhotos.filter(photo => photo.organization === `零一沙龙｜${name}`),
   })),
-].filter(album => album.photos.length);
+].filter(album => album.photos.length).map(album => ({ ...album, historical: true }));
 
 export const timeMachinePhotos = [
   ...siteActivityPhotos,
@@ -43,3 +44,37 @@ export const historicalArchiveAlbums = [
 export const historicalArchivePhotos = historicalArchiveAlbums.flatMap(album => album.photos.map(photo => ({
   ...photo, id: historicalPhotoId(photo), eventId: album.id, imageUrl: photo.image,
 })));
+
+const titleKey = title => title.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+
+export function combineArchiveAlbums(published, historical = historicalTimeMachineAlbums) {
+  const linked = new Map();
+  for (const archive of historical) {
+    if (archive.eventId.startsWith('history:other:')) continue;
+    const names = [archive.name, archive.originalName].filter(Boolean).map(titleKey);
+    const matches = published.filter(album => album.category === archive.category && names.includes(titleKey(album.name)));
+    if (matches.length === 1 && !linked.has(matches[0].eventId)) linked.set(matches[0].eventId, archive);
+  }
+  const absorbed = new Set(linked.values());
+  return [
+    ...published.map(album => {
+      const archive = linked.get(album.eventId);
+      return archive ? {
+        ...album,
+        historicalEventId: archive.eventId,
+        originalName: archive.originalName || archive.name,
+        series: album.series ?? archive.series,
+        photos: [...archive.photos, ...album.photos],
+      } : album;
+    }),
+    ...historical.filter(album => !absorbed.has(album)),
+  ];
+}
+
+export function archivePhotoCaption(photo, album) {
+  if (photo.id === 'activity-15' && photo.organization === '零一黑客松｜社长「零一扬」演讲') return '社长零一扬上台演讲';
+  if (photo.src && album && [album.name, album.originalName].includes(photo.title)) {
+    return photo.organization?.split('｜')[1] || photo.alt || '';
+  }
+  return photo.title;
+}

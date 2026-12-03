@@ -229,7 +229,7 @@ try {
     ['玩家计划', '共创广场', '零一运维', '玩家管理', '零一时光机', '零一科研与竞赛', '地球生存攻略']);
   await page.getByRole('link', { name: '零一时光机', exact: true }).click();
   const albumCategories = page.getByRole('group', { name: '相册分类' });
-  assert.deepEqual(await albumCategories.getByRole('button').allTextContents(), ['全部', '赛事', '沙龙', '合作', '团建']);
+  assert.deepEqual(await albumCategories.getByRole('button').allTextContents(), ['全部', '零一赛事', '零一沙龙', '零一合作', '零一团建']);
   assert.equal(await albumCategories.getByRole('button', { name: '全部' }).getAttribute('aria-pressed'), 'true');
   const historicalPhoto = page.locator('.op-album-archive-photo').first();
   const caption = page.getByLabel('照片说明');
@@ -245,7 +245,7 @@ try {
   await page.getByRole('button', { name: /历史照片的新说明/ }).click();
   assert.equal(await caption.inputValue(), '历史照片的新说明');
   await cancelPhoto.click();
-  await albumCategories.getByRole('button', { name: '赛事' }).click();
+  await albumCategories.getByRole('button', { name: '零一赛事' }).click();
   await selectDeskValue(page.getByRole('combobox', { name: '选择活动', exact: true }), 'album-b');
   await page.getByText('照片 album-b').waitFor();
   const albumActions = page.locator('.op-album-actions');
@@ -278,7 +278,7 @@ try {
   await page.getByRole('button', { name: /新上传的相册照片/ }).click();
   assert.equal(await credit.inputValue(), '更新摄影署名');
   await cancelPhoto.click();
-  await albumCategories.getByRole('button',{name:'团建',exact:true}).click();
+  await albumCategories.getByRole('button',{name:'零一团建',exact:true}).click();
   await albumActions.getByRole('button',{name:'添加照片',exact:true}).click();
   assert.equal(await page.getByLabel('照片用途',{exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:'从素材库选择图片',exact:true}).count(),0);

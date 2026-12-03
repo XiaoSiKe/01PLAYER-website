@@ -132,10 +132,10 @@ try {
       const directoryButton = await toggle.boundingBox();
       assert.ok(box.x <= 14 && box.width >= width - 30 && box.y >= directoryButton.y + directoryButton.height);
       assert.equal(await select.locator('.language-switcher__chevron').isVisible(), true);
-      await selectCategory('沙龙');
+      await selectCategory('零一沙龙');
       await label.getByText('全部沙龙', { exact: true }).waitFor();
     }
-    await selectCategory('赛事');
+    await selectCategory('零一赛事');
     await label.getByText(mobile ? '全部赛事' : '全部场次', { exact: true }).waitFor();
     await select.click();
     await page.getByRole('menuitemradio', { name: album.name, exact: true }).click();
@@ -150,6 +150,11 @@ try {
     if (mobile) {
       assert.ok(await label.evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1));
       assert.equal(await page.locator('.pg-cell').first().evaluate(e => getComputedStyle(e).opacity), '1');
+      await page.locator('.pg-thumb').first().tap();
+      await page.locator('.pg-cap-head').getByText('零一赛事｜' + album.name, { exact:true }).waitFor();
+      await page.locator('.pg-cap-desc').getByText('手机验证影像', { exact:true }).waitFor();
+      assert.equal(await page.getByRole('link', { name:'报道', exact:true }).count(), 0);
+      await page.keyboard.press('Escape');
       await checkVerticalPanning(page);
       await checkVerticalPanning(page, dragVertically);
       await checkVerticalPanning(page, wheelVertically);

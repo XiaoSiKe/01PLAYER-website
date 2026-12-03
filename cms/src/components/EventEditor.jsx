@@ -16,6 +16,8 @@ const blank = {
   registrationDestination: 'website',
   registrationUrl: '',
   detailUrl: '',
+  reportUrl: '',
+  series: '',
   location: '',
   date: '',
   subtitle: '',
@@ -276,6 +278,8 @@ export default function EventEditor({ item, guard, onSaved }) {
             </ol>
           )}
           {v.detailUrl && <p className="op-prose">{t('详情跳转链接（选填）')} · {v.detailUrl}</p>}
+          {v.reportUrl && <p className="op-prose">{t('公众号报道链接（选填）')} · {v.reportUrl}</p>}
+          {v.series && <p>{t('所属系列（选填）')} · {v.series}</p>}
           <h3>{externalRegistration ? t("外部报名") : t("官网报名表")}</h3>
           {externalRegistration ? <p>{v.registrationUrl || t("尚未填写外部报名链接")}</p> : <><p>{t("称呼、电话号码、微信（选填）")}{v.formFields.length
               ? ' · ' + v.formFields.map((q) => q.label || t('未命名问题')).join(' · ')
@@ -291,6 +295,11 @@ export default function EventEditor({ item, guard, onSaved }) {
               {textField('name', t("活动名称"), true)}
               {textField('subtitle', t("活动标语"))}
               {select('category', t("活动类型"), eventCategories)}
+              <label className="community-field">
+                {t('所属系列（选填）')}
+                <input maxLength={80} value={v.series || ''} placeholder={t('例如 AI 锐评会')}
+                  onChange={event => change('series', event.target.value)} />
+              </label>
               <div className="op-cover-field">
                 <label className="community-field">
                   {t('活动海报')}
@@ -349,6 +358,13 @@ export default function EventEditor({ item, guard, onSaved }) {
                     type="url" maxLength={2000} value={v.detailUrl || ''} placeholder="https://…"
                     onChange={e => change('detailUrl', e.target.value)} />
                   <small id="event-detail-url-help">{t('发布后，官网活动页的「详情」将在新标签页打开此链接。')}</small>
+                </label>
+                <label className="op-wide community-field">
+                  {t('公众号报道链接（选填）')}
+                  <input aria-label={t('公众号报道链接（选填）')} aria-describedby="event-report-url-help" type="url" maxLength={2000}
+                    value={v.reportUrl || ''} placeholder="https://mp.weixin.qq.com/…"
+                    onChange={event => change('reportUrl', event.target.value)} />
+                  <small id="event-report-url-help">{t('填写后，活动页和时光机将显示「报道」。')}</small>
                 </label>
                 <label className="op-wide community-field">{t("参与规则（每行一条）")}<textarea
                     rows={5}

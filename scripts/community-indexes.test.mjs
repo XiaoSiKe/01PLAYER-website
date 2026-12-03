@@ -42,7 +42,8 @@ test('event and album lookups follow published snapshots, new projects, photos a
   const db = { events: [event, draft], projects: [{ id: 'p', name: '项目初名', eventId: event.id, status: 'pending' }],
     recruitments: [{ id: 'team', eventId: event.id, projectId: 'p' }, { id: 'hidden', eventId: 'draft', projectId: 'p' }],
     photos: [], albums: [] };
-  assert.equal(eventView(event, db).hasAlbum, false);
+  assert.equal(eventView(event, db).hasAlbum, true);
+  assert.deepEqual(eventAlbums(db).map(album => album.eventId), [event.id]);
   assert.equal(eventView(event, db).registrationOpen, true);
   t.mock.timers.tick(1);
   assert.equal(eventView(event, db).registrationOpen, false);

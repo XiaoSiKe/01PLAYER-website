@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { acceptsSignup, eventLocationLabel, eventStatus, nextRegistrationDeadline, sortCalendarEvents } from '../src/community/players/events.js';
 import { eventCategories, eventCategory, eventParticipationLabels, eventType } from '../server/event-categories.mjs';
+import { archivePhotoCaption, combineArchiveAlbums } from '../src/time-machine/photos.js';
 
 import { listFilters, matchesSearch, selectedOption } from '../src/community/filters.js';
 
@@ -92,7 +93,8 @@ test('合作类型兼容旧共创标记，团建独立归档且不增加玩家�
  assert.equal(eventType({category:'activity',type:'共创'}),'合作');
  assert.equal(eventType({type:'共创活动'}),'合作');
  assert.equal(eventType({category:'salon',type:'沙龙'}),'沙龙');
- assert.equal(eventCategories['team-building'],undefined);assert.equal(archiveCategories['team-building'],'团建');
+ assert.equal(eventCategories['team-building'],undefined);
+ assert.deepEqual(Object.values(archiveCategories),['零一赛事','零一沙龙','零一合作','零一团建']);
  const album={category:'competition',photos:[{category:'competition'},{category:'team-building'},{category:'certificate'}]};
  assert.equal(archiveAlbumMatches(album,'team-building'),true);
  assert.deepEqual(album.photos.filter(photo=>archivePhotoCategory(album,photo)==='team-building'),[{category:'team-building'}]);
@@ -108,4 +110,15 @@ test('时光机玩家计划包含三种活动，团建独立展示',()=>{
  assert.equal(archivePhotoMatches(album,{category:'competition'},'plan'),true);
  assert.equal(archivePhotoMatches(album,{category:'team-building'},'plan'),false);
  assert.equal(archiveAlbumMatches({category:'team-building',photos:[{category:'activity'}]},'plan'),false);
+});
+
+test('时光机合并同场历史影像，保留旧专题地址并关联锐评会系列', () => {
+  const event = { eventId: 'kaiwu', category: 'competition', name: '开物·福州高校黑客松', photos: [] };
+  const albums = combineArchiveAlbums([event]);
+  assert.equal(albums.filter(album => album.name === event.name).length, 1);
+  const kaiwu = albums.find(album => album.eventId === event.eventId);
+  assert.equal(kaiwu.historicalEventId, 'history:kaiwu');
+  assert.equal(archivePhotoCaption(kaiwu.photos.find(photo => photo.id === 'activity-15'), kaiwu), '社长零一扬上台演讲');
+  assert.deepEqual(albums.filter(album => album.series === 'AI 锐评会').map(album => album.name),
+    ['AI 锐评会第1期', 'AI 锐评会第2期']);
 });

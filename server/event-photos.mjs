@@ -24,7 +24,7 @@ export function savePhoto(db, input, id, publicRoot) {
     const event = db.events.find(item => item.id === eventId);
     if (!event) fail(404, '活动不存在。');
     reconcileEventArchives(db);
-    if (!isPublished(event) || !db.albums.some(album => album.eventId === eventId)) fail(409, '请在已发布且已开始的活动专题中添加或修改照片。');
+    if (!isPublished(event) || !db.albums.some(album => album.eventId === eventId)) fail(409, '请在已发布的活动专题中添加或修改照片。');
   }
   const cleanImage = mediaUrl(input.imageUrl ?? current?.image ?? '');
   if (!cleanImage) fail(400, '请选择活动照片。');

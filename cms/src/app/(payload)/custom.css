@@ -567,8 +567,8 @@ html[data-theme] .specular-button.op-action {
 .op-shell .community-field input[type='checkbox'], .rows-editor .community-field input[type='checkbox'] {
   display: inline-block; min-height: 0; width: 20px; height: 20px; padding: 0; accent-color: var(--site-ink);
 }
-.op-shell label:has(> input[type='checkbox']) { display: flex; align-items: center; gap: 10px; }
-.rows-editor > .op-line > input, .asset-picker > input, .op-shell label:not(.community-field) > input {
+.op-shell label:not(.cu-row):has(> input[type='checkbox']) { display: flex; align-items: center; gap: 10px; }
+.rows-editor > .op-line > input, .asset-picker > input, .op-shell label:not(.community-field, .cu-row) > input {
   width: 100%; color: var(--site-ink); background: var(--site-background);
   border: 1px solid var(--line); border-radius: 12px; font: inherit; padding: 12px 14px; min-height: 48px;
 }
@@ -1098,11 +1098,11 @@ html[data-theme] .specular-button.op-action {
 .cu-list li { margin:0; padding:0; border-top:1px solid var(--line); }
 .cu-list li:last-child { border-bottom:1px solid var(--line); }
 .cu-row { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) minmax(2ch,auto) minmax(145px,auto) minmax(3em,auto) auto auto; gap:16px; text-decoration:none; color:inherit; padding:14px 10px; }
-.cu-sequence { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cu-sequence { grid-column:2; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cu-row:is(:hover,:has(.cu-select:checked)) { background:var(--tile); }
 .cu-row:has(.cu-select:enabled) { cursor:pointer; }
-.cu-select { width:18px; height:18px; margin:0; accent-color:var(--site-ink); }
-.cu-identity { display:grid; gap:4px; }
+.cu-select { width:14px; height:14px; justify-self:end; margin:0; accent-color:var(--site-ink); }
+.cu-identity { grid-column:1; display:grid; gap:4px; }
 .cu-identity strong { font-size:16px; font-weight:620; }
 .cu-identity span, .cu-login, .cu-history time, .cu-facts dt { color:var(--muted); font-size:14px; }
 .cu-identity, .cu-detail-head, .cu-facts dd { overflow-wrap:anywhere; }
