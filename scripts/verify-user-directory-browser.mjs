@@ -35,7 +35,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         const administratorEmail = 'directory-' + crypto.randomUUID() + '@example.test';
         const initialPassword = crypto.randomUUID();
         const updatedPassword = crypto.randomUUID();
-        await page.getByRole('link', { name: '新增零一账号' }).click();
+        await page.getByRole('link', { name: '新增', exact: true }).click();
         await page.getByLabel('邮箱').fill(administratorEmail);
         await page.getByLabel('密码', { exact: false }).fill(initialPassword);
         const staffIdentity = page.getByRole('combobox', { name: '运营身份' });
@@ -63,8 +63,44 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         assert.equal(login.status, 200);
         await login.body?.cancel();
         await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+        const staffRow = page.locator('.cu-row').filter({ hasText: administratorEmail });
+        assert.deepEqual(await staffRow.locator('.cu-identity > *').allTextContents(), ['头号玩家资料验收', administratorEmail]);
+        const disposableEmail = 'remove-' + crypto.randomUUID() + '@example.test';
+        const account = await fetch(site + '/api/community/register', {
+          method: 'POST', headers: { 'content-type': 'application/json', 'x-community-request': '1' },
+          body: JSON.stringify({ email: disposableEmail, name: '批量删除验收', password: initialPassword }),
+        });
+        assert.equal(account.status, 200);
+        const cookie = account.headers.getSetCookie()[0].split(';')[0];
+        await account.body?.cancel();
+        await page.reload();
+        await page.setViewportSize({ width: 390, height: 844 });
+        const current = (await (await page.request.get('/cms-api/staff/me')).json()).user;
+        const deleteEndpoint = '/cms-api/player-directory/bulk-delete';
+        assert.equal((await page.request.post(deleteEndpoint, {
+          headers: { 'x-01-desk': '1' }, data: { keys: ['staff:' + current.id] },
+        })).status(), 400);
+        await page.getByRole('button', { name: '删除', exact: true }).click();
+        const selectionFor = loginEmail => page.getByRole('checkbox', { name: '选择删除账号 ' + loginEmail, exact: true });
+        await selectionFor(current.email).waitFor();
+        assert.equal(await selectionFor(current.email).isDisabled(), true);
+        await selectionFor(administratorEmail).check();
+        await selectionFor(disposableEmail).check();
+        await page.getByRole('button', { name: '删除所选（2）', exact: true }).click();
+        await page.getByText('已删除 2 个账号。', { exact: true }).waitFor();
+        await page.getByRole('link', { name: '新增', exact: true }).waitFor();
+        await page.locator('.cu-list').waitFor();
+        assert.equal(await page.locator('.cu-row').filter({ hasText: administratorEmail }).count(), 0);
+        assert.equal(await page.locator('.cu-row').filter({ hasText: disposableEmail }).count(), 0);
+        const session = await fetch(site + '/api/community/session', { headers: { cookie } });
+        assert.equal((await session.json()).user, null);
+        await page.setViewportSize({ width, height: 844 });
       } else {
-        assert.equal(await page.getByRole('link', { name: '新增零一账号' }).count(), 0);
+        assert.equal(await page.getByRole('link', { name: '新增', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: '删除', exact: true }).count(), 0);
+        assert.equal((await page.request.post('/cms-api/player-directory/bulk-delete', {
+          headers: { 'x-01-desk': '1' }, data: { keys: [id] },
+        })).status(), 403);
         await page.locator('.cu-list a').click();
         await page.getByRole('heading', { name: '先锋玩家自有资料', exact: true }).waitFor();
         const staffActions = page.getByRole('region', { name: '账号操作' });

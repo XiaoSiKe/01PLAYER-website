@@ -1,7 +1,7 @@
 import { business } from '../bridge.mjs';
 import { playerIdentityForRole } from '../../../src/community/account/identity.js';
 import { text } from '../../../server/community-input.mjs';
-import { operationsActorId } from '../community-session.mjs';
+import { operationsActorId, verifyCommunitySession } from '../community-session.mjs';
 import { PLAYER_BIO_MAX_LENGTH } from '../../../src/community/account/profile.js';
 
 const pageSize = 20;
@@ -22,6 +22,60 @@ function administratorRow(account) {
 
 const staffDetailSelect = { email: true, role: true, createdAt: true, updatedAt: true, profile: true, communityUserId: true };
 const changedProfile = '玩家资料已更新，请读取最新资料后再保存。';
+let pendingDeletion = Promise.resolve();
+
+export async function deletePlayerAccounts(req) {
+  const input = await req.json().catch(() => null);
+  if (!Array.isArray(input?.keys) || !input.keys.length ||
+      input.keys.some(key => typeof key !== 'string' || !/^(?:staff:[1-9]\d{0,14}|[A-Za-z0-9_-]{1,120})$/.test(key)))
+    return { status: 400, data: { error: '待删除的账号无效。' } };
+
+  const keys = new Set(input.keys);
+  const current = req.user.communityUserId || 'staff:' + req.user.id;
+  if (keys.has(current)) return { status: 400, data: { error: '不能删除当前账号。' } };
+  const staffIds = [], communityIds = [];
+  for (const key of keys) {
+    if (key.startsWith('staff:')) staffIds.push(Number(key.slice('staff:'.length)));
+    else communityIds.push(key);
+  }
+
+  // Serialize directory deletions and recheck the actor after any earlier batch.
+  const previous = pendingDeletion;
+  let finish;
+  pendingDeletion = new Promise(resolve => { finish = resolve; });
+  await previous;
+  try {
+    const actor = req.user.communityUserId ? await verifyCommunitySession(req.headers) : await req.payload.findByID({
+      collection: 'staff', id: req.user.id, depth: 0, select: { role: true },
+      req, overrideAccess: false, disableErrors: true,
+    });
+    if (actor?.role !== 'owner') return { status: 403, data: { error: '仅头号玩家可以删除账号。' } };
+
+    if (communityIds.length) {
+      const response = await business('staff/users/bulk-delete', {
+        method: 'POST', body: { ids: communityIds }, actorId: operationsActorId(req.user), role: actor.role,
+      });
+      const result = await response.json();
+      if (!response.ok) return { status: response.status, data: { error: result.error || '暂时无法删除官网账号。' } };
+    }
+
+    const matches = [];
+    if (staffIds.length) matches.push({ and: [{ id: { in: staffIds } }, { communityUserId: { exists: false } }] });
+    if (communityIds.length) matches.push({ communityUserId: { in: communityIds } });
+    // The matches cover standalone staff selected directly and the CMS preferences
+    // associated with community accounts whose logins have already been removed.
+    const { errors } = await req.payload.delete({
+      collection: 'staff', where: { or: matches }, depth: 0, select: {},
+      req, overrideAccess: true,
+    });
+    if (errors.length) throw Error('Account delete did not finish');
+    return { status: 200, data: { deleted: keys.size } };
+  } catch {
+    return { status: 503, data: { error: '暂时无法确认全部删除结果，请刷新列表后重试。' } };
+  } finally {
+    finish();
+  }
+}
 
 function staffDetail(account) {
   const profile = account.profile || {};
