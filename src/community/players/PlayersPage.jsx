@@ -191,6 +191,8 @@ function EventDetail({ data, event, query, user, load }) {
       <DetailSections label="活动详情目录" sections={sections}>
         {event.detailUrl && <a className="detail-action-link" href={event.detailUrl}
           target="_blank" rel="noopener noreferrer">详情</a>}
+        {event.hasAlbum && <a className="detail-action-link"
+          href={linkWithSource(timeMachineHref({ eventId: event.id }))}>查看本场影像</a>}
         {event.reportUrl && <a className="detail-action-link" href={event.reportUrl}
           target="_blank" rel="noopener noreferrer">报道</a>}
         {event.series && <a className="detail-action-link"
@@ -215,10 +217,8 @@ function EventDetail({ data, event, query, user, load }) {
             </dd></div>
           </dl>
           {!mobile && submissionAction}
-          {(ended || event.hasAlbum) && <div className="event-related-actions">
-            {ended && <Button size="sm" className="discovery-action" href="#event-works">查看本场作品 <FiArrowRight aria-hidden="true" /></Button>}
-            {event.hasAlbum && <Button size="sm" className="discovery-action"
-              href={linkWithSource(timeMachineHref({ eventId: event.id }))}>查看本场影像 <FiArrowUpRight aria-hidden="true" /></Button>}
+          {ended && <div className="event-related-actions">
+            <Button size="sm" className="discovery-action" href="#event-works">查看本场作品 <FiArrowRight aria-hidden="true" /></Button>
           </div>}
           {user?.role === 'admin' && <EventStatusForm event={event} user={user} onSaved={load} />}
         </aside>
