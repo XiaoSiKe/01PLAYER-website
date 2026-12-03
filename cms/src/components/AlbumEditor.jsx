@@ -7,7 +7,7 @@ import { archiveCategories, archivePhotoCategory, archiveAlbumMatches } from '..
 import { useDeskLanguage } from './DeskLanguage';
 import { Action, DeskRefresh, DeskTitle } from './OfficialUI';
 import { desk, uploadDeskImage } from './desk';
-import { historicalArchiveAlbums, historicalArchivePhotos } from '../../../src/time-machine/photos';
+import { combineArchiveAlbums, historicalArchiveAlbums, historicalArchivePhotos } from '../../../src/time-machine/photos';
 
 const filters = ['all', ...Object.keys(archiveCategories)];
 const emptyPhoto = { title: '', credit: '', category: 'activity', imageUrl: '' };
@@ -28,8 +28,11 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
 
-  const albums = useMemo(() => [...events.filter(item => item.hasAlbum), ...historicalArchiveAlbums], [events]);
-  const albumById = useMemo(() => new Map(albums.map(item => [item.id, item])), [albums]);
+  const albums = useMemo(() => combineArchiveAlbums(events.filter(item => item.hasAlbum)
+    .map(item => ({ ...item, eventId: item.id, photos: [] })), historicalArchiveAlbums), [events]);
+  const albumById = useMemo(() => new Map(albums.flatMap(item => [
+    [item.id, item], ...(item.historicalEventId ? [[item.historicalEventId, item]] : []),
+  ])), [albums]);
   const photos = useMemo(() => {
     const savedPhotos = new Map(rows.map(photo => [photo.id, photo]));
     return [
@@ -38,17 +41,18 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
     ];
   }, [rows]);
   const filteredAlbums = category === 'all' ? albums : albums.filter(item => archiveAlbumMatches(item, category,
-    item.photos || rows.filter(photo => photo.eventId === item.id)));
+    photos.filter(photo => albumById.get(photo.eventId) === item)));
   const writableAlbums = (category === 'team-building' ? albums : filteredAlbums).filter(item => item.publicationStatus === 'published');
   const shown = photos.filter(photo => {
     const album = albumById.get(photo.eventId);
-    return album && (!event || photo.eventId === event) && (category === 'all' || archivePhotoCategory(album,photo) === category);
+    return album && (!event || album.id === event) && (category === 'all' || archivePhotoCategory(album,photo) === category);
   });
   const totalPages = Math.ceil(shown.length / pageSize);
   const currentPage = Math.min(page, totalPages || 1);
   const pictures = shown.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const editingAlbum = albumById.get(editing?.eventId);
-  const readOnly = editing?.id && !editingAlbum?.historical && editingAlbum?.publicationStatus !== 'published';
+  const historicalPhoto = historicalIds.has(editing?.id);
+  const readOnly = editing?.id && !historicalPhoto && editingAlbum?.publicationStatus !== 'published';
 
   useEffect(() => {
     const request = new AbortController();
@@ -167,7 +171,7 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
                   onChange={event => change('eventId', event.target.value)}>
                   <option value="" disabled>{t('选择活动')}</option>
                   {(editingAlbum && editing.id ? [editingAlbum] : writableAlbums).map(item =>
-                    <option key={item.id} value={item.id}>{t(item.name)}</option>)}
+                    <option key={item.id} value={editing.id ? editing.eventId : item.id}>{t(item.name)}</option>)}
                 </DeskSelect>
               </label>
               <label className="community-field">
@@ -195,7 +199,7 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
             </>}
             <Action onClick={close}>{t('取消')}</Action>
           </div>
-          {editing.id && !readOnly && !editingAlbum?.historical &&
+          {editing.id && !readOnly && !historicalPhoto &&
             <div className="op-line"><Action onClick={() => save(true)}>{t('移出相册')}</Action></div>}
         </fieldset>
       ) : (
@@ -205,7 +209,7 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
               {pictures.map(photo => {
                 const album = albumById.get(photo.eventId);
                 return <li key={photo.id}>
-                  <button type="button" className={album.historical ? 'op-album-archive-photo' : undefined}
+                  <button type="button" className={historicalIds.has(photo.id) ? 'op-album-archive-photo' : undefined}
                     disabled={loadingAlbum || Boolean(error || eventsError)}
                     onClick={() => { setError(''); setEditing(photo); }}>
                     <img src={photo.imageUrl || photo.image} alt="" loading="lazy" />
@@ -215,7 +219,7 @@ export default function AlbumEditor({ title, events, eventsLoading, eventsError,
                 </li>;
               })}
             </ul> : loadingAlbum ? <p role="status">{t('正在读取本场照片…')}</p>
-              : !eventsError && !error && <p className="op-empty">{t(albums.length ? '当前分类暂无照片。' : '活动开始后可以维护本场相册。')}</p>}
+              : !eventsError && !error && <p className="op-empty">{t(albums.length ? '当前分类暂无照片。' : '发布活动后可以维护本场相册。')}</p>}
           {totalPages > 1 && <nav className="cu-pagination" aria-label={t('相册分页')}>
             <Action disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>{t('上一页')}</Action>
             <span>{t('第 {0} 页 / 共 {1} 页', [currentPage, totalPages])}</span>

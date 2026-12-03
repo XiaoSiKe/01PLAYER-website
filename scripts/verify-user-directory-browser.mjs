@@ -64,6 +64,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await login.body?.cancel();
         await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
         const staffRow = page.locator('.cu-row').filter({ hasText: administratorEmail });
+        await staffRow.locator('.cu-identity').waitFor();
         assert.deepEqual(await staffRow.locator('.cu-identity > *').allTextContents(), ['头号玩家资料验收', administratorEmail]);
         const disposableEmail = 'remove-' + crypto.randomUUID() + '@example.test';
         const account = await fetch(site + '/api/community/register', {
@@ -84,6 +85,12 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         const selectionFor = loginEmail => page.getByRole('checkbox', { name: '选择删除账号 ' + loginEmail, exact: true });
         await selectionFor(current.email).waitFor();
         assert.equal(await selectionFor(current.email).isDisabled(), true);
+        assert.ok(await selectionFor(administratorEmail).evaluate(input => {
+          const box = input.getBoundingClientRect();
+          const row = input.closest('label');
+          const padding = parseFloat(getComputedStyle(row).paddingRight);
+          return box.width === 14 && box.height === 14 && Math.abs(row.getBoundingClientRect().right - padding - box.right) < 1;
+        }));
         await selectionFor(administratorEmail).check();
         await selectionFor(disposableEmail).check();
         await page.getByRole('button', { name: '删除所选（2）', exact: true }).click();

@@ -16,7 +16,7 @@
  * ────────────────────────────────────────────
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PhotoPreviewHeader } from "../components/ImageLightbox";
 import { imageSource } from "../components/imageSource";
 
@@ -26,15 +26,15 @@ import { imageSource } from "../components/imageSource";
    Draggable image grid on a dark stage. Cursor spotlight brightens
    the local area; everything else sits in shadow. Click any card to lift it
    out of its slot, enlarge it in the center, and type the
-   title / year / description in a monospaced typewriter with a blinking
+   activity title and a photo caption in a monospaced layout with a blinking
    caret. Cursor tilts the focused card in 3D. Click anywhere to send it
    back. Full drag + throw / inertia + press-hold zoom preserved.
    ============================================================================ */
 
 // Zero One supplies the archive records. The viewport and animation below
 // are from the supplied component.
-type Item = { title: string; src: string; fullSrc: string; aspectRatio?: number; year: string; desc: string };
-type Cell = { element: HTMLDivElement; thumb: HTMLImageElement; ratio: number };
+type Item = { title: string; heading: string; src: string; fullSrc: string; aspectRatio?: number; desc: string };
+type Cell = { element: HTMLDivElement; thumb: HTMLImageElement; ratio: number; item: Item };
 type Placement = { left: number; top: number; height: number; imageHeight: number };
 
 const CFG = {
@@ -93,7 +93,9 @@ function calcArcTransform(opts: {
   }
 }
 
-export default function PhantomGallery({ items, tileScale = 1, mobile = false }: { items: Item[]; tileScale?: number; mobile?: boolean }) {
+export default function PhantomGallery<T extends Item>({ items, tileScale = 1, mobile = false, renderActions }: {
+  items: T[]; tileScale?: number; mobile?: boolean; renderActions?: (item: T, close: () => void) => ReactNode;
+}) {
   const stageRef      = useRef<HTMLDivElement>(null);
   const gridRef       = useRef<HTMLDivElement>(null);
   const spotlightRef  = useRef<HTMLDivElement>(null);
@@ -101,10 +103,10 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
   const focusDimRef   = useRef<HTMLDivElement>(null);
   const focusImgRef   = useRef<HTMLImageElement>(null);
   const focusTitleRef = useRef<HTMLSpanElement>(null);
-  const focusYearRef  = useRef<HTMLSpanElement>(null);
   const focusDescRef  = useRef<HTMLSpanElement>(null);
   const focusCaretRef = useRef<HTMLSpanElement>(null);
   const exitFocusRef  = useRef<(() => void) | null>(null);
+  const [focusedItem, setFocusedItem] = useState<T | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current!;
@@ -162,8 +164,6 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
       cell.style.padding = cellPadding + "px";
       cell.dataset.src = item.fullSrc;
       cell.dataset.title = item.title;
-      cell.dataset.year = item.year;
-      cell.dataset.desc = item.desc;
 
       const thumb = document.createElement("img");
       thumb.className = "pg-thumb";
@@ -172,7 +172,7 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
       thumb.loading = "lazy";
       thumb.decoding = "async";
       thumb.style.marginBottom = imageGap + "px";
-      const entry: Cell = { element: cell, thumb, ratio: validRatio(item.aspectRatio) ? item.aspectRatio : 1 };
+      const entry: Cell & { item: T } = { element: cell, thumb, item, ratio: validRatio(item.aspectRatio) ? item.aspectRatio : 1 };
       if (!validRatio(item.aspectRatio)) {
         thumb.addEventListener("load", () => {
           const ratio = thumb.naturalWidth / thumb.naturalHeight;
@@ -186,11 +186,8 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
       meta.className = "pg-meta";
       meta.style.lineHeight = captionHeight + "px";
       const title = document.createElement("span");
-      title.textContent = item.title;
-      const year = document.createElement("span");
-      year.className = "pg-year";
-      year.textContent = item.year;
-      meta.append(title, year);
+      title.textContent = item.heading;
+      meta.append(title);
       cell.append(thumb, meta);
       return entry;
     });
@@ -412,7 +409,6 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
     const focusCard  = focusCardRef.current!;
     const focusImg   = focusImgRef.current!;
     const focusTitle = focusTitleRef.current!;
-    const focusYear  = focusYearRef.current!;
     const focusDesc  = focusDescRef.current!;
     const focusCaret = focusCaretRef.current!;
     let focusOn = false;
@@ -427,38 +423,29 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
       if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
       focusCaret.hidden = true;
     };
-    const typewriter = (snap: { title: string; year: string; desc: string }) => {
+    const typewriter = (description: string) => {
       stopTypewriter();
-      focusTitle.textContent = "";
-      focusYear.textContent  = "";
-      focusDesc.textContent  = "";
+      focusDesc.textContent = "";
+      if (!description || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        focusDesc.textContent = description;
+        return;
+      }
       focusCaret.hidden = false;
-      const parts = [
-        { el: focusTitle, text: snap.title, speed: 60 },
-        { el: focusYear,  text: snap.year,  speed: 45 },
-        { el: focusDesc,  text: snap.desc,  speed: 22 },
-      ];
-      let pi = 0, ci = 0;
+      let index = 0;
       const step = () => {
-        if (pi >= parts.length) {
+        if (index >= description.length) {
           typeTimer = window.setTimeout(() => { focusCaret.hidden = true; }, 400);
           return;
         }
-        const p = parts[pi];
-        if (ci < p.text.length) {
-          p.el.textContent += p.text[ci++];
-          typeTimer = window.setTimeout(step, p.speed + Math.random() * 20);
-        } else {
-          pi++; ci = 0;
-          typeTimer = window.setTimeout(step, 180);
-        }
+        focusDesc.textContent += description[index++];
+        typeTimer = window.setTimeout(step, 22 + Math.random() * 20);
       };
       step();
     };
 
     function previewGeometry(ratio: number) {
       const top = Math.min(Math.max(80, viewport.top), viewport.h * 0.28);
-      const captionSpace = Math.min(110, viewport.h * 0.18) + 28;
+      const captionSpace = Math.min(165, viewport.h * 0.24) + 28;
       const height = Math.max(1, viewport.h - top - captionSpace);
       const width = Math.max(1, Math.min(600, viewport.w * 0.9, viewport.w - 32, height * ratio));
       return { width, height: width / ratio, centerY: top + height / 2 };
@@ -478,24 +465,20 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
     function openFocus(cell: HTMLDivElement) {
       clearTimeout(closeTimer);
       const original = cellsByElement.get(cell);
-      const rect = (original?.thumb ?? cell).getBoundingClientRect();
+      if (!original) return;
+      const { item } = original;
+      const rect = original.thumb.getBoundingClientRect();
       const cx = rect.left + rect.width  / 2;
       const cy = rect.top  + rect.height / 2;
-      focusRatio = original?.ratio ?? 1;
+      focusRatio = original.ratio;
       const { width: finalW, height: finalH, centerY } = previewGeometry(focusRatio);
       const initScale = rect.width / finalW;
 
-      const snap = {
-        src:   cell.dataset.src   || "",
-        title: cell.dataset.title || "",
-        year:  cell.dataset.year  || "",
-        desc:  cell.dataset.desc  || "",
-      };
-      focusImg.src = snap.src;
-      focusImg.alt = snap.title;
-      focusTitle.textContent = "";
-      focusYear.textContent  = "";
-      focusDesc.textContent  = "";
+      focusImg.src = item.fullSrc;
+      focusImg.alt = item.title;
+      focusTitle.textContent = item.heading;
+      focusDesc.textContent = "";
+      setFocusedItem(item);
 
       focusCard.style.width  = finalW + "px";
       focusCard.style.height = finalH + "px";
@@ -525,11 +508,12 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
 
       focusTimer = window.setTimeout(() => {
         if (!focusOn) return;
-        typewriter(snap);
+        typewriter(item.desc);
       }, 550);
     }
     function closeFocus() {
       if (!focusOn) return;
+      setFocusedItem(null);
       stopTypewriter();
       clearTimeout(focusTimer);
       cancelAnimationFrame(tiltFrame);
@@ -640,6 +624,7 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
       clearTimeout(focusTimer);
       clearTimeout(closeTimer);
       stage.classList.remove("dragging");
+      setFocusedItem(null);
       document.body.classList.remove("pg-focused");
       exitFocusRef.current = null;
       focusCard.classList.remove("on");
@@ -681,12 +666,12 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
         <div className="pg-cap">
           <div className="pg-cap-head">
             <span ref={focusTitleRef}></span>
-            <span ref={focusYearRef}></span>
           </div>
           <div className="pg-cap-desc">
             <span ref={focusDescRef}></span>
             <span ref={focusCaretRef} className="pg-caret" hidden></span>
           </div>
+          {focusedItem && renderActions?.(focusedItem, () => exitFocusRef.current?.())}
         </div>
       </div>
 
@@ -733,8 +718,6 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
           min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
           font-weight: 700; text-transform: uppercase;
         }
-        .pg-year { flex-shrink: 0; }
-        .pg-year:not(:empty) { margin-left: 6px; }
         #pg-stage:focus, #pg-focus-card:focus { outline: none; }
 
         #pg-dim {
@@ -793,9 +776,10 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
         }
         .pg-cap {
           position: absolute;
-          inset: calc(100% + 12px) 0 auto;
-          max-height: min(110px, 18vh);
-          overflow: auto;
+          inset: calc(100% + 12px) auto auto 50%;
+          width: min(600px, calc(100vw - 32px));
+          transform: translateX(-50%);
+          max-height: min(165px, 24vh);
           display: flex; flex-direction: column; gap: 6px;
           font-family: 'JetBrains Mono', ui-monospace, monospace;
           color: rgba(255, 255, 255, 0.95);
@@ -805,19 +789,19 @@ export default function PhantomGallery({ items, tileScale = 1, mobile = false }:
           text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
         }
         .pg-cap-head {
-          display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+          flex: none;
           font-weight: 400;
           line-height: 1.35;
-          text-transform: uppercase;
         }
-        .pg-cap-head > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-        .pg-cap-head > span:last-child { flex-shrink: 0; }
+        .pg-cap-head > span { overflow-wrap: anywhere; }
         .pg-cap-desc {
+          min-height: 0; overflow: auto;
           font-size: clamp(14px, 2vw, 16px);
           line-height: 1.55;
           color: rgba(255, 255, 255, 0.78);
           font-weight: 400;
         }
+        .pg-cap .tm-archive-actions { flex: none; }
         .pg-caret {
           display: inline-block;
           width: 6px; height: 12px;

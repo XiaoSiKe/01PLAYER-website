@@ -34,8 +34,11 @@ export async function verifyEventEntry({site,operator,desk}) {
     assert.equal(await page.getByRole('heading',{name:'报名问题',exact:true}).count(),0);
     const externalUrl='https://example.test/enroll?event=01';
     const detailUrl='https://example.test/event-details';
+    const reportUrl='https://mp.weixin.qq.com/s/example';
     await page.getByLabel('外部报名链接',{exact:true}).fill(externalUrl);
     await page.getByLabel('详情跳转链接（选填）',{exact:true}).fill(detailUrl);
+    await page.getByLabel('公众号报道链接（选填）',{exact:true}).fill(reportUrl);
+    await page.getByLabel('所属系列（选填）',{exact:true}).fill('浏览器验收系列');
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     const id=new URL(page.url()).searchParams.get('edit');assert.ok(id);
@@ -45,6 +48,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('heading',{name:'外部报名',exact:true}).waitFor();
     await page.getByText(externalUrl,{exact:true}).waitFor();
     await page.locator('.event-preview').getByText(detailUrl).waitFor();
+    await page.locator('.event-preview').getByText(reportUrl).waitFor();
 
     console.log('活动入口浏览器：检查活动详情与固定布局…');
     await page.goto(site+'/players?event='+id);
@@ -55,6 +59,11 @@ export async function verifyEventEntry({site,operator,desk}) {
     assert.equal(await participation.locator('dt').innerText(),'参与方式');
     assert.equal(await participation.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).getAttribute('href'),externalUrl);
     const details = page.getByRole('link', { name: '详情', exact: true });
+    const report = page.getByRole('link', { name: '报道', exact: true });
+    assert.equal(await report.getAttribute('href'), reportUrl);
+    assert.match(await page.getByRole('link', { name: '查看本场影像', exact: true }).getAttribute('href'), new RegExp('[?&]event=' + id));
+    const series = await page.getByRole('link', { name: '系列', exact: true }).getAttribute('href');
+    assert.equal(new URL(series, site).searchParams.get('series'), '浏览器验收系列');
     await context.route(detailUrl, route => route.fulfill({ contentType: 'text/html', body: '<h1>Event details</h1>' }));
     const [detailsTab] = await Promise.all([page.waitForEvent('popup'), details.click()]);
     await detailsTab.getByRole('heading', { name: 'Event details' }).waitFor();
@@ -112,12 +121,14 @@ export async function verifyEventEntry({site,operator,desk}) {
     const detailField = page.getByLabel('详情跳转链接（选填）', { exact: true });
     assert.equal(await detailField.inputValue(), detailUrl);
     await detailField.fill('');
+    await page.getByLabel('公众号报道链接（选填）',{exact:true}).fill('');
     assert.equal(await readDeskValue(page.getByLabel('报名确认方式',{exact:true})),'review');
     await page.getByRole('heading',{name:'报名问题',exact:true}).waitFor();
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     await page.goto(site+'/players?event='+id);
     assert.equal(await details.count(), 0);
+    assert.equal(await report.count(), 0);
     await page.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).click();
     await page.getByRole('button',{name:'提交报名',exact:true}).waitFor();
     await page.getByText('主办方审核后确认报名。',{exact:false}).waitFor();
