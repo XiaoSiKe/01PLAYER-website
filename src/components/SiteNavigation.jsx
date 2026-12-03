@@ -18,7 +18,7 @@ export function SiteReturn({ href, onBack, fallback = '/', className = '' }) {
     ariaLabel={t('返回')} style={control.style} href={onBack ? undefined : target} onClick={onBack}>{control.content}</SpecularButton>;
 }
 
-export default function SiteNavigation({ standalone = false, textOnly = false, accountUser, accountLoading = false, accountSection, accountSource, headerBrand, headerTools, headerReturn, headerTrailing, backHref, showMenu = true, showAccount = true, mobileDetail = standalone }) {
+export default function SiteNavigation({ standalone = false, textOnly = false, accountUser, accountLoading = false, accountSection, accountSource, headerBrand, headerTools, headerActions, headerReturn, headerTrailing, backHref, showMenu = true, showAccount = true, mobileDetail = standalone }) {
   const items = menu.map(item => standalone && item.link.startsWith('#') ? { ...item, link: `/${item.link}` } : item);
   return (
     <StaggeredMenu
@@ -38,7 +38,7 @@ export default function SiteNavigation({ standalone = false, textOnly = false, a
       colors={MENU_COLORS}
       logoHref={standalone ? '/#top' : '#top'}
       accentColor="var(--site-ink)"
-      headerActions={<>{headerTools}{showAccount && <NavigationAccount user={accountUser} loading={accountLoading} section={accountSection} fallbackSource={accountSource}/>}<LanguageSwitcher /><ThemeToggle /></>}
+      headerActions={headerActions ?? <>{headerTools}{showAccount && <NavigationAccount user={accountUser} loading={accountLoading} section={accountSection} fallbackSource={accountSource}/>}<LanguageSwitcher /><ThemeToggle /></>}
       isFixed
     />
   );

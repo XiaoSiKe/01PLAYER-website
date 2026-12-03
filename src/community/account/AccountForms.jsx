@@ -1,6 +1,6 @@
 import { playerSystemAvailable } from '../../data/positioning.js';
 import { useEffect, useRef, useState } from 'react';
-import { FiArrowLeft, FiArrowRight, FiUser } from 'react-icons/fi';
+import { FiArrowRight, FiUser } from 'react-icons/fi';
 import SpecularButton from '../../SpecularButton';
 import { communityApi as api, communityLink as link } from '../api';
 import { Button, Field, Frame } from '../CommunityUi';
@@ -9,14 +9,8 @@ import { AccountForm, PasswordField } from './AccountForm';
 import { accountLink, announceSessionChange, pageLocation } from './navigation';
 import { AVATAR_EDGE, PLAYER_BIO_MAX_LENGTH, prepareAvatar } from './profile';
 import useMediaQuery from '../../components/useMediaQuery';
-import useReturnControl from '../../components/useReturnControl';
 import { playerIdentityForAccount, playerIdentityLabels } from './identity';
 export { AccountHeading } from './AccountAccess';
-
-export function AccountReturn({ href }) {
-  const control = useReturnControl('返回');
-  return <Button href={href} {...control.surfaceProps} ariaLabel="返回" style={control.style} className="account-switch">{control.mobile ? control.content : <><FiArrowLeft aria-hidden="true" />返回</>}</Button>;
-}
 
 function AccountAvatar({ src }) {
   return (

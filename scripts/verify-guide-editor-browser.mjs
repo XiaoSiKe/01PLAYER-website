@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
 export async function verifyGuideEditor({site, operator, endpoint}) {
   const initial = await endpoint('guide',{auth:operator});
   const group = initial.rows.find(row => row.chapters.some(article => article.id !== 'overview'));
@@ -25,11 +26,26 @@ export async function verifyGuideEditor({site, operator, endpoint}) {
     await page.getByRole('button',{name:'添加文章',exact:true}).click();
     await page.getByLabel('文章标题',{exact:true}).fill('浏览器验收文章');
     await page.getByText('作者、日期与所属目录',{exact:true}).click();
+    const directory = page.getByRole('combobox', {name:'所属目录'});
+    await selectDeskValue(directory, await readDeskValue(directory));
+    assert.equal(await page.getByLabel('文章标题', {exact:true}).inputValue(), '浏览器验收文章');
     await page.getByLabel('作者',{exact:true}).fill('验收玩家');
     await page.getByLabel('作者大学',{exact:true}).fill('验收大学');
     await page.getByLabel('上传日期',{exact:true}).fill('2026-11-27');
     await page.getByLabel('Markdown 正文',{exact:true}).fill('## 浏览器二级标题\n\n这是后台编写的正文。\n\n### 浏览器三级标题\n\n下一步。');
-    await page.getByRole('button',{name:'保存草稿',exact:true}).click();
+    // Hold one request before it reaches the server. A timeout must unlock the same draft for retry.
+    await page.clock.install();
+    const save = page.getByRole('button',{name:'保存草稿',exact:true});
+    const guideRequest = '**/cms-api/guide';
+    await page.route(guideRequest, () => {});
+    const started = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/cms-api/guide'));
+    await save.click();
+    await started;
+    await page.clock.fastForward(21000);
+    await page.getByRole('alert').filter({hasText:'超时'}).waitFor();
+    assert.equal(await page.getByLabel('文章标题',{exact:true}).inputValue(), '浏览器验收文章');
+    await page.unroute(guideRequest);
+    await save.click();
     await page.getByText('草稿已保存。',{exact:true}).waitFor();
     let draft = await endpoint('guide',{auth:operator});
     const updatedGroup = draft.rows.find(row => row.id === group.id);

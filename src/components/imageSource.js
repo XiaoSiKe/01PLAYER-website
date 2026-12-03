@@ -9,6 +9,7 @@ let publishedOriginals = new Map();
 // Every display size points back to the same original, including old thumbnail
 // URLs and sizes created by the operations media library.
 export function imageOriginal(src) {
+  if (typeof src === 'string' && src.startsWith('/cms-api/media/file/')) src = src.replace(/\?previewWidth=\d+$/, '');
   const images = globalThis.__clubContent?.images;
   if (images !== publishedImages) {
     publishedImages = images;
@@ -25,7 +26,12 @@ export function imageOriginal(src) {
 export function imageSource(src, width, height = Infinity, dpr = globalThis.devicePixelRatio || 1, fit = 'contain') {
   src = imageOriginal(src);
   const asset = globalThis.__clubContent?.images?.[src] || assets[src];
-  if (!asset) return src;
+  if (!asset) {
+    // Album uploads can be published independently of the editorial snapshot.
+    const pixels = Math.ceil(width * dpr);
+    return Number.isSafeInteger(pixels) && pixels > 0 && /^\/cms-api\/media\/file\/[^/?#]+$/.test(src)
+      ? src + '?previewWidth=' + pixels : src;
+  }
   const scale = fit === 'cover'
     ? Math.max(width / asset.width, height / asset.height)
     : Math.min(width / asset.width, height / asset.height);

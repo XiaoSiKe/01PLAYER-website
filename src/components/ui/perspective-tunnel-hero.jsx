@@ -39,22 +39,30 @@ function useCameraParallax(enabled) {
   return { x, y };
 }
 
-function TunnelCard({ card, progress, pointer, total, stage, reduce, onOpen }) {
+function TunnelCard({ card, progress, scrollTarget, warmAhead, pointer, total, stage, reduce, onOpen }) {
   const { t } = useLanguage();
   const staggerSpan = 0.55;
   const start = (card.index / total) * (1 - staggerSpan);
   const end = start + staggerSpan;
   const localProgress = useTransform(progress, [start, end], [0, 1]);
   const [loadImage, setLoadImage] = useState(false);
+  const [imageReady, setImageReady] = useState(false);
   useEffect(() => {
     let previous;
-    const prepare = value => {
-      const next = value > .001 && value >= start - .08 && value < end + .02;
-      if (next !== previous) { previous = next; setLoadImage(next); }
+    const prepare = () => {
+      const visual = progress.get(), target = scrollTarget.get();
+      const next = (target >= start - warmAhead && target < end + .04)
+        || (visual >= start - .08 && visual < end + .02);
+      if (next === previous) return;
+      previous = next;
+      setLoadImage(next);
+      if (!next) setImageReady(false);
     };
-    prepare(progress.get());
-    return progress.on('change', prepare);
-  }, [progress, start, end]);
+    prepare();
+    const stopTarget = scrollTarget.on('change', prepare);
+    const stopVisual = progress !== scrollTarget && progress.on('change', prepare);
+    return () => { stopTarget(); if (stopVisual) stopVisual(); };
+  }, [progress, scrollTarget, warmAhead, start, end]);
   const farZ = stage.isMobile ? -1200 : -1700;
   const nearZ = stage.isMobile ? 350 : 500;
   const z = useTransform(localProgress, [0, 1], [farZ, nearZ]);
@@ -74,10 +82,12 @@ function TunnelCard({ card, progress, pointer, total, stage, reduce, onOpen }) {
 
   return <motion.button type="button" className="tunnel-hero__card"
     aria-label={t('查看照片 {0}：{1}', [card.index + 1, photoLabel])} aria-haspopup="dialog"
+    data-image-ready={loadImage && imageReady || undefined}
     onClick={event => onOpen(card.item, event.currentTarget)}
     style={{ width: cardWidth, aspectRatio: `${card.item.width} / ${card.item.height}`, transform, opacity, visibility, zIndex: card.index + 1 }}>
     <div className="tunnel-hero__card-inner">
-      <ResponsiveImage active={loadImage} eager src={card.item.src} alt="" width={card.item.width} height={card.item.height} fetchPriority="low" draggable={false} />
+      <ResponsiveImage active={loadImage} eager src={card.item.src} alt="" width={card.item.width} height={card.item.height}
+        fetchPriority="low" draggable={false} onLoad={() => setImageReady(true)} onError={() => setImageReady(false)} />
     </div>
     <BorderGlow as="span" className="media-edge-glow tunnel-hero__photo-glow" backgroundColor="transparent" borderRadius={16} glowRadius={24} glowIntensity={2.1} />
   </motion.button>;
@@ -90,11 +100,35 @@ export default function PerspectiveTunnelHero({ children }) {
   const glowPointerRef = useRef(null);
   const requestGlowRef = useRef(null);
   const reduce = useReducedMotion();
+  const [warmAhead, setWarmAhead] = useState(.08);
+  useEffect(() => {
+    const connection = navigator.connection;
+    if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType)) return;
+    // The first three cards request immediately. The next group can use idle time
+    // after first paint without blocking the navigation or loading every original.
+    let idle;
+    const prepare = () => { if (!document.hidden) setWarmAhead(.20); };
+    const timer = window.setTimeout(() => {
+      if (window.requestIdleCallback) idle = window.requestIdleCallback(prepare, { timeout: 600 });
+      else prepare();
+    }, 250);
+    document.addEventListener('visibilitychange', prepare);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      document.removeEventListener('visibilitychange', prepare);
+    };
+  }, []);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const openerRef = useRef(null);
   const [stage, setStage] = useState(() => ({ width: window.innerWidth, height: window.innerHeight, isMobile: window.innerWidth < 768 }));
   useEffect(() => {
-    const update = () => setStage({ width: window.innerWidth, height: window.innerHeight, isMobile: window.innerWidth < 768 });
+    const update = () => {
+      const { innerWidth: width, innerHeight: height } = window;
+      setStage(current => current.width === width && current.height === height ? current : {
+        width, height, isMobile: width < 768,
+      });
+    };
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
@@ -147,13 +181,15 @@ export default function PerspectiveTunnelHero({ children }) {
       frame = 0;
       const point = glowPointerRef.current;
       if (!point || !containerRef.current) return;
-      // Measure every moving photo before writing its paint-only glow values.
-      const photos = Array.from(containerRef.current.querySelectorAll('.tunnel-hero__photo-glow')).map(node => ({
-        node, bounds: node.getBoundingClientRect(), visible: Number(node.parentElement.style.opacity) > .02,
-      }));
-      photos.forEach(({ node, bounds, visible }) => {
-        if (visible) updateBorderGlow(node, point.x, point.y, bounds);
-        else clearBorderGlow(node);
+      // Measure only visible cards, then apply the paint changes together.
+      const photos = Array.from(containerRef.current.querySelectorAll('.tunnel-hero__photo-glow'), node => {
+        const card = node.parentElement;
+        const visible = card.dataset.imageReady && card.style.visibility === 'visible' && Number(card.style.opacity) > .02;
+        return { node, bounds: visible ? node.getBoundingClientRect() : null };
+      });
+      photos.forEach(({ node, bounds }) => {
+        if (bounds) updateBorderGlow(node, point.x, point.y, bounds);
+        else if (node.hasAttribute('data-pointer-active')) clearBorderGlow(node);
       });
     };
     const request = () => { if (!frame && glowPointerRef.current) frame = requestAnimationFrame(update); };
@@ -177,13 +213,14 @@ export default function PerspectiveTunnelHero({ children }) {
         }}
         onPointerLeave={() => {
           glowPointerRef.current = null;
-          containerRef.current?.querySelectorAll('.tunnel-hero__photo-glow').forEach(clearBorderGlow);
+          containerRef.current?.querySelectorAll('.tunnel-hero__photo-glow[data-pointer-active]').forEach(clearBorderGlow);
         }}>
         <motion.div className="tunnel-hero__anchor" style={{ scale: reduce ? 1 : titleScale, opacity: reduce ? 1 : titleOpacity }}>
           {children}
         </motion.div>
         <div className="tunnel-hero__photos" role="group" aria-label="零一玩家活动照片">
-          {TUNNEL_CARDS.map(card => <TunnelCard key={card.item.id} card={card} progress={progress} pointer={pointer} total={TUNNEL_CARDS.length} stage={stage} reduce={reduce} onOpen={openPhoto} />)}
+          {TUNNEL_CARDS.map(card => <TunnelCard key={card.item.id} card={card} progress={progress} scrollTarget={rawProgress}
+            warmAhead={warmAhead} pointer={pointer} total={TUNNEL_CARDS.length} stage={stage} reduce={reduce} onOpen={openPhoto} />)}
         </div>
       </div>
     </div>

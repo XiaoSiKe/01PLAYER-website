@@ -117,7 +117,6 @@ export const branchCities = [
 ];
 export const cityById = Object.fromEntries(branchCities.map(city => [city.id, city]));
 export const branchById = Object.fromEntries(branches.map(branch => [branch.id, branch]));
-export const FUZHOU_CENTER = [119.200519, 26.047886];
 
 export function searchBranches(query, translate = value => value) {
   const terms = query.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);

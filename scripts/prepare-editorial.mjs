@@ -11,7 +11,7 @@ const sections=[];
 const data={
   activityPhotos:['activity-photos','活动与时光机照片','/?page=time-machine'],
   competitionItems:['competition','科研与竞赛影像','/#research'], researchThemes:['research','科研方向','/?page=research'],
-  branches:['branches','高校分社','/#cooperation'], businesses:['business','零一商业','/#business'], partners:['partners','合作品牌','/#partners'],
+  branches:['branches','高校分社','/#cooperation'], partners:['partners','合作品牌','/#partners'],
   mentors:['mentors','启航导师','/mentors'], leadership:['leadership','头号玩家','/leadership'], pioneers:['pioneers','先锋玩家','/pioneers'],
   projects:['projects','项目介绍','/?project=knowledge'], learningFolderItems:['explore','学习资源','/#directions'],practiceFolderItems:['explore','实践资源','/#directions'],
   socialChannels:['social','社交渠道','/#directions'], extraFooterLinks:['social','页脚链接与标识','/#join'], siteDestinations:['destinations','首页与分社服务链接','/'], menu:['menu','站点导航','/'], homeRegions:['regions','首页栏目顺序','/']

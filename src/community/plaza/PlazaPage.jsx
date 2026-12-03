@@ -10,15 +10,14 @@ import { communityLink as link } from '../api';
 import { listFilters, matchesSearch, selectedOption, updateFilters } from '../filters';
 import { accountLink, pageLocation, linkWithSource } from '../account/navigation';
 import ProjectArtwork from './ProjectArtwork';
-import { featuredInSlots } from '../featured';
+import { featuredInSlots, newestProjectFirst } from '../featured';
 
 const sources = [
   { id: 'all', label: '全部来源' }, { id: 'club', label: '玩家计划' }, { id: 'independent', label: '自主投稿' },
 ];
 const sorts = [{ id: 'all', label: '最新发布' }, { id: 'popular', label: '点赞最多' }];
 const reviewStatuses = { pending: '待审核', approved: '已公开', returned: '退回修改' };
-const newestFirst = (a, b) => (Date.parse(b.reviewedAt || b.createdAt) || 0) - (Date.parse(a.reviewedAt || a.createdAt) || 0);
-const mostLiked = (a, b) => (b.likes || 0) - (a.likes || 0) || newestFirst(a, b);
+const mostLiked = (a, b) => (b.likes || 0) - (a.likes || 0) || newestProjectFirst(a, b);
 
 function PlazaListing({ data, isReactionPending, reactToProject }) {
   const mobile = useMediaQuery('(max-width: 760px)');
@@ -36,20 +35,20 @@ function PlazaListing({ data, isReactionPending, reactToProject }) {
   const eventNames = new Map(data.events.map(event => [event.id, event.name]));
   const filters = listFilters('plaza', {source, sort, q:search});
   const filtering = Object.keys(filters).length > 0;
-  const featured = useMemo(() => featuredInSlots([...data.projects].sort(newestFirst), 3), [data.projects]);
+  const featured = useMemo(() => featuredInSlots([...data.projects].sort(newestProjectFirst), 3), [data.projects]);
   const featuredIds = new Set(featured.map(project => project.id));
   const findProjects = query => data.projects.filter(project => {
     const origin = project.eventId ? 'club' : 'independent';
     return (selectedSource === 'all' || selectedSource === origin)
       && (selectedEvent === 'all' || selectedEvent === `event:${project.eventId}`)
       && matchesSearch([project.name, project.summary, project.author, eventNames.get(project.eventId), project.externalSource, project.example ? '示例' : '', project.recruitment ? '招募中' : ''], query);
-  }).sort(sort === 'popular' ? mostLiked : newestFirst);
+  }).sort(sort === 'popular' ? mostLiked : newestProjectFirst);
   const projects = findProjects(search);
   const listed = filtering ? projects : projects.filter(project => !featuredIds.has(project.id));
   const resultHref = project => linkWithSource(link('plaza', {project:project.id,...filters}),link('plaza',filters));
   return <>
     <section className="plaza-popular" aria-label="优先项目">
-      <ProjectGrid projects={featured} listContext={filters} events={data.events} isReactionPending={isReactionPending} onReaction={reactToProject} showHomePins
+      <ProjectGrid projects={featured} listContext={filters} events={data.events} reactionsLoading={data.sessionPending} isReactionPending={isReactionPending} onReaction={reactToProject} showHomePins
         empty="公开作品上线后会在这里展示。" />
     </section>
     <section className="plaza-results" aria-labelledby="plaza-results-title">
@@ -82,7 +81,7 @@ function PlazaListing({ data, isReactionPending, reactToProject }) {
         </div>
       </header>
       <p className="community-results" role="status">{projects.length} 个公开项目</p>
-      {(filtering || listed.length > 0) && <ProjectGrid projects={listed} listContext={filters} events={data.events} showHomePins
+      {(filtering || listed.length > 0) && <ProjectGrid projects={listed} listContext={filters} events={data.events} reactionsLoading={data.sessionPending} showHomePins
         isReactionPending={isReactionPending} onReaction={reactToProject} empty="没有找到符合条件的项目。" />}
     </section>
   </>;

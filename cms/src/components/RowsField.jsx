@@ -47,7 +47,7 @@ function EditableList({ field,value,onChange,section }) {
   const specimen = listTemplates[field];
   return <fieldset><legend>{fieldLabel(field)}</legend>
     {value.map((item,index)=><div key={index} className="editor-row">
-      <div className="op-line"><b>{field==='members' ? item.name || '新成员' : field==='features' ? item[0] || '新特点' : '第 '+(index+1)+' 项'}</b><span />
+      <div className="op-line"><b>{field==='features' ? item[0] || '新特点' : '第 '+(index+1)+' 项'}</b><span />
         <Action type="button" disabled={!index} aria-label="向前移动" onClick={()=>onChange(swap(value,index,index-1))}>↑</Action>
         <Action type="button" disabled={index===value.length-1} aria-label="向后移动" onClick={()=>onChange(swap(value,index,index+1))}>↓</Action>
         <Action type="button" onClick={()=>onChange(value.filter((_,i)=>i!==index))}>移除</Action></div>
@@ -56,7 +56,7 @@ function EditableList({ field,value,onChange,section }) {
           <input value={text} onChange={e=>onChange(changeAt(value,index,changeAt(item,part,e.target.value)))} /></label>)
         : <ObjectFields section={section} shape={specimen} value={item} onChange={next=>onChange(changeAt(value,index,next))}/>}
     </div>)}
-    <Action type="button" onClick={()=>onChange([...value,structuredClone(specimen)])}>{field==='members' ? '添加成员' : field==='features' ? '添加特点' : '添加一项'}</Action>
+    <Action type="button" onClick={()=>onChange([...value,structuredClone(specimen)])}>{field==='features' ? '添加特点' : '添加一项'}</Action>
   </fieldset>;
 }
 
@@ -114,10 +114,6 @@ function ObjectFields({ section,shape,value,onChange }) {
       if (!member) {onChange({...value,memberId:''});return;}
       const next={...value,memberId:member.id,name:member.name};
       if ('avatar' in shape) next.avatar=member.photo || '';
-      if ('src' in shape) {
-        next.src=member.photo || '';
-        next.href=(member.team?'/team':'/pioneers')+'?member='+encodeURIComponent(member.id);
-      }
       onChange(next);
     }}/>;
     const readOnly=field==='source'||field==='title'&&isFixedSection(section);

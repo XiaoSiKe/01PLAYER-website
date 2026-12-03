@@ -14,11 +14,6 @@ export default function UniqueLoading({
   </div>;
 }
 
-export function PageLoading() {
-  const { t } = useLanguage();
-  return <main className="project-loading" aria-busy="true"><UniqueLoading text={t("加载中")} /></main>;
-}
-
 export function LoadingSlot() {
   return <div className="loading-slot" aria-busy="true"><UniqueLoading /></div>;
 }

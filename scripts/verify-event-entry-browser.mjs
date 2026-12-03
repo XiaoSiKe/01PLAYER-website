@@ -38,7 +38,21 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByLabel('外部报名链接',{exact:true}).fill(externalUrl);
     await page.getByLabel('详情跳转链接（选填）',{exact:true}).fill(detailUrl);
     await page.getByLabel('公众号报道链接（选填）',{exact:true}).fill(reportUrl);
-    await page.getByLabel('所属系列（选填）',{exact:true}).fill('浏览器验收系列');
+    const seriesField = page.getByRole('combobox', { name: '所属系列（选填）', exact: true });
+    await page.locator('option[value="name:AI 锐评会"]').waitFor({ state: 'attached' });
+    await selectDeskValue(seriesField, 'name:AI 锐评会');
+    await selectDeskValue(seriesField, 'new');
+    await page.getByLabel('新系列名称', { exact: true }).fill('浏览器验收系列');
+    await page.getByRole('button', { name: '保存草稿', exact: true }).click();
+    await page.getByText('草稿已保存。', { exact: true }).waitFor();
+    assert.equal(await readDeskValue(seriesField), 'name:浏览器验收系列');
+    const nextEvent = await context.newPage();
+    await nextEvent.goto(site + '/admin/operations?tab=events&new=1');
+    await nextEvent.locator('option[value="name:浏览器验收系列"]').waitFor({ state: 'attached' });
+    const nextSeries = nextEvent.getByRole('combobox', { name: '所属系列（选填）', exact: true });
+    await selectDeskValue(nextSeries, 'name:浏览器验收系列');
+    assert.equal((await readDeskOptions(nextSeries)).filter(name => name === '浏览器验收系列').length, 1);
+    await nextEvent.close();
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     const id=new URL(page.url()).searchParams.get('edit');assert.ok(id);
@@ -61,7 +75,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     const details = page.getByRole('link', { name: '详情', exact: true });
     const report = page.getByRole('link', { name: '报道', exact: true });
     assert.equal(await report.getAttribute('href'), reportUrl);
-    assert.match(await page.getByRole('link', { name: '查看本场影像', exact: true }).getAttribute('href'), new RegExp('[?&]event=' + id));
+    assert.match(await page.getByRole('link', { name: '影像', exact: true }).getAttribute('href'), new RegExp('[?&]event=' + id));
     const series = await page.getByRole('link', { name: '系列', exact: true }).getAttribute('href');
     assert.equal(new URL(series, site).searchParams.get('series'), '浏览器验收系列');
     await context.route(detailUrl, route => route.fulfill({ contentType: 'text/html', body: '<h1>Event details</h1>' }));
@@ -175,7 +189,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await desk('staff/events/'+id,'POST',{status:'active',category:'competition',submissionsOpen:true});await desk('staff/events/'+id+'/publish','POST',{});
     await page.goto(site+'/players?event='+id);
     await page.getByRole('link',{name:'参与赛事',exact:true}).waitFor();
-    await page.getByRole('link',{name:'查看本场影像',exact:true}).waitFor();
+    await page.getByRole('link',{name:'影像',exact:true}).waitFor();
     await page.getByRole('link',{name:'参与赛事',exact:true}).click();
     await page.getByRole('button',{name:'提交报名',exact:true}).waitFor();
     for(let i=0;i<3;i++){

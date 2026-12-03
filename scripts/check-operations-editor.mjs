@@ -86,15 +86,14 @@ try {
           })
           .catch(() => {});
       }
-      return route.fulfill({
-        json:
-          request.path === 'staff/events'
-            ? [event, { ...event, id: 'album-b', name: '另一个相册', category: 'competition',
-                publicationStatus: 'published' }, ...extraEvents].map(row => ({
-                  ...row, homePinPosition: eventPins.indexOf(row.id) + 1,
-                }))
-            : event,
-      });
+      if (request.path === 'staff/events') {
+        const events = [event, { ...event, id: 'album-b', name: '另一个相册', category: 'competition',
+          publicationStatus: 'published' }, ...extraEvents].map(row => ({
+            ...row, homePinPosition: eventPins.indexOf(row.id) + 1,
+          }));
+        return route.fulfill({ json: request.query?.view === 'editor' ? { events, series: ['AI 锐评会'] } : events });
+      }
+      return route.fulfill({ json: event });
     }
     if (request.path === 'staff/projects') {
       assert.match(request.data.id, /^[0-9a-f-]{36}$/i);
@@ -232,18 +231,25 @@ try {
   assert.deepEqual(await albumCategories.getByRole('button').allTextContents(), ['全部', '零一赛事', '零一沙龙', '零一合作', '零一团建']);
   assert.equal(await albumCategories.getByRole('button', { name: '全部' }).getAttribute('aria-pressed'), 'true');
   const historicalPhoto = page.locator('.op-album-archive-photo').first();
-  const caption = page.getByLabel('照片说明');
+  const photoModule = page.getByRole('combobox', { name: '所属模块', exact: true });
+  const caption = page.getByLabel('照片标题');
+  const description = page.getByLabel('照片简介');
   const credit = page.getByLabel('摄影署名');
   const cancelPhoto = page.getByRole('button', { name: '取消', exact: true });
   const savePhoto = page.getByRole('button', { name: '保存照片', exact: true });
   const historicalCaption = await historicalPhoto.locator('strong').textContent();
+  const thumbnail = await historicalPhoto.locator('img').getAttribute('src');
+  assert.match(thumbnail, /^\/assets\/images\/.+\.webp$/);
   await historicalPhoto.click();
   assert.equal(await caption.inputValue(), historicalCaption);
   await page.getByAltText('所选图片').waitFor();
+  assert.match(await page.getByRole('link', { name: '查看原图' }).getAttribute('href'), /^\/images\//);
   await caption.fill('历史照片的新说明');
+  await description.fill('保留在历史相册的简介');
   await savePhoto.click();
   await page.getByRole('button', { name: /历史照片的新说明/ }).click();
   assert.equal(await caption.inputValue(), '历史照片的新说明');
+  assert.equal(await description.inputValue(), '保留在历史相册的简介');
   await cancelPhoto.click();
   await albumCategories.getByRole('button', { name: '零一赛事' }).click();
   await selectDeskValue(page.getByRole('combobox', { name: '选择活动', exact: true }), 'album-b');
@@ -251,6 +257,7 @@ try {
   const albumActions = page.locator('.op-album-actions');
   await page.getByRole('button', { name: '刷新', exact: true }).waitFor();
   await albumActions.getByRole('button', { name: '添加照片', exact: true }).click();
+  assert.equal(await readDeskValue(photoModule), 'competition');
   assert.equal(await readDeskValue(page.getByRole('combobox', { name: '所属活动', exact: true })), 'album-b');
   const photoForm = page.locator('.op-photo-form');
   for (const width of [320, 1440]) {
@@ -266,6 +273,8 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await caption.fill('新上传的相册照片');
+  assert.ok(await photoForm.getByRole('button', {name:'上传图片'}).isDisabled());
+  await description.fill('活动结束后的全员合影');
   await photoForm.getByLabel('上传图片', { exact: true }).setInputFiles({
     name: 'album.png', mimeType: 'image/png', buffer: Buffer.from('test album photo'),
   });
@@ -273,6 +282,7 @@ try {
   await savePhoto.click();
   await page.getByRole('button', { name: /新上传的相册照片/ }).click();
   assert.equal(await caption.inputValue(), '新上传的相册照片');
+  assert.equal(await description.inputValue(), '活动结束后的全员合影');
   await credit.fill('更新摄影署名');
   await savePhoto.click();
   await page.getByRole('button', { name: /新上传的相册照片/ }).click();
@@ -280,6 +290,8 @@ try {
   await cancelPhoto.click();
   await albumCategories.getByRole('button',{name:'零一团建',exact:true}).click();
   await albumActions.getByRole('button',{name:'添加照片',exact:true}).click();
+  assert.equal(await readDeskValue(photoModule), 'team-building');
+  await selectDeskValue(photoModule, 'competition');
   assert.equal(await page.getByLabel('照片用途',{exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:'从素材库选择图片',exact:true}).count(),0);
   await page.getByRole('button',{name:'上传图片',exact:true}).waitFor();

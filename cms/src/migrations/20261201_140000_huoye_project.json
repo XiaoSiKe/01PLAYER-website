@@ -1,0 +1,19 @@
+{
+  "id": "huoye",
+  "cutout": true,
+  "src": "/images/business-huoye.png",
+  "alt": "零一活页双扣 Logo",
+  "title": "零一活页",
+  "imageScale": 0.76,
+  "subtitle": "每一页，都有改写的余地。",
+  "href": "https://print.01aiedu.com/",
+  "members": [
+    {
+      "name": "零一扬",
+      "memberId": "XiaoSiKe",
+      "src": "/images/business-members-exdrink/04-lingyiyang.jpg",
+      "href": "/leadership?member=XiaoSiKe"
+    }
+  ],
+  "membersExample": false
+}

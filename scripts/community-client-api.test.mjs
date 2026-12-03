@@ -35,3 +35,33 @@ test('正常对象、列表和业务错误保持原有响应语义', async t => 
   t.mock.method(globalThis, 'fetch', async () => Response.json({ error: '版本已更新' }, { status: 409 }));
   await assert.rejects(communityApi('projects', {}), { message: '版本已更新', status: 409 });
 });
+
+test('两个栏目共用匿名活动预取，项目反应随账号读取，写入后淘汰旧预取', async t => {
+  const { warmCommunityListing, listingWarmup, discardListingWarmup } = await import('../src/community/listing-warmup.js');
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true, value: { hidden: false, documentElement: { clientWidth: 960 } },
+  });
+  t.after(() => previous ? Object.defineProperty(globalThis, 'document', previous) : delete globalThis.document);
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([url, options.credentials]);
+    return Response.json([]);
+  });
+  await Promise.all([warmCommunityListing('plaza'), warmCommunityListing('players'), warmCommunityListing('plaza')]);
+  assert.deepEqual(calls, [
+    ['/api/community/events?view=listing', 'omit'], ['/api/community/projects?view=listing', 'omit'],
+  ]);
+  assert.deepEqual(listingWarmup('plaza').projects.rows, []);
+  await communityApi('reaction/public-project', { kind: 'like', active: true }, 'player');
+  assert.deepEqual(listingWarmup('plaza'), { events: null, projects: null });
+  await warmCommunityListing('players');
+  const fresh = listingWarmup('players');
+  assert.ok(fresh.events);
+  discardListingWarmup(fresh);
+  assert.equal(listingWarmup('players').events, null);
+  await warmCommunityListing('players');
+  t.mock.timers.tick(16000);
+  assert.equal(listingWarmup('players').events, null);
+});

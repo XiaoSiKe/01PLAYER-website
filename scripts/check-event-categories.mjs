@@ -46,7 +46,7 @@ try{
  const toggle = mobile ? page.getByRole('button',{name:'目录',exact:true}) : page.locator('.tm-catalog-toggle');
  const directory = mobile ? page.locator('.tm-mobile-directory > .staggered-menu-panel') : page.getByRole('dialog',{name:'影像目录'});
  if (mobile) await page.locator('.tm-session-select').getByText('全部合作',{exact:true}).waitFor();
- else await toggle.getByText('玩家计划',{exact:true}).waitFor();
+ else await toggle.getByText('零一合作',{exact:true}).waitFor();
  await toggle.click();
  assert.deepEqual(await directory.locator('.tm-directory-list > li > button').allTextContents(),['全部影像','玩家计划','零一团建']);
  assert.deepEqual(await directory.locator('.tm-directory-types > li > button').allTextContents(),['零一赛事','零一沙龙','零一合作']);
@@ -68,6 +68,11 @@ try{
  const titles=await page.locator('.pg-cell').evaluateAll(cells=>cells.map(cell=>cell.dataset.title));
  for(const name of ['合作合影','比赛现场样例','沙龙现场样例'])assert.ok(titles.includes(name));
  assert.ok(!titles.includes('单独团建样例'));
+ for (const [type, name] of [['competition','零一赛事'],['salon','零一沙龙']]) {
+  await toggle.click();await directory.getByRole('button',{name,exact:true}).click();
+  await page.waitForFunction(type=>new URLSearchParams(location.search).get('category')===type,type);
+  if (!mobile) await toggle.getByText(name,{exact:true}).waitFor();
+ }
  await toggle.click();await directory.getByRole('button',{name:'AI 锐评会',exact:true}).click();
  await page.waitForFunction(()=>new URLSearchParams(location.search).get('series')==='AI 锐评会');
  await page.locator('.tm-session-select').getByRole('button').click();
@@ -77,6 +82,11 @@ try{
  const actions=page.getByRole('navigation',{name:'活动入口',exact:true});
  assert.equal(await actions.getByRole('link',{name:'报道',exact:true}).getAttribute('href'),'https://mp.weixin.qq.com/s/example');
  assert.match(await actions.getByRole('link',{name:'活动',exact:true}).getAttribute('href'),/^\/players\?event=category-salon/);
+ await page.locator('.pg-thumb').first().click();
+ const preview=page.locator('#pg-focus-card.on');
+ await preview.waitFor();
+ assert.deepEqual(await preview.getByRole('link').allTextContents(),['报道']);
+ await page.keyboard.press('Escape');
  await actions.getByRole('link',{name:'系列',exact:true}).click();
  await page.waitForFunction(()=>!new URLSearchParams(location.search).has('event'));
  await toggle.click();await directory.getByRole('button',{name:'零一团建',exact:true}).click();

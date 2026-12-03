@@ -4,6 +4,9 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { events, seedProjects } from './community-seed.mjs';
+import { backfillHistoricalEvents } from './historical-player-events.mjs';
+import { rememberEventSeries } from './event-series.mjs';
+import { historicalTimeMachineAlbums } from '../src/time-machine/photos.js';
 import { reconcileEventArchives, publicEventProjects, eventAlbums, publicRecruitments } from './event-links.mjs';
 import { rowsById, serializeProject } from './community-indexes.mjs';
 
@@ -18,7 +21,7 @@ import { acceptsProjectSubmissions, acceptsRecruitment, usesExternalRegistration
 import { pruneHomePins } from './home-pins.mjs';
 import { createEventRoutes, initializeRegistrationState, isAnonymousRoute, reviewProject, trustedStaffRequest } from './player-event-routes.mjs';
 import { checkRegistrationIdentity, openRegistrations, registrationFile } from './community-registrations.mjs';
-import { archivePhotoLibrary, historicalPhotoEdits, historicalPhotoSources, savePhoto } from './event-photos.mjs';
+import { archivePhotoLibrary, publicArchiveChanges, historicalPhotoSources, savePhoto } from './event-photos.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const publicUser = user => user ? { id: user.id, name: user.name, role: user.role } : null;
 const sessionUser = user => user ? {
@@ -66,7 +69,10 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
     state = next;
   }
   function persist(next) {
-    if (next.events !== state.events) reconcileEventArchives(next);
+    if (next.events !== state.events) {
+      rememberEventSeries(next);
+      reconcileEventArchives(next);
+    }
     if (next.events !== state.events || next.projects !== state.projects) pruneHomePins(next);
     mkdirSync(dirname(dataFile), { recursive: true, mode: 0o700 });
     writeFileSync(`${dataFile}.tmp`, JSON.stringify(next, null, 2), { mode: 0o600 });
@@ -78,6 +84,8 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
     const catalog = JSON.parse(readFileSync(eventsFile, 'utf8'));
     initial.events = importCatalog(catalog, state.events, demo);
   }
+  initial.events = backfillHistoricalEvents(initial.events);
+  rememberEventSeries(initial, historicalTimeMachineAlbums);
   initializeRegistrationState(initial);
   reconcileEventArchives(initial);
   pruneHomePins(initial);
@@ -281,7 +289,10 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
           if (!profile) fail(404, '玩家主页不存在或暂无公开内容。');
           return send(profile);
         }
-        if (route === 'projects') return send(publicEventProjects(db, requestUrl.searchParams.get('event')).map(p => serializeProject(p, user, db)));
+        if (route === 'projects') {
+          const listing = requestUrl.searchParams.get('view') === 'listing';
+          return send(publicEventProjects(db, requestUrl.searchParams.get('event')).map(p => serializeProject(p, user, db, listing)));
+        }
         if (route === 'albums') {
           if (requestUrl.searchParams.get('view') === 'photo-library') {
             res.setHeader('Access-Control-Allow-Origin', '*');
@@ -290,7 +301,7 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
           if (requestUrl.searchParams.get('view') === 'photo-sources') return send(historicalPhotoSources(db));
           const albums = eventAlbums(db);
           return send(requestUrl.searchParams.get('historical') === '1'
-            ? { albums, historicalPhotos: historicalPhotoEdits(db) }
+            ? { albums, historicalPhotos: publicArchiveChanges(db) }
             : albums);
         }
         if (route.startsWith('projects/')) return send(serializeProject(getProject(route.slice(9)), user, db));

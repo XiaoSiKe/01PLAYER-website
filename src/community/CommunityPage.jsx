@@ -6,7 +6,8 @@ import SiteBackground from '../components/SiteBackground';
 import SiteNavigation, { SiteReturn } from '../components/SiteNavigation';
 import useMediaQuery from '../components/useMediaQuery';
 import { communityApi as api, communityLink as link } from './api';
-import { Button, Empty, Field, Form, Frame, Heading, RecruitmentActions, RecruitmentInfo, Source } from './CommunityUi';
+import { listingWarmup, discardListingWarmup } from './listing-warmup';
+import { Button, Empty, Field, Form, Frame, RecruitmentActions, RecruitmentInfo, Source } from './CommunityUi';
 import RegistrationForm, { RegistrationList, RegistrationReceipt } from './players/Registration';
 import { nextCalendarChange } from './players/events';
 import { AccountHeading, LoginForm, PlayerProfileSettings, PlayerSpace } from './account/AccountForms';
@@ -166,7 +167,7 @@ function ProjectForm({ event, events, existing, user, onComplete, mobile }) {
   }
 
   return <div className="community-narrow"><Frame>
-    {mobile && <Button className="community-editor-tickets" shineOnInteraction href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</Button>}
+    {mobile && <Button className="community-editor-tickets" shineOnInteraction href={linkWithSource(link('players', { view: 'tickets' }))}>报名</Button>}
     <Form draftKey={draftKey} submit="提交审核" onSubmit={submitProject}>
     {!existing && <fieldset className="project-submission-source">
       <legend>投稿类型</legend>
@@ -207,7 +208,11 @@ export default function CommunityPage({ section, Listing, Detail }) {
   const tab = playerSpaceTab(requestedView, requestedTab);
   const view = spaceView ? 'account' : requestedView;
   const eventId = query.get('event'), projectId = query.get('project');
-  const [data, setData] = useState(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const isListing = !view && !eventId && !projectId;
+  const [prepared] = useState(() => isListing ? listingWarmup(section) : null);
+  const publicPreview = (events, projects) => events && (section !== 'plaza' || projects)
+    ? { events, projects: projects || [], recruitments: [], sessionPending: true } : null;
+  const [data, setData] = useState(() => publicPreview(prepared?.events?.rows, prepared?.projects?.rows)), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [pendingReactions, setPendingReactions] = useState(() => new Set());
   const reactionRequests = useRef(new Set());
   const [recordsRevision, setRecordsRevision] = useState(0);
@@ -215,16 +220,29 @@ export default function CommunityPage({ section, Listing, Detail }) {
   const requestVersion = useRef(0);
   const accountView = spaceView || view === 'login';
   const isProtected = accountView || ['publish','team','review'].includes(view);
-  const isListing = !view && !eventId && !projectId;
   const galleryDetail = !view && Boolean(eventId || projectId);
   const recruitmentDetail = section === 'players' && galleryDetail && query.has('recruit');
   const activityDetail = section === 'players' && galleryDetail && !query.has('recruit');
   const projectDetail = section === 'plaza' && galleryDetail;
-  const load = async (knownSession) => {
+  const load = async (knownSession, warmed) => {
     const ticket = ++requestVersion.current;
     const commit = payload => {
       if (ticket === requestVersion.current) { setData(payload);setError(''); }
     };
+    if (isListing) {
+      const session = loadSession(knownSession);
+      const readListing = path => api(path + '?view=listing');
+      const publicRows = path => warmed?.[path]
+        ? warmed[path].promise.then(rows => rows || readListing(path)) : readListing(path);
+      const events = publicRows('events');
+      // The anonymous project feed cannot supply the signed-in viewer's likes.
+      const projects = section !== 'plaza' ? [] : warmed?.projects
+        ? session.then(account => account.user ? readListing('projects') : publicRows('projects'))
+        : readListing('projects');
+      const [account, eventRows, projectRows] = await Promise.all([session, events, projects]);
+      commit({ ...account, events: eventRows, projects: projectRows, recruitments: [] });
+      return;
+    }
     if (accountView) {
       const session=knownSession || await api('session');
       commit(withAccountSession(session));
@@ -250,13 +268,12 @@ export default function CommunityPage({ section, Listing, Detail }) {
       return;
     }
     const eventDetail = Boolean(eventId) && !view;
-    const needsProjects = section === 'plaza' && isListing || eventDetail;
     const projectList = eventDetail ? 'projects?event=' + encodeURIComponent(eventId) : 'projects';
     const singleEvent = section === 'players' && eventDetail;
     const [session, eventData, projects, recruitments] = await Promise.all([
       loadSession(knownSession, singleEvent ? eventId : null),
       singleEvent ? loadEvent(eventId) : api('events'),
-      needsProjects ? api(projectList) : [],
+      eventDetail ? api(projectList) : [],
       eventDetail ? api('recruitments?event=' + encodeURIComponent(eventId)) : [],
     ]);
     const events = singleEvent ? [eventData].filter(Boolean) : eventData;
@@ -269,14 +286,31 @@ export default function CommunityPage({ section, Listing, Detail }) {
     ]);
     commit({ ...session, events, projects, recruitments, mine, review, project });
   };
-  const reload = session => {
-    const response = load(session);
+  const reload = (session, warmed) => {
+    const response = load(session, warmed);
     const version = requestVersion.current;
-    return response.catch(err => {if(version===requestVersion.current)setError(err.message);});
+    return response.catch(err => {
+      if (version !== requestVersion.current) return;
+      setData(current => current?.sessionPending ? null : current);
+      setError(err.message);
+    });
   };
-  useEffect(() => { reload(); return () => {requestVersion.current++;}; }, []);
   useEffect(() => {
-    if(!data)return;
+    let pending = true;
+    if (prepared?.events) {
+      Promise.all([prepared.events.promise, prepared.projects?.promise]).then(([events, projects]) => {
+        if (pending) setData(current => current || publicPreview(events, projects));
+      });
+    }
+    reload(undefined, prepared).finally(() => {
+      pending = false;
+      if (prepared) discardListingWarmup(prepared);
+    });
+    return () => { pending = false; requestVersion.current++; };
+
+  }, []);
+  useEffect(() => {
+    if(!data || data.sessionPending)return;
     return watchSession(data.user,isProtected,session=>{
       if (data.user?.id === session.user?.id && data.user?.role === session.user?.role) {
         setData(current => current ? { ...current, user: session.user } : current);
@@ -448,7 +482,7 @@ export default function CommunityPage({ section, Listing, Detail }) {
     content = <div className="community-narrow recruitment-editor">
       {acceptsRecruitment(event) ? <>
         <Frame>
-          {mobile && <Button className="community-editor-tickets" shineOnInteraction href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</Button>}
+          {mobile && <Button className="community-editor-tickets" shineOnInteraction href={linkWithSource(link('players', { view: 'tickets' }))}>报名</Button>}
           {data.mine.projects.length ? <Form key={user.id} submit="发布招募"
             onSubmit={async values => {
             await api('recruitments', { ...values, eventId, recruitment: recruitFrom(values) }, user.id);
@@ -496,7 +530,7 @@ export default function CommunityPage({ section, Listing, Detail }) {
   }
   const recruitmentBack = recruitmentDetail && returnDestination(query.get('from'),
     link('players', { event: eventId, ...listFilters('players', query) }) + '#event-teams', pageLocation());
-  const navTickets = <Button size="sm" shineOnInteraction className={`nav-control site-tickets-link${isListing ? ' site-tickets-link--listing' : ''}`} href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</Button>;
+  const navTickets = <Button size="sm" shineOnInteraction className={`nav-control site-tickets-link${isListing ? ' site-tickets-link--listing' : ''}`} href={linkWithSource(link('players', { view: 'tickets' }))}>{isListing ? '我的报名' : '报名'}</Button>;
   const headerReturn = spaceView && !showLogin ? (tab === 'records'
     ? <SiteReturn href={backUrl} /> : <SiteReturn onBack={() => changeTab('records')} />)
     : view === 'register' ? (mobile ? <div className="registration-header-actions">{navTickets}<SiteReturn href={backUrl} /></div> : <SiteReturn href={backUrl} />)
@@ -510,7 +544,7 @@ export default function CommunityPage({ section, Listing, Detail }) {
   return <div className={`community-page community-page--${section} ${showLogin ? 'community-page--account-access' : 'community-page--branded'}${isListing ? ' community-page--listing' : ''}${view === 'register' ? ' community-page--register' : ''}${view === 'tickets' ? ' community-page--tickets' : ''}${view === 'receipt' ? ' community-page--receipt' : ''}${galleryDetail ? ' community-page--detail' : ''}${activityDetail ? ' community-page--event-detail' : ''}${recruitmentDetail ? ' community-page--recruitment-detail' : ''}${spaceView ? ' community-page--player-space' : ''}${view === 'player' ? ' community-page--public-player' : ''}`}>
     <a className="skip-link" href="#community-main">跳到主要内容</a>
     <SiteBackground />
-    <SiteNavigation standalone mobileDetail textOnly={showLogin} accountUser={user || null} accountLoading={data === null} accountSection={section} accountSource={accountView ? backUrl : undefined}
+    <SiteNavigation standalone mobileDetail textOnly={showLogin} accountUser={user || null} accountLoading={data === null || data.sessionPending} accountSection={section} accountSource={accountView ? backUrl : undefined}
       showAccount={!accountView && !fromPlayerSpace}
       headerReturn={headerReturn}
       backHref={view === 'tickets' ? '/players' : view === 'player' ? backUrl : isListing ? '/' : undefined}

@@ -128,8 +128,8 @@ async function checkSearch(route, width, touch) {
 async function checkLongChoiceMenu() {
   const page = await pageFor(390, true);
   const events = Array.from({length: 32}, (_, index) => ({id: 'choice-' + index, name: '测试活动 ' + (index + 1)}));
-  await page.route('**/api/community/events', route => route.fulfill({json: events}));
-  await page.route('**/api/community/projects', route => route.fulfill({json: events.map(event => ({
+  await page.route('**/api/community/events?view=listing', route => route.fulfill({json: events}));
+  await page.route('**/api/community/projects?view=listing', route => route.fulfill({json: events.map(event => ({
     id: 'project-' + event.id, eventId: event.id, name: '测试项目', summary: '测试列表', author: '测试玩家',
   }))}));
   await page.goto(origin + '/plaza');

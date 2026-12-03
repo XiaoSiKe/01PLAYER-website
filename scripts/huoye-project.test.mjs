@@ -54,12 +54,14 @@ test('the order update moves only QuickCut and Huoye and restores the saved draf
   assert.equal(writes[1].draft, true);
 });
 
-test('the published order and default catalog agree without extra writes on replay', async () => {
+test('the website owns the current order and the historical migration can replay independently', async () => {
   const ids = businesses.map(entry => entry.id);
   assert.equal(ids[0], 'ezcut');
   assert.equal(ids[ids.indexOf('architecture-atlas') - 1], 'huoye');
   const catalog = JSON.parse(readFileSync(new URL('../cms/src/content/catalog.json', import.meta.url), 'utf8'));
-  assert.deepEqual(catalog.find(entry => entry.key === 'businesses').rows.map(entry => entry.id), ids);
+  assert.ok(!catalog.some(entry => entry.key === 'businesses'));
+  const migrationRow = JSON.parse(readFileSync(new URL('../cms/src/migrations/20261201_140000_huoye_project.json', import.meta.url), 'utf8'));
+  assert.deepEqual(migrationRow, row);
   const existing = { id: 5, _status: 'published', rows: businesses };
   const payload = { find: async () => ({ docs: [existing] }), update: async () => assert.fail('already sorted') };
   await updateBusinessOrder(payload);

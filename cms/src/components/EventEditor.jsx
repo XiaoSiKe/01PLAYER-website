@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { desk, deskCreateLabels, statuses, uploadDeskImage } from './desk';
 import { cleanDraft, scheduleInput, scheduleInstant } from '../ops/workflow.mjs';
 import { eventCategories } from '../../../server/event-categories.mjs';
+import { canonicalSeriesName } from '../../../server/event-series.mjs';
 
 const blank = {
   name: '',
@@ -82,11 +83,12 @@ function Question({ item, number, update, remove }) {
   );
 }
 
-export default function EventEditor({ item, guard, onSaved }) {
+export default function EventEditor({ item, seriesNames, guard, onSaved }) {
   const { t } = useDeskLanguage();
   const [v, setV] = useState(() => ({ ...blank, ...item }));
   const [baseline, setBaseline] = useState(v);
   const [preview, setPreview] = useState(false);
+  const [creatingSeries, setCreatingSeries] = useState(false);
   const [action, setAction] = useState(''),
     [notice, setNotice] = useState(null);
   const pending = useRef(false);
@@ -95,6 +97,8 @@ export default function EventEditor({ item, guard, onSaved }) {
   const ticketGroupQrInput = useRef(null);
   const dirty = JSON.stringify(v) !== JSON.stringify(baseline);
   const externalRegistration = v.registrationDestination === 'external';
+  const selectedSeries = creatingSeries ? '' : canonicalSeriesName(v.series || '', seriesNames || []);
+  const seriesOptions = [...new Set([...(seriesNames || []), ...(selectedSeries ? [selectedSeries] : [])])];
   useEffect(() => {
     guard.current = () =>
       !pending.current && (!dirty || window.confirm(t('活动有未保存的修改。放弃修改并离开？')));
@@ -149,6 +153,7 @@ export default function EventEditor({ item, guard, onSaved }) {
     const value = { ...blank, ...saved };
     setBaseline(value);
     setV(value);
+    setCreatingSeries(false);
   }
   async function save(mode) {
     if (pending.current) return;
@@ -295,11 +300,24 @@ export default function EventEditor({ item, guard, onSaved }) {
               {textField('name', t("活动名称"), true)}
               {textField('subtitle', t("活动标语"))}
               {select('category', t("活动类型"), eventCategories)}
-              <label className="community-field">
-                {t('所属系列（选填）')}
-                <input maxLength={80} value={v.series || ''} placeholder={t('例如 AI 锐评会')}
-                  onChange={event => change('series', event.target.value)} />
-              </label>
+              <div className="community-field">
+                <label htmlFor="event-series">{t('所属系列（选填）')}</label>
+                <DeskSelect id="event-series" aria-label={t('所属系列（选填）')} disabled={!seriesNames}
+                  value={creatingSeries ? 'new' : selectedSeries ? 'name:' + selectedSeries : ''}
+                  onChange={event => {
+                    const value = event.target.value;
+                    setCreatingSeries(value === 'new');
+                    change('series', value.startsWith('name:') ? value.slice(5) : '');
+                  }}>
+                  <option value="">{t('无所属系列')}</option>
+                  {seriesOptions.map(name => <option key={name} value={'name:' + name}>{name}</option>)}
+                  <option value="new">{t('＋ 新建系列')}</option>
+                </DeskSelect>
+                {creatingSeries && <label className="community-field">{t('新系列名称')}
+                  <input autoFocus maxLength={80} value={v.series} placeholder={t('例如 AI 锐评会')}
+                    onChange={event => change('series', event.target.value)} />
+                </label>}
+              </div>
               <div className="op-cover-field">
                 <label className="community-field">
                   {t('活动海报')}

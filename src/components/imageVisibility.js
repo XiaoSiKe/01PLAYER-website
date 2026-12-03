@@ -4,6 +4,13 @@ const groups = new Map();
 const images = new Map();
 let sizes, roots;
 
+// About a screen and a half lets the next section fetch thumbnails during a swipe.
+export function imageWarmDistance() {
+  const viewport = globalThis.innerHeight || 800;
+  const constrained = globalThis.navigator?.connection?.saveData;
+  return Math.round(Math.max(600, Math.min(1500, viewport * (constrained ? 0.75 : 1.5))));
+}
+
 function publish(asset) {
   const allowed = !document.hidden && asset.group.visible;
   const members = [...asset.items];
@@ -38,7 +45,7 @@ function setup() {
       group.visible = entry.isIntersecting;
       group.assets.forEach(publish);
     });
-  }, { rootMargin: '600px' });
+  }, { rootMargin: `${imageWarmDistance()}px` });
   document.addEventListener('visibilitychange', refresh);
 }
 
@@ -61,8 +68,9 @@ export function observeImage(node, { source, eager = false, update }) {
       });
       changed.forEach(publish);
     }, { root, rootMargin: `${margin}px` });
-    group.load = observer('near', root ? 320 : 500);
-    group.retain = observer('retained', root ? 640 : 1000);
+    const ahead = root ? 320 : imageWarmDistance();
+    group.load = observer('near', ahead);
+    group.retain = observer('retained', ahead * 2);
     groups.set(root, group);
     if (root) roots.observe(root);
   }

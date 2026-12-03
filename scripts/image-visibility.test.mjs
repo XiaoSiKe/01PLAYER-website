@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { observeImage } from '../src/components/imageVisibility.js';
+import { imageWarmDistance, observeImage } from '../src/components/imageVisibility.js';
 
 function browser(t) {
   const observers = [], listeners = new Set(), cleanups = [];
@@ -35,7 +35,7 @@ test('loop copies prepare together and stay ready across the seam without loadin
   const stops = nodes.map((node, i) => env.observe(node, { source: i < 2 ? '/portrait.webp' : '/distant.webp',
     update: value => { states[i] = value.ready; } }));
   nodes.forEach(node => env.size(node));
-  env.observer(undefined, 600).intersect(root, true);
+  env.observer(undefined, imageWarmDistance()).intersect(root, true);
   assert.deepEqual(states, [false, false, false]);
   env.observer(root, 320).intersect(nodes[0], true);
   assert.deepEqual(states, [true, true, false], 'prepare the offscreen equivalent before the loop wraps');
@@ -54,7 +54,7 @@ test('shared loop sources still release offscreen and in background, independent
   const env = browser(t), root = {}, otherRoot = {}, nodes = [image(root), image(root), image(otherRoot)], states = [];
   nodes.forEach((node, i) => env.observe(node, { source: '/portrait.webp', update: value => { states[i] = value.ready; } }));
   nodes.forEach(node => env.size(node));
-  const roots = env.observer(undefined, 600);
+  const roots = env.observer(undefined, imageWarmDistance());
   roots.intersect(root, true); roots.intersect(otherRoot, true);
   env.observer(root, 320).intersect(nodes[0], true);
   assert.deepEqual(states, [true, true, false]);
@@ -69,7 +69,7 @@ test('removing the near copy releases its distant peers and ignores late callbac
   const stop = env.observe(nodes[0], { source: '/portrait.webp', update: () => removedCalls++ });
   env.observe(nodes[1], { source: '/portrait.webp', update: value => { state = value.ready; } });
   nodes.forEach(node => env.size(node));
-  env.observer(undefined, 600).intersect(root, true);
+  env.observer(undefined, imageWarmDistance()).intersect(root, true);
   env.observer(root, 320).intersect(nodes[0], true);
   assert.equal(state, true);
   stop(); assert.equal(state, false);
@@ -83,12 +83,12 @@ test('small loop artwork stays loaded across horizontal clipping and releases wi
   const env = browser(t), root = {}, node = image(root); let state;
   const stop = env.observe(node, { eager: true, update: value => { state = value; } }); t.after(stop);
   env.size(node, 144, 36);
-  env.observer(undefined, 600).intersect(root, true);
+  env.observer(undefined, imageWarmDistance()).intersect(root, true);
   assert.equal(state.ready, true, 'preload the complete nearby loop');
   env.observer(root, 320).intersect(node, false);
   env.observer(root, 640).intersect(node, false);
   assert.equal(state.ready, true, 'crossing the horizontal clip must not unload and decode again');
-  env.observer(undefined, 600).intersect(root, false);
+  env.observer(undefined, imageWarmDistance()).intersect(root, false);
   assert.equal(state.ready, false, 'retain the existing offscreen memory bound');
 });
 
@@ -100,11 +100,11 @@ test('a clipped wall preloads relative to its frame and releases when the whole 
   env.size(node, 120, 90);
   env.observer(root, 320).intersect(node, true);
   assert.equal(state.ready, false);
-  env.observer(undefined, 600).intersect(root, true);
+  env.observer(undefined, imageWarmDistance()).intersect(root, true);
   assert.deepEqual(state, { ready: true, width: 120, height: 90 });
-  env.observer(undefined, 600).intersect(root, false);
+  env.observer(undefined, imageWarmDistance()).intersect(root, false);
   assert.equal(state.ready, false);
-  env.observer(undefined, 600).intersect(root, true);
+  env.observer(undefined, imageWarmDistance()).intersect(root, true);
   assert.equal(state.ready, true);
 });
 
@@ -112,7 +112,7 @@ test('the retention margin prevents boundary churn without loading distant image
   const env = browser(t), node = image(null); let state;
   const stop = env.observe(node, { update: value => { state = value; } }); t.after(stop);
   env.size(node);
-  const load = env.observer(null, 500), retain = env.observer(null, 1000);
+  const load = env.observer(null, imageWarmDistance()), retain = env.observer(null, imageWarmDistance() * 2);
   retain.intersect(node, true);
   assert.equal(state.ready, false, 'retention alone must not start a download');
   load.intersect(node, true);
@@ -128,7 +128,7 @@ test('background releases sources including eager images and foreground restores
   const env = browser(t), near = image(null), eager = image(null), states = [];
   const stops = [near, eager].map((node, i) => env.observe(node, { eager: i === 1, update: value => { states[i] = value.ready; } }));
   t.after(() => stops.forEach(stop => stop()));
-  env.size(near); env.size(eager); env.observer(null, 500).intersect(near, true);
+  env.size(near); env.size(eager); env.observer(null, imageWarmDistance()).intersect(near, true);
   assert.deepEqual(states, [true, true]);
   env.visible(false); assert.deepEqual(states, [false, false]);
   env.visible(true); assert.deepEqual(states, [true, true]);

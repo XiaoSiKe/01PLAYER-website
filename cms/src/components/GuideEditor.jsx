@@ -1,9 +1,10 @@
 'use client';
 import DeskSelect from './DeskSelect';
 import { useDeskLanguage } from './DeskLanguage';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FiChevronRight, FiFileText, FiFolder, FiPlus } from 'react-icons/fi';
 import { Action, DeskRefresh, DeskTitle } from './OfficialUI';
+import { readDeskJson } from './desk';
 import './guide-editor.scss';
 
 const makeId = prefix => prefix + crypto.randomUUID();
@@ -41,9 +42,7 @@ export default function GuideEditor() {
     if (dirty && !window.confirm(t('重新加载会放弃当前未保存的更改，是否继续？'))) return;
     pending.current = true; setBusy(true); setError('');
     try {
-      const response = await fetch('/cms-api/guide', { cache: 'no-store' });
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error || '读取攻略失败。');
+      const data = await readDeskJson('/cms-api/guide', { cache: 'no-store' });
       setSaved(data); setRows(data.rows);
       setSelected(current => data.rows.some(group => group.id === current || group.chapters.some(article => article.id === current))
         ? current : data.rows[0]?.chapters[0]?.id ?? data.rows[0]?.id ?? null);
@@ -58,10 +57,8 @@ export default function GuideEditor() {
     if (tab) tab.opener = null;
     pending.current = true; setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch('/cms-api/guide', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-01-desk': '1' },
+      const data = await readDeskJson('/cms-api/guide', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-01-desk': '1' },
         body: JSON.stringify({ rows, revision: saved.revision, status }) });
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error || '保存失败，请重试。');
       setSaved(data); setRows(data.rows);
       setMessage(status === 'published' ? '攻略已发布，官网内容已更新。' : '草稿已保存。');
       if (tab) tab.location = '/earth?editPreview=earthGuide' + (selected ? '#' + selected : '');

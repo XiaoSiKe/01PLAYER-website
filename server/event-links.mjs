@@ -38,6 +38,7 @@ export function eventAlbums(state) {
     const event = events.get(album.eventId);
     if (!event || !isPublished(event)) continue;
     albums.push({ ...album, name: event.name, description: event.description, date: event.date, status: eventPhase(event), type: eventType(event), category: eventCategory(event), example: event.example,
+      ...(event.historicalEventId && { historicalEventId: event.historicalEventId }),
       series: event.series, reportUrl: event.reportUrl || '',
       photos: photos.get(event.id) ?? [], projectCount: projects.get(event.id)?.length ?? 0 });
   }

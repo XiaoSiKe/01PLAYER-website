@@ -54,6 +54,14 @@ test('published replacements and uploaded display sizes resolve to one original'
   }
 });
 
+test('album-only CMS pictures request a display size and keep the original for zoom', () => {
+  const original = '/cms-api/media/file/album-photo.jpg';
+  const thumb = images.imageSource(original, 192, 144, 2);
+  assert.equal(thumb, original + '?previewWidth=384');
+  assert.equal(images.imageOriginal(thumb), original);
+  assert.equal(images.imageSource(thumb, 216, 180, 1), original + '?previewWidth=216');
+});
+
 test('every managed image can be selected at its native size without losing resolution', () => {
   for (const [source, asset] of Object.entries(assets)) {
     const original = images.imageOriginal(source);

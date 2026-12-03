@@ -1,8 +1,7 @@
 import { sharedPortrait } from './member-portraits.js';
-import { siteRows } from '../editorial/content.js';
-import { ezcutBusinessMembers, exdrinkBusinessMembers, smartbotBusinessMembers, timetableBusinessMembers, physicsosBusinessMembers, huoyeBusinessMembers } from './business-members.js';
+import { ezcutBusinessMembers, exdrinkBusinessMembers, smartbotBusinessMembers, timetableBusinessMembers, physicsosBusinessMembers, huoyeBusinessMembers, architectureBusinessMembers } from './business-members.js';
 
-export const businesses = siteRows('businesses', [
+export const businesses = [
   {
     id: 'ezcut',
     cutout: true,
@@ -82,10 +81,10 @@ export const businesses = siteRows('businesses', [
     imageScale: 0.96,
     subtitle: '以玩家的方式，探索建筑。',
     href: 'https://arch.01aiedu.com/',
-    members: [],
+    members: architectureBusinessMembers,
     membersExample: false,
   },
-]).map(business => ({
+].map(business => ({
   ...business,
   members: (business.members || []).map(member => ({
     ...member,

@@ -1,4 +1,4 @@
-import EchoText from '../EchoText';
+import EchoText from './EchoText/EchoText';
 import { BRAND_ECHO_PROPS } from './EchoText/brandEchoProps';
 import './BrandTitle.css';
 
