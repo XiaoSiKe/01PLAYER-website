@@ -1,4 +1,4 @@
-import { eventCategories, eventCategory } from './event-categories.mjs';
+import { eventCategories, eventDisplayCategory } from './event-categories.mjs';
 
 export const archiveCategories = {
   ...Object.fromEntries(Object.entries(eventCategories).map(([id, label]) => [id, '零一' + label])),
@@ -12,8 +12,11 @@ export function archivePhotoMatches(album, photo, category) {
 }
 
 export function archivePhotoCategory(album, photo) {
-  return album.category === 'team-building' || photo?.category === 'team-building'
-    ? 'team-building' : eventCategory(album);
+  return photo?.category === 'team-building' ? 'team-building' : eventDisplayCategory(album);
+}
+
+export function archiveAlbumAcceptsModule(album, module) {
+  return module === 'team-building' || module === eventDisplayCategory(album);
 }
 
 export function archiveAlbumMatches(album, category, photos = album.photos || []) {

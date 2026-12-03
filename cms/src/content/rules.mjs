@@ -5,15 +5,15 @@ export const labels = {
   university:'学校', joinedAt:'加入日期', organization:'组织或系列', credit:'署名', subtitle:'副标题', category:'分类',
   school:'学校', shortName:'简称', leader:'负责人', avatar:'头像', address:'地址', campus:'校区', crest:'校徽', flag:'社旗',
   website:'学校官网', founding:'创立信息', founded:'成立日期', source:'当前原文', zh:'简体中文', hant:'繁體中文',
-  en:'English', text:'正文', verb:'动作', members:'项目成员', participants:'署名成员', tags:'标签', features:'项目特点',
+  en:'English', text:'正文', verb:'动作', participants:'署名成员', tags:'标签', features:'项目特点',
   english:'英文名', detail:'详情', homepage:'个人主页', darkSrc:'深色主题素材', imageAlt:'图片说明', kind:'影像类型',
   body:'正文段落', searchTerms:'搜索词', date:'日期', city:'所在城市', coordinates:'地图坐标', number:'展示编号',
-  captionCredit:'项目署名', excerpt:'摘要', visible:'在首页显示', demo:'示例项目', isExample:'示例内容',
+  excerpt:'摘要', visible:'在首页显示', demo:'示例项目', isExample:'示例内容',
   qr:'二维码', memberId:'关联名册成员', id:'固定标识', width:'宽度', height:'高度', type:'类型',
 };
 export const mediaFields = new Set(['src','darkSrc','image','fullImage','photo','avatar','crest','flag','qr']);
 const linkFields = new Set(['link','url','href','website','homepage','addressSource']);
-export const listTemplates = { members:{memberId:'',name:'',src:'',href:''}, participants:'', tags:'', features:['',''], body:'' };
+export const listTemplates = { participants:'', tags:'', features:['',''], body:'' };
 export const options = {
   'partners.category': [['community','社区与机构'],['hackathon','黑客松'],['university','高校组织']],
   'competitionItems.kind': [['photo','比赛现场'],['certificate','获奖证书']],
@@ -26,7 +26,6 @@ export const templates = {
   competitionItems:{id:'',title:'',kind:'photo',image:'',fullImage:'',participants:[],credit:'',aspectRatio:1.5},
   researchThemes:{id:'',title:'',text:'',verb:''},
   branches:{id:'',name:'',school:'',shortName:'',role:'分社',city:'fuzhou',founded:'',campus:'',description:'',address:'',website:'',crest:'',flag:'',searchTerms:'',leader:{memberId:'',name:'',title:'分社长',avatar:''}},
-  businesses:{id:'',title:'',subtitle:'',src:'',alt:'',href:'',captionCredit:'',members:[]},
   partners:{id:'',name:'',category:'community',src:'',darkSrc:'',href:'',width:128,height:64},
   mentors:{id:'',name:'',role:'',description:'',image:'',homepage:''},
   leadership:{...profile,role:''}, pioneers:profile,
@@ -40,7 +39,7 @@ export const templates = {
 export const copyTemplate = {source:'',zh:'',hant:'',en:''};
 const required = {
   activityPhotos:['title','src'],competitionItems:['title','image'],researchThemes:['title'],
-  branches:['school','name','shortName','city'],businesses:['title','src'],partners:['name','src'],
+  branches:['school','name','shortName','city'],partners:['name','src'],
   mentors:['name'],leadership:['name'],pioneers:['name'],projects:['name'],
   learningFolderItems:['title','href'],practiceFolderItems:['title','href'],socialChannels:['title'],extraFooterLinks:['title'],
   menu:['label','link'],siteDestinations:['href'],communityMoments:['title','image'],communityPublications:['title'],
@@ -99,7 +98,6 @@ export function validateRows(rows, section, defaults) {
           if(!Array.isArray(value))throw Error('列表字段格式无效。');
           if(key==='features'&&value.some(part=>!Array.isArray(part)||part.length!==2||part.some(t=>typeof t!=='string')))throw Error('每个项目特点需要标题和说明。');
           if(['tags','participants','body'].includes(key)&&value.some(t=>typeof t!=='string'))throw Error('列表内容需要填写文字。');
-          if(key==='members'&&value.some(m=>!m||typeof m.name!=='string'||!m.name.trim()||['memberId','src','href'].some(k=>m[k]!=null&&typeof m[k]!=='string')))throw Error('每位项目成员需要有效的姓名与资料。');
         } else if (typeof value!==typeof defaultValue) throw Error('字段“'+(labels[key]||key)+'”格式无效。');
         const choices=options[section+'.'+key];if(choices&&!choices.some(([id])=>id===value))throw Error('请选择有效的'+labels[key]+'。');
       }

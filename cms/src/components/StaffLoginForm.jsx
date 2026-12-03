@@ -10,6 +10,7 @@ import { operationsName } from '../branding.mjs';
 import { communityApi } from '../../../src/community/api';
 import { announceSessionChange } from '../../../src/community/account/navigation';
 import { readDeskJson } from './desk';
+import { ThemeToggle } from '../../../src/Theme';
 
 const SiteBackground = dynamic(() => import('../../../src/components/SiteBackground'), { ssr: false });
 const SiteNavigation = dynamic(() => import('../../../src/components/SiteNavigation'), { ssr: false });
@@ -48,7 +49,7 @@ export default function StaffLoginForm({ loginUrl, helpUrl, redirectTo }) {
   return (
     <>
       <SiteBackground />
-      <SiteNavigation standalone textOnly accountUser={null} />
+      <SiteNavigation standalone mobileDetail={false} headerActions={<ThemeToggle translate={t} />} />
       <div className="community-shell">
         <main>
           <AccountAccess title={t(operationsName)}>

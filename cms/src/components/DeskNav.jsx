@@ -7,6 +7,7 @@ import { PREFERENCE_KEYS } from 'payload/shared';
 import { FiActivity, FiArrowLeft, FiAward, FiBookOpen, FiCalendar, FiChevronsLeft, FiGrid, FiImage, FiLayers, FiLogOut, FiMenu, FiPlus, FiRefreshCw, FiUser, FiUsers, FiX } from 'react-icons/fi';
 import { mobileDeskTitles, operationsName } from '../branding.mjs';
 import { Action, ClubBrand, DeskHeaderContext, ThemeSwitch } from './OfficialUI';
+import { ThemeToggle } from '../../../src/Theme';
 import useReturnControl, { mobileReturnStyle } from '../../../src/components/useReturnControl';
 import { deskHref, deskSections, deskTabs, sectionForTab } from './desk';
 import { useDeskLanguage } from './DeskLanguage';
@@ -112,6 +113,7 @@ export function DeskNavExpand() {
           <div className="op-mobile-return" ref={header?.setReturnTarget}>
             <Action className="op-mobile-return__fallback" href={path === '/admin' ? '/' : '/admin'} aria-label={t('返回')} style={mobileReturnStyle}><FiArrowLeft aria-hidden="true" className="op-mobile-return-icon" /></Action>
           </div>
+          <ThemeToggle translate={t} />
           <div className="op-mobile-nav-slot">
             <button type="button" className="op-mobile-nav-toggle" lang={language} aria-expanded={mobileNavOpen} aria-controls="op-navigation" disabled={!hydrated || !mobileReady}
               aria-label={t(mobileNavOpen ? '收起导航' : '展开导航')}

@@ -1,77 +1,22 @@
 import { useLanguage } from '../Language';
 import { useEffect, useState } from 'react';
 import UniqueLoading from './UniqueLoading';
-import { startupImageSources } from './heroImages';
 
-// Keep only settled readiness promises, never decoded Image objects. StrictMode
-// and retry can reuse successful requests without downloading them again.
-const images = new Map();
-function prepareImage(src) {
-  if (images.has(src)) return images.get(src);
-  const request = new Promise((resolve, reject) => {
-    const image = new Image();
-    const timer = setTimeout(() => finish(new Error('Image timed out')), 20000);
-    const finish = error => {
-      clearTimeout(timer);
-      image.onload = image.onerror = null;
-      image.removeAttribute('src');
-      if (error) reject(error); else resolve();
-    };
-    image.decoding = 'async';
-    image.fetchPriority = 'high';
-    image.onerror = () => finish(new Error('Image unavailable'));
-    image.onload = () => image.decode().then(() => finish(), finish);
-    image.src = src;
-  }).catch(error => { images.delete(src); throw error; });
-  images.set(src, request);
-  return request;
-}
-
-async function prepareImages(sources) {
-  // Discover every critical download together. Fetching must not wait for the
-  // previous batch to decode; only the explicit decode work stays bounded.
-  const preloads = sources.map(src => {
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'image';
-    link.href = src;
-    link.fetchPriority = 'high';
-    link.dataset.startupPreload = '';
-    document.head.appendChild(link);
-    return link;
-  });
-  let next = 0;
-  try {
-    const results = await Promise.allSettled(Array.from({ length: Math.min(3, sources.length) }, async () => {
-      while (next < sources.length) {
-        await prepareImage(sources[next++]);
-      }
-    }));
-    if (results.some(result => result.status === 'rejected')) throw new Error('Startup images unavailable');
-  } finally {
-    preloads.forEach(link => link.remove());
-  }
-}
-
-export default function StartupGate({ loadPage, homepage, projectId, skipIntro = false }) {
+export default function StartupGate({ loadPage, projectId, skipIntro = false }) {
   const { t } = useLanguage();
   const [Page, setPage] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    const sources = skipIntro ? [] : startupImageSources(homepage, window.innerWidth, window.devicePixelRatio);
     setFailed(false);
-    Promise.all([
-      loadPage(),
-      prepareImages(sources),
-    ]).then(([module]) => {
+    loadPage().then(module => {
       if (!active) return;
-      performance.mark('site:first-screen-ready', { detail: { images: sources.length } });
+      performance.mark('site:first-screen-ready');
       setPage(() => module.default);
     })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [loadPage, homepage, skipIntro]);
+  }, [loadPage]);
 
   if (Page) return <Page projectId={projectId} />;
   if (skipIntro && !failed) return null;

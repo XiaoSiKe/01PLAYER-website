@@ -79,8 +79,9 @@ export default function DeskSelect({ children, value, defaultValue, onChange, on
       menuIsOpen={open} onMenuOpen={() => { if (!native.current.matches(':disabled')) setOpen(true); }}
       onMenuClose={() => setOpen(false)}
       onChange={option => {
-        if (native.current.matches(':disabled')) return;
-        native.current.value = option?.value ?? '';
+        const next = option?.value ?? '';
+        if (native.current.matches(':disabled') || native.current.value === next) return;
+        native.current.value = next;
         native.current.dispatchEvent(new Event('change', { bubbles: true }));
       }} />}
     <select {...props} aria-label={undefined} aria-labelledby={undefined} aria-describedby={undefined}

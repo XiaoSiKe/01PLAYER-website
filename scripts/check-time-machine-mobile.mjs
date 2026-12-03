@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 
 const origin = process.env.COMMUNITY_PREVIEW_URL || 'http://127.0.0.1:5173';
 const album = { eventId: 'mobile-gallery-preview', category: 'competition', name: '手机目录验证：这是一个较长的活动影像标题', photos: [
-  { id: 'mobile-photo', title: '手机验证影像', category: 'competition', image: '/images/activity-photos/activity-05.jpg', date: '2035.12.01' },
+  { id: 'mobile-photo', title: '手机验证影像', description: '选手在现场合影', category: 'competition', image: '/images/activity-photos/activity-05.jpg', date: '2035.12.01' },
 ] };
 const multiPhotoAlbum = { eventId: 'mobile-gallery-grid', category: 'competition', name: '照片墙排布验证',
   photos: Array.from({ length: 12 }, (_, index) => {
@@ -53,14 +53,14 @@ async function wheelVertically(page, distance) {
 
 async function checkVerticalPanning(page, move = swipeVertically) {
   const first = page.locator('.pg-cell').first();
-  const initial = await first.evaluate(el => Number.parseFloat(el.style.top));
+  const initial = await first.evaluate(el => el.getBoundingClientRect().top);
   await move(page, -180);
   const up = await page.waitForFunction(top => {
-    const y = Number.parseFloat(document.querySelector('.pg-cell').style.top);
+    const y = document.querySelector('.pg-cell').getBoundingClientRect().top;
     return y < top - 12 ? y : false;
   }, initial, { timeout: 5000 });
   await move(page, 200);
-  await page.waitForFunction(top => Number.parseFloat(document.querySelector('.pg-cell').style.top) > top + 12,
+  await page.waitForFunction(top => document.querySelector('.pg-cell').getBoundingClientRect().top > top + 12,
     await up.jsonValue(), { timeout: 5000 });
   assert.equal(await page.locator('#pg-focus-card.on').count(), 0);
 }
@@ -152,7 +152,8 @@ try {
       assert.equal(await page.locator('.pg-cell').first().evaluate(e => getComputedStyle(e).opacity), '1');
       await page.locator('.pg-thumb').first().tap();
       await page.locator('.pg-cap-head').getByText('零一赛事｜' + album.name, { exact:true }).waitFor();
-      await page.locator('.pg-cap-desc').getByText('手机验证影像', { exact:true }).waitFor();
+      await page.locator('.pg-cap-desc').getByText('手机验证影像 · 选手在现场合影', { exact:true }).waitFor();
+      assert.equal(await page.locator('#pg-focus-card').getByRole('link').count(), 0);
       assert.equal(await page.getByRole('link', { name:'报道', exact:true }).count(), 0);
       await page.keyboard.press('Escape');
       await checkVerticalPanning(page);

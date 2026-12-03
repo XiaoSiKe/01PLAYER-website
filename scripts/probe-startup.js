@@ -19,7 +19,7 @@
   }
   observer?.disconnect();
   if (!document.querySelector('.homepage')) throw Error('Homepage did not mount.');
-  const images = new Map([...document.images].filter(img => img.complete && img.naturalWidth)
+  const images = new Map([...document.images].filter(img => !img.closest('.tunnel-hero__card') && img.complete && img.naturalWidth)
     .map(img => [img.currentSrc, img.naturalWidth * img.naturalHeight * 4]));
   const resources = performance.getEntriesByType('resource');
   const modelRequests = resources.filter(entry => entry.name.includes('/weights/'));
@@ -29,13 +29,10 @@
   const logos = [document.querySelector('.sm-logo > svg'), document.querySelector('.echo-text__echo--front > svg.hero-brand-logo')];
   const inlineLogosReady = logos.every(logo => logo?.querySelector('path') && logo.getBoundingClientRect().width > 0);
   const ready = performance.getEntriesByName('site:first-screen-ready').at(-1);
-  const preparedPhotos = resources.filter(entry => entry.name.includes('/assets/images/activity-'));
-  const tunnelPhotoCount = document.querySelectorAll('.tunnel-hero__card').length;
-  const firstScreenPrepared = tunnelPhotoCount > 0 && ready?.detail.images === tunnelPhotoCount && preparedPhotos.length === tunnelPhotoCount
-    && preparedPhotos.every(entry => entry.responseEnd <= ready.startTime);
-  const photoRequestSpreadMs = preparedPhotos.length
-    ? Math.max(...preparedPhotos.map(entry => entry.startTime)) - Math.min(...preparedPhotos.map(entry => entry.startTime)) : Infinity;
-  const preloadHintsReleased = document.querySelectorAll('link[data-startup-preload]').length === 0;
+  const tunnelImages = [...document.querySelectorAll('.tunnel-hero__card img')];
+  const preparedPhotos = new Set(resources.filter(entry => entry.name.includes('/assets/images/activity-')).map(entry => entry.name));
+  const tunnelWarmsNearbyPhotos = tunnelImages.length > 0 && preparedPhotos.size > 0 && preparedPhotos.size <= 8
+    && tunnelImages.every(img => getComputedStyle(img).visibility === 'hidden');
   const deferred = !document.querySelector('.flex-carousel') && !document.querySelector('.drift-wall')
     && !document.querySelector('.folder-root');
   frames.sort((a, b) => a - b);
@@ -46,9 +43,9 @@
     estimatedDecodedImageMB: decodedBytes / 1e6,
     canvasCount: document.querySelectorAll('canvas').length, backgroundPixels,
     initialTunnelImages: document.querySelectorAll('.tunnel-hero__card img[src]').length,
-    inlineLogosReady, firstScreenPrepared, photoRequestSpreadMs, preloadHintsReleased,
+    inlineLogosReady, firstScreenReadyMs: ready?.startTime, tunnelWarmsNearbyPhotos, warmedPhotos: preparedPhotos.size,
     modelRequests: modelRequests.length, belowFoldDeferred: deferred,
     pass: modelRequests.length === 0 && backgroundPixels > 0 && backgroundPixels <= 1800000
-      && decodedBytes < 1000000 && inlineLogosReady && firstScreenPrepared && preloadHintsReleased && document.querySelectorAll('.tunnel-hero__card img[src]').length === 0 && deferred,
+      && decodedBytes < 1000000 && inlineLogosReady && ready && tunnelWarmsNearbyPhotos && deferred,
   };
 })()

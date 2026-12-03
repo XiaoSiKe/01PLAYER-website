@@ -10,7 +10,7 @@ import { useGuideContent } from './useGuideContent';
 import GuideOutline from './GuideOutline';
 import GuideFolders from './GuideFolders';
 import { guideCollections, guideFolderTree, visibleGuideGroups } from './guideStructure';
-import { findArticleHeading, GuideHeading, GuideMarkdown, readArticle } from './GuideMarkdown';
+import { findArticleHeading, GuideHeading, GuideMarkdown } from './GuideMarkdown';
 import './earth-guide.css';
 
 const emptyGroups = [];
@@ -60,7 +60,7 @@ function GuideOverview({ groups, article, focusId }) {
 }
 
 function GuideChapter({ chapter, chapters, article, homeTitle }) {
-  const { body, author, university, uploadedAt } = readArticle(chapter.id, article);
+  const { body, author, university, uploadedAt } = article ?? {};
   const index = chapters.indexOf(chapter);
   const opening = chapter.group.chapters[0];
   const previous = chapters[index - 1] ?? { id: homeId, title: homeTitle };

@@ -155,6 +155,7 @@ export default function Operations({ initialTab }) {
     [filter, setFilter] = useState('all'),
     [category, setCategory] = useState('all');
   const [source, setSource] = useState('all');
+  const [seriesNames, setSeriesNames] = useState(null);
   const [author, setAuthor] = useState('');
   const [roster, setRoster] = useState(null);
   const [listPage, setListPage] = useState(1);
@@ -211,7 +212,7 @@ export default function Operations({ initialTab }) {
       try {
         const list = tab === 'registrations'
           ? rosterEvents.current ?? desk('staff/events', undefined, { view: 'roster' }, signal)
-          : desk('staff/events', undefined, undefined, signal);
+          : desk('staff/events', undefined, tab === 'events' ? { view: 'editor' } : tab === 'photos' ? { view: 'albums' } : undefined, signal);
         let records = list;
         if (tab === 'projects') records = desk('staff/projects', undefined, undefined, signal);
         if (tab === 'photos') records = [];
@@ -221,8 +222,12 @@ export default function Operations({ initialTab }) {
           if (rosterStatus) query.status = rosterStatus;
           records = desk('staff/registrations', undefined, query, signal);
         }
-        const [eventList, result] = await Promise.all([list, records]);
+        const [eventData, recordData] = await Promise.all([list, records]);
         if (signal.aborted) return;
+        // Older shared community services return the existing event array for every view.
+        const eventList = Array.isArray(eventData) ? eventData : eventData.events;
+        const result = tab === 'events' ? eventList : recordData;
+        if (tab === 'events') setSeriesNames(eventData.series ?? [...new Set(eventList.map(row => row.series).filter(Boolean))]);
         setEvents(eventList);
         if (tab === 'registrations') {
           if (!Array.isArray(result?.items)) throw Error('报名服务未返回分页名单，请刷新重试。');
@@ -354,10 +359,14 @@ export default function Operations({ initialTab }) {
           ))}
         </nav>
       )}
+      {selected && tab === 'events' && error && <div role="alert">
+        {t(error)} <Action onClick={refresh}>{t('重试')}</Action>
+      </div>}
       {selected && tab === 'events' ? (
         <EventEditor
           key={selected.id || 'new'}
           item={selected}
+          seriesNames={seriesNames}
           guard={editGuard}
           onSaved={(id) => {
             syncAddress({ edit: id, new: null });

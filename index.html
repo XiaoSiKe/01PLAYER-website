@@ -13,10 +13,14 @@
         document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f4f4f2' : '#090909';
         if (!new URLSearchParams(location.search).get('editPreview')) {
           const controller = new AbortController();
+          const photoController = new AbortController();
           const response = fetch('/site-content/manifest.json', {
             credentials: 'same-origin', signal: controller.signal,
           }).catch(() => null);
-          window.__clubContentRequest = { controller, response };
+          const photoSources = fetch('/api/community/albums?view=photo-sources', {
+            credentials: 'omit', signal: photoController.signal,
+          }).catch(() => null);
+          window.__clubContentRequest = { controller, response, photoController, photoSources };
         }
       })();
     </script>

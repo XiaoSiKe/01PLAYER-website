@@ -71,7 +71,3 @@ export const projects = siteRows('projects', [
     ],
   },
 ]);
-
-export function projectHref(project) {
-  return project.url || `?project=${encodeURIComponent(project.id)}`;
-}

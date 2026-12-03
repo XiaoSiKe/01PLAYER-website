@@ -8,10 +8,6 @@ import SpecularButton from '../SpecularButton';
 const headingPrefix = 'guide-heading-';
 const headingPlugins = [[rehypeSlug, { prefix: headingPrefix }]];
 
-export function readArticle(id, source) {
-  return source ?? {};
-}
-
 export function findArticleHeading(fragment) {
   try {
     return document.getElementById(headingPrefix + decodeURIComponent(fragment));

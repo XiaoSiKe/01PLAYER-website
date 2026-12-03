@@ -11,14 +11,14 @@ import EventAlbumPhotoForm from './EventAlbums';
 import { communityApi } from '../community/api';
 import { AccountHeading } from '../community/account/AccountForms';
 import { useLanguage } from '../Language';
-import { archivePhotoCaption, combineArchiveAlbums, historicalPhotoId, timeMachinePhotos } from './photos';
+import { archivePhotoCaption, combineArchiveAlbums, timeMachinePhotos } from './photos';
 import { archiveCategories as categories, archiveModules, archivePhotoCategory, archivePhotoMatches, archiveAlbumMatches } from '../../server/archive-categories.mjs';
 import { eventCategories } from '../../server/event-categories.mjs';
 import './time-machine.css';
 
 const archiveCategories = { ...categories, ...archiveModules };
 
-function ArchiveDirectory({ activeCategory, planSelected, series, seriesByCategory, onSelect, animated = false }) {
+function ArchiveDirectory({ activeCategory, series, seriesByCategory, onSelect, animated = false }) {
   const label = text => animated ? <span className="sm-panel-itemLabel">{text}</span> : text;
   const seriesList = type => seriesByCategory[type]?.length > 0 && <ul className="tm-directory-series" aria-label={archiveCategories[type] + '系列'}>
     {seriesByCategory[type].map(name => <li key={name}>
@@ -28,7 +28,7 @@ function ArchiveDirectory({ activeCategory, planSelected, series, seriesByCatego
   </ul>;
   return <ul className="tm-directory-list" aria-label="影像分类">
     {Object.entries(archiveModules).map(([id, name]) => <li key={id}>
-      <button type="button" aria-current={(id === 'plan' ? planSelected : activeCategory === id && !series) ? 'true' : undefined}
+      <button type="button" aria-current={activeCategory === id && !series ? 'true' : undefined}
         onClick={() => onSelect(id)}>{label(name)}</button>
       {id === 'plan' && <ul className="tm-directory-types" aria-label="玩家计划分类">
         {Object.keys(eventCategories).map(type => <li key={type}>
@@ -64,13 +64,11 @@ export default function TimeMachinePage() {
       series: search.get('series') || '',
     };
   });
-  const allAlbums = useMemo(() => combineArchiveAlbums(albums), [albums]);
+  const allAlbums = useMemo(() => combineArchiveAlbums(albums, undefined, historicalEdits), [albums, historicalEdits]);
   const activeAlbum = eventId ? allAlbums.find(album => album.eventId === eventId || album.historicalEventId === eventId) : undefined;
   const publishedAlbum = activeAlbum && !activeAlbum.historical ? activeAlbum : null;
   const activeCategory = activeAlbum ? category !== 'all' && archiveAlbumMatches(activeAlbum,category) ? category : archivePhotoCategory(activeAlbum) : category;
-  const planSelected = activeCategory === 'plan' || Object.hasOwn(eventCategories, activeCategory);
-  const categoryLabel = series || (activeCategory === 'all' ? null
-    : planSelected && !mobile ? archiveModules.plan : archiveCategories[activeCategory]);
+  const categoryLabel = series || (activeCategory === 'all' ? null : archiveCategories[activeCategory]);
   const categoryAlbums = useMemo(() => allAlbums
     .filter(album => (!series || series === album.series) && archiveAlbumMatches(album, activeCategory)),
   [allAlbums, activeCategory, series]);
@@ -171,32 +169,29 @@ export default function TimeMachinePage() {
     if (!all) return eventPhotos;
     const byPhoto = new Map(eventPhotos.map(item => [item.photo.id, item]));
     const originals = new Set(timeMachinePhotos.map(photo => photo.id));
-    return [...timeMachinePhotos.map(photo => byPhoto.get(photo.id) || { photo, album: null }),
+    return [...timeMachinePhotos.map(photo => byPhoto.get(photo.id)).filter(Boolean),
       ...eventPhotos.filter(item => !originals.has(item.photo.id))];
   }, [eventId, activeAlbum, activeCategory, series, categoryAlbums]);
   const galleryItems = useMemo(() => {
-    const editsById = new Map(historicalEdits.map(photo => [photo.id, photo]));
     return items.map(({ photo, album }) => {
-      const edit = editsById.get(historicalPhotoId(photo));
-      const caption = edit && edit.title !== photo.title ? edit.title : archivePhotoCaption(photo, album);
+      const caption = archivePhotoCaption(photo, album);
       const label = archiveCategories[archivePhotoCategory(album || photo, photo)];
       const eventTitle = album?.name || photo.title;
       const originalSrc = photo.fullImage || photo.image;
-      const fullSrc = imageOriginal(edit?.fullImage || originalSrc);
+      const fullSrc = imageOriginal(originalSrc);
       const { width, height } = imageDimensions(fullSrc);
-      const originalRatio = !edit || edit.fullImage === originalSrc ? photo.fullAspectRatio || photo.aspectRatio : undefined;
       return {
         title: caption || eventTitle,
         heading: label + '｜' + eventTitle,
         src: fullSrc,
         fullSrc,
-        aspectRatio: width && height ? width / height : originalRatio,
-        desc: [album || caption !== eventTitle ? caption : photo.organization, edit?.credit ?? photo.credit].filter(Boolean).join(' · '),
+        aspectRatio: width && height ? width / height : photo.fullAspectRatio || photo.aspectRatio,
+        desc: [caption, photo.description, photo.credit].filter(Boolean).join(' · '),
         album,
       };
     });
-  }, [items, historicalEdits]);
-  const archiveProps = { activeCategory, planSelected, series, seriesByCategory };
+  }, [items]);
+  const archiveProps = { activeCategory, series, seriesByCategory };
   const catalog = (!mobile || categoryLabel) && <div className="tm-catalog-controls">
     {categoryLabel && <ChoiceMenu compact openBelow className="tm-session-select" label="选择场次" options={sessionOptions}
       value={categoryAlbums.includes(activeAlbum) ? activeAlbum.eventId : ''}
@@ -215,7 +210,8 @@ export default function TimeMachinePage() {
     <a className="skip-link" href="#time-machine-main">跳到照片墙</a>
     <main id="time-machine-main" tabIndex={-1}>
       {galleryItems.length > 0 ? <PhantomGallery items={galleryItems} tileScale={activeAlbum ? 1.3 : 1} mobile={mobile}
-        renderActions={(item, close) => <ArchiveActions album={item.album} onSeriesSelect={album => { close(); selectSeries(album); }} />} />
+        renderActions={item => item.album?.reportUrl && <SpecularButton size="sm" href={item.album.reportUrl}
+          target="_blank" rel="noopener noreferrer">报道</SpecularButton>} />
         : <p className="tm-wall-status" role="status">{loading ? '正在加载影像…' : error || (activeAlbum ? '本场暂无影像。' : '没有找到公开的活动影像。')}</p>}
       {activeAlbum && <div className="tm-event-controls">
         <ArchiveActions album={activeAlbum} onSeriesSelect={selectSeries}>

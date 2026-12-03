@@ -13,6 +13,7 @@ import catalog from './content/catalog.json';
 import { endpoints, usage } from './content/endpoints.mjs';
 import {
   publishedImage,
+  serveMediaPreview,
   saveManifest,
   mergeSection,
   forgetImage,
@@ -22,6 +23,8 @@ import { validateRows, mergeCatalogDefaults } from './content/rules.mjs';
 const staff = ({ req }: any) => isOperationsUser(req.user);
 const owner = ({ req }: any) => staff({ req }) && req.user.role === 'owner';
 const legacyOwner = (args: any) => owner(args) && { communityUserId: { exists: false } };
+// Older databases retain the retired commercial section and its revision history.
+const editableSection = (args: any) => staff(args) && { sectionKey: { not_equals: 'businesses' } };
 export default buildConfig({
   secret: localSecret('payload.key', 'PAYLOAD_SECRET'),
   sharp,
@@ -156,11 +159,11 @@ export default buildConfig({
         defaultColumns: ['title', 'updatedAt', '_status'],
       },
       access: {
-        read: staff,
+        read: editableSection,
         create: () => false,
-        update: staff,
+        update: editableSection,
         delete: () => false,
-        readVersions: staff,
+        readVersions: (args) => staff(args) && { 'version.sectionKey': { not_equals: 'businesses' } },
       },
       versions: { drafts: true, maxPerDoc: 16 },
       fields: [
@@ -219,6 +222,7 @@ export default buildConfig({
       },
       upload: {
         staticDir: resolve(dir, 'media'),
+        handlers: [serveMediaPreview],
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'],
         imageSizes: [
           { name: 'thumb', width: 240, withoutEnlargement: true },

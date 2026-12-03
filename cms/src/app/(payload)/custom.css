@@ -60,7 +60,6 @@ body:has(.template-minimal.login) {
   background: transparent;
   border: 0;
 }
-[data-staff-login] .staggered-menu-header--text-only .sm-icon { display: inline-flex; }
 .field-type:is(.email,.text,.password,.number,.textarea) :is(input,textarea):focus-visible,
 .rows-editor input:focus-visible {
   outline: 2px solid var(--site-ink);
@@ -122,15 +121,25 @@ body:has(.template-minimal.login) {
   .op-mobile-title {
     flex: 1;
     min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
     font-size: var(--mobile-header-title);
     font-weight: 800;
     letter-spacing: -.025em;
     line-height: 1.05;
   }
   .op-mobile-header-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; }
+  .op-mobile-header-actions .theme-toggle {
+    flex: none;
+    width: var(--mobile-header-control-height);
+    height: var(--mobile-header-control-height);
+    padding: 0;
+  }
+  .op-mobile-header-actions .theme-toggle svg { width: var(--mobile-header-icon); height: var(--mobile-header-icon); }
   .op-mobile-nav-slot { flex: none; width: 64px; height: 44px; }
   .op-mobile-return { display: flex; }
   .op-mobile-refresh { display: flex; flex: none; }

@@ -1,5 +1,8 @@
 import { pagePaths } from '../data/page-paths.js';
 
+// Pre-navigation public catalogs must not outlive a successful local write.
+export let communityMutationRevision = 0;
+
 export async function communityApi(path, body, expectedAccount, signal) {
   let response;
   try {
@@ -38,6 +41,7 @@ export async function communityApi(path, body, expectedAccount, signal) {
     error.status = response.status;
     throw error;
   }
+  if (body !== undefined) communityMutationRevision++;
   return data;
 }
 export function communityLink(page = 'plaza', params = {}) {

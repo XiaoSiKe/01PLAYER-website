@@ -20,3 +20,4 @@ export const smartbotBusinessMembers = membersWithPortraits(['黄铉', '王云�
 export const timetableBusinessMembers = membersWithPortraits(['Spark']);
 export const physicsosBusinessMembers = membersWithPortraits(['冬思韦']);
 export const huoyeBusinessMembers = membersWithPortraits(['零一扬']);
+export const architectureBusinessMembers = membersWithPortraits(['零一扬']);

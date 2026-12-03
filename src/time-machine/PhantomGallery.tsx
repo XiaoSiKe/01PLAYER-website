@@ -19,6 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PhotoPreviewHeader } from "../components/ImageLightbox";
 import { imageSource } from "../components/imageSource";
+import { imageWarmDistance } from "../components/imageVisibility";
 
 /* ============================================================================
    PhantomGallery
@@ -34,7 +35,7 @@ import { imageSource } from "../components/imageSource";
 // Zero One supplies the archive records. The viewport and animation below
 // are from the supplied component.
 type Item = { title: string; heading: string; src: string; fullSrc: string; aspectRatio?: number; desc: string };
-type Cell = { element: HTMLDivElement; thumb: HTMLImageElement; ratio: number; item: Item };
+type Cell = { element: HTMLDivElement; thumb: HTMLImageElement; ratio: number; sampledWidth: number; item: Item };
 type Placement = { left: number; top: number; height: number; imageHeight: number };
 
 const CFG = {
@@ -94,7 +95,7 @@ function calcArcTransform(opts: {
 }
 
 export default function PhantomGallery<T extends Item>({ items, tileScale = 1, mobile = false, renderActions }: {
-  items: T[]; tileScale?: number; mobile?: boolean; renderActions?: (item: T, close: () => void) => ReactNode;
+  items: T[]; tileScale?: number; mobile?: boolean; renderActions?: (item: T) => ReactNode;
 }) {
   const stageRef      = useRef<HTMLDivElement>(null);
   const gridRef       = useRef<HTMLDivElement>(null);
@@ -102,6 +103,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
   const focusCardRef  = useRef<HTMLDivElement>(null);
   const focusDimRef   = useRef<HTMLDivElement>(null);
   const focusImgRef   = useRef<HTMLImageElement>(null);
+  const focusThumbRef = useRef<HTMLImageElement>(null);
   const focusTitleRef = useRef<HTMLSpanElement>(null);
   const focusDescRef  = useRef<HTMLSpanElement>(null);
   const focusCaretRef = useRef<HTMLSpanElement>(null);
@@ -154,9 +156,9 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
     let lastMove        = { x: 0, y: 0, t: performance.now() };
     let pressTimer: number | null = null;
     let lastTime = performance.now();
-    let previousPaint = "";
     let rafId = 0;
     let ratioRevision = 0;
+    let focusOn = false;
 
     const cells = photos.map(item => {
       const cell = document.createElement("div");
@@ -169,16 +171,18 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       thumb.className = "pg-thumb";
       thumb.alt = "";
       thumb.draggable = false;
-      thumb.loading = "lazy";
+      thumb.loading = "eager";
       thumb.decoding = "async";
       thumb.style.marginBottom = imageGap + "px";
-      const entry: Cell & { item: T } = { element: cell, thumb, item, ratio: validRatio(item.aspectRatio) ? item.aspectRatio : 1 };
+      const entry: Cell & { item: T } = { element: cell, thumb, item, sampledWidth: 0, ratio: validRatio(item.aspectRatio) ? item.aspectRatio : 1 };
       if (!validRatio(item.aspectRatio)) {
         thumb.addEventListener("load", () => {
           const ratio = thumb.naturalWidth / thumb.naturalHeight;
           if (validRatio(ratio) && ratio !== entry.ratio) {
             entry.ratio = ratio;
+            entry.sampledWidth = 0;
             ratioRevision++;
+            requestPaint();
           }
         }, { once: true });
       }
@@ -241,34 +245,68 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       const pinned = computePinnedOffset(currentCellSize, size, pivot, { x: from.x + offset.x, y: from.y + offset.y });
       targetCellSize = size;
       targetOffset = boundPan({ x: pinned.x - to.x, y: pinned.y - to.y }, to);
+      requestPaint();
     }
 
+    let lastLayout: ReturnType<typeof gridLayout> | undefined;
+    let lastPanX: number | undefined;
     function render(layout: ReturnType<typeof gridLayout>) {
       const { placements, x, y } = layout;
-      cells.forEach(({ element: cell, thumb }, index) => {
+      const panX = offset.x + mouseOffset.x, panY = offset.y + mouseOffset.y;
+      grid.style.transform = `translate3d(${panX}px, ${panY}px, 0)`;
+      const geometryChanged = lastLayout !== layout;
+      const ahead = imageWarmDistance();
+      // A long press only shrinks cards. Reuse the regular thumbnail through the zoom.
+      const width = baseSize() - cellPadding * 2;
+      const dpr = window.devicePixelRatio || 1;
+      cells.forEach((entry, index) => {
+        const { element: cell, thumb } = entry;
         const placement = placements[index];
-        const left = x + placement.left + offset.x + mouseOffset.x;
-        const top = y + placement.top + offset.y + mouseOffset.y;
-        const { z, yawDeg, pitchDeg, edgeFactor } = calcArcTransform({
-          cellCenterX: left + currentCellSize / 2, cellCenterY: top + placement.height / 2,
-          viewportW: viewport.w, viewportH: viewport.h, arcAxis: CFG.arcAxis,
-          arcMaxAngleDeg: CFG.arcMaxAngleDeg, arcAmount: mobile ? 0 : CFG.arcAmount,
-        });
-        const scale = 1 - CFG.edgeFade * edgeFactor * edgeFactor;
-        cell.style.left = left + "px";
-        cell.style.top = top + "px";
-        cell.style.width = currentCellSize + "px";
-        cell.style.height = placement.height + "px";
-        thumb.style.height = placement.imageHeight + "px";
-        const source = imageSource(photos[index].src, currentCellSize - cellPadding * 2, placement.imageHeight);
-        if (thumb.getAttribute('src') !== source) thumb.src = source;
-        cell.style.transform = `translate3d(0, 0, ${z}px) rotateY(${yawDeg}deg) rotateX(${pitchDeg}deg) scale(${scale})`;
-        cell.style.opacity = String(1 - 0.4 * edgeFactor * CFG.arcAmount);
+        const left = x + placement.left, top = y + placement.top;
+        if (geometryChanged) {
+          cell.style.left = left + "px";
+          cell.style.top = top + "px";
+          cell.style.width = currentCellSize + "px";
+          cell.style.height = placement.height + "px";
+          thumb.style.height = placement.imageHeight + "px";
+        }
+        if (geometryChanged || (!mobile && lastPanX !== panX)) {
+          const { z, yawDeg, pitchDeg, edgeFactor } = calcArcTransform({
+            cellCenterX: left + panX + currentCellSize / 2, cellCenterY: top + panY + placement.height / 2,
+            viewportW: viewport.w, viewportH: viewport.h, arcAxis: CFG.arcAxis,
+            arcMaxAngleDeg: CFG.arcMaxAngleDeg, arcAmount: mobile ? 0 : CFG.arcAmount,
+          });
+          const scale = 1 - CFG.edgeFade * edgeFactor * edgeFactor;
+          cell.style.transform = `translate3d(0, 0, ${z}px) rotateY(${yawDeg}deg) rotateX(${pitchDeg}deg) scale(${scale})`;
+          cell.style.opacity = String(1 - 0.4 * edgeFactor * CFG.arcAmount);
+        }
+        const distance = Math.max(top + panY - viewport.h, viewport.top - (top + panY + placement.height),
+          left + panX - viewport.w, -(left + panX + currentCellSize));
+        if (distance <= ahead && entry.sampledWidth !== width * dpr) {
+          const source = imageSource(entry.item.src, width, width / entry.ratio, dpr);
+          thumb.fetchPriority = distance > 0 ? 'low' : 'auto';
+          if (thumb.getAttribute('src') !== source) thumb.src = source;
+          entry.sampledWidth = width * dpr;
+        } else if (distance <= 0 && !thumb.complete && thumb.fetchPriority === 'low') {
+          thumb.fetchPriority = 'auto';
+        } else if (distance > ahead * 2 && entry.sampledWidth) {
+          thumb.removeAttribute('src');
+          entry.sampledWidth = 0;
+        }
       });
+      lastLayout = layout;
+      lastPanX = panX;
     }
 
     /* ------- rAF loop ------- */
+    function requestPaint() {
+      if (rafId || document.hidden || focusOn) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
     function tick() {
+      rafId = 0;
+      if (document.hidden || focusOn) return;
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
@@ -300,15 +338,13 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       mouseOffset.x += (paTx - mouseOffset.x) * CFG.parallaxEase;
       mouseOffset.y += (paTy - mouseOffset.y) * CFG.parallaxEase;
 
-      const paint = [offset.x, offset.y, currentCellSize, mouseOffset.x, mouseOffset.y, viewport.w, viewport.h, viewport.top, ratioRevision, window.devicePixelRatio]
-        .map(value => value.toFixed(2)).join(":");
-      if (paint !== previousPaint) {
-        render(layout);
-        previousPaint = paint;
-      }
-      rafId = requestAnimationFrame(tick);
+      if (Math.abs(paTx - mouseOffset.x) < .05) mouseOffset.x = paTx;
+      if (Math.abs(paTy - mouseOffset.y) < .05) mouseOffset.y = paTy;
+      render(layout);
+      if (inertiaActive || currentCellSize !== targetCellSize || offset.x !== targetOffset.x || offset.y !== targetOffset.y
+          || mouseOffset.x !== paTx || mouseOffset.y !== paTy) rafId = requestAnimationFrame(tick);
     }
-    rafId = requestAnimationFrame(tick);
+    requestPaint();
 
     /* ------- Interaction: pointer + spotlight ------- */
     const spotlightEl = spotlightRef.current!;
@@ -369,6 +405,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
           targetMouseOff.x = (viewport.w / 2 - e.clientX) * CFG.parallaxStrength;
           targetMouseOff.y = (viewport.h / 2 - e.clientY) * CFG.parallaxStrength;
         }
+        requestPaint();
         return;
       }
       const dx = e.clientX - pressPos.x;
@@ -382,6 +419,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       if (isDragging) {
         offset = boundPan({ x: startOffset.x + dx, y: startOffset.y + dy });
         targetOffset = { ...offset };
+        requestPaint();
       }
     };
 
@@ -408,10 +446,10 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
     const focusDim   = focusDimRef.current!;
     const focusCard  = focusCardRef.current!;
     const focusImg   = focusImgRef.current!;
+    const focusThumb = focusThumbRef.current!;
     const focusTitle = focusTitleRef.current!;
     const focusDesc  = focusDescRef.current!;
     const focusCaret = focusCaretRef.current!;
-    let focusOn = false;
     let focusCell: HTMLDivElement | null = null;
     let focusRatio = 1;
 
@@ -432,12 +470,14 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       }
       focusCaret.hidden = false;
       let index = 0;
+      const charsPerStep = Math.max(1, Math.ceil(description.length / 60));
       const step = () => {
         if (index >= description.length) {
           typeTimer = window.setTimeout(() => { focusCaret.hidden = true; }, 400);
           return;
         }
-        focusDesc.textContent += description[index++];
+        index += charsPerStep;
+        focusDesc.textContent = description.slice(0, index);
         typeTimer = window.setTimeout(step, 22 + Math.random() * 20);
       };
       step();
@@ -464,6 +504,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
 
     function openFocus(cell: HTMLDivElement) {
       clearTimeout(closeTimer);
+      tiltRX = tiltRY = tiltTX = tiltTY = 0;
       const original = cellsByElement.get(cell);
       if (!original) return;
       const { item } = original;
@@ -474,6 +515,8 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       const { width: finalW, height: finalH, centerY } = previewGeometry(focusRatio);
       const initScale = rect.width / finalW;
 
+      focusThumb.src = original.thumb.currentSrc || original.thumb.src || item.fullSrc;
+      focusImg.style.opacity = "0";
       focusImg.src = item.fullSrc;
       focusImg.alt = item.title;
       focusTitle.textContent = item.heading;
@@ -535,11 +578,17 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       focusCard.style.opacity = "0";
       focusDim.classList.remove("on");
       document.body.classList.remove("pg-focused");
-      if (mobile) focusCard.classList.remove("on");
-      else closeTimer = window.setTimeout(() => focusCard.classList.remove("on"), 450);
+      const finishClose = () => {
+        focusCard.classList.remove("on");
+        focusImg.removeAttribute("src");
+        focusThumb.removeAttribute("src");
+      };
+      if (mobile) finishClose();
+      else closeTimer = window.setTimeout(finishClose, 450);
       stage.focus({ preventScroll: true });
       focusOn = false;
       focusCell = null;
+      requestPaint();
     }
     function handleClick() {
       const cell = pendingClickCell;
@@ -551,12 +600,13 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
     /* 3D tilt on focus card */
     let tiltRX = 0, tiltRY = 0, tiltTX = 0, tiltTY = 0;
     function tiltTick() {
+      tiltFrame = 0;
       if (!focusOn || mobile) return;
       tiltRX += (tiltTX - tiltRX) * 0.14;
       tiltRY += (tiltTY - tiltRY) * 0.14;
       focusCard.style.transform =
         `translate(-50%, -50%) rotateX(${tiltRX}deg) rotateY(${tiltRY}deg) scale(1)`;
-      tiltFrame = requestAnimationFrame(tiltTick);
+      if (Math.abs(tiltTX - tiltRX) + Math.abs(tiltTY - tiltRY) > .03) tiltFrame = requestAnimationFrame(tiltTick);
     }
     const onTiltMove = (e: MouseEvent) => {
       if (!focusOn || mobile) return;
@@ -568,6 +618,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       const cl = (v: number) => Math.max(-1.4, Math.min(1.4, v));
       tiltTY =  cl(dx) * 10;
       tiltTX = -cl(dy) * 10;
+      if (!tiltFrame) tiltFrame = requestAnimationFrame(tiltTick);
     };
     window.addEventListener("mousemove", onTiltMove);
 
@@ -576,13 +627,14 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
     stage.addEventListener("pointerup",     endPress      as any);
     stage.addEventListener("pointercancel", endPress      as any);
     stage.addEventListener("click", handleClick);
-    const onPointerLeave = () => { targetMouseOff = { x: 0, y: 0 }; };
+    const onPointerLeave = () => { targetMouseOff = { x: 0, y: 0 }; requestPaint(); };
     const onWheel = (event: WheelEvent) => {
       if (focusOn || isPressing || event.ctrlKey) return;
       event.preventDefault();
       inertiaActive = false;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.h : 1;
       targetOffset = boundPan({ x: targetOffset.x, y: targetOffset.y - event.deltaY * unit });
+      requestPaint();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (focusOn && (event.key === "Escape" || event.target === focusCard && ["Enter", " "].includes(event.key))) {
@@ -594,7 +646,12 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
     if (mobile) stage.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKeyDown);
     focusImg.addEventListener("click", closeFocus);
-    focusImg.addEventListener("load", fitFocusImage);
+    const showOriginal = () => {
+      if (!focusOn) return;
+      focusImg.style.opacity = "1";
+      fitFocusImage();
+    };
+    focusImg.addEventListener("load", showOriginal);
     focusDim.addEventListener("click",  closeFocus);
 
     const onResize = () => {
@@ -603,19 +660,12 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       targetCellSize = baseSize() * zoom;
       targetOffset = boundPan(targetOffset, gridLayout(targetCellSize));
       fitFocusImage();
+      requestPaint();
     };
     const headerObserver = new ResizeObserver(onResize);
     if (header) headerObserver.observe(header);
     window.addEventListener("resize", onResize);
-
-    /* When focus opens, kick the tilt loop */
-    const focusObserver = new MutationObserver(() => {
-      if (focusCard.classList.contains("on") && focusOn && !mobile) {
-        tiltRX = tiltRY = tiltTX = tiltTY = 0;
-        tiltFrame = requestAnimationFrame(tiltTick);
-      }
-    });
-    focusObserver.observe(focusCard, { attributes: true, attributeFilter: ["class"] });
+    document.addEventListener("visibilitychange", requestPaint);
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -631,13 +681,15 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       focusDim.classList.remove("on");
       focusCard.removeAttribute("style");
       focusImg.removeEventListener("click", closeFocus);
-      focusImg.removeEventListener("load", fitFocusImage);
+      focusImg.removeEventListener("load", showOriginal);
+      focusImg.removeAttribute("src");
+      focusThumb.removeAttribute("src");
       window.removeEventListener("keydown", onKeyDown);
       focusDim.removeEventListener("click", closeFocus);
       stage.removeEventListener("pointerleave", onPointerLeave);
       stage.removeEventListener("wheel", onWheel);
       stopTypewriter();
-      focusObserver.disconnect();
+      document.removeEventListener("visibilitychange", requestPaint);
       stage.removeEventListener("pointerdown",   onPointerDown as any);
       stage.removeEventListener("pointermove",   onPointerMove as any);
       stage.removeEventListener("pointerup",     endPress      as any);
@@ -662,7 +714,8 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
       <div id="pg-focus-dim" ref={focusDimRef}></div>
       <div className="pg-focus-controls"><PhotoPreviewHeader onClose={() => exitFocusRef.current?.()} /></div>
       <div id="pg-focus-card" ref={focusCardRef} tabIndex={-1}>
-        <img id="pg-focus-img" ref={focusImgRef} alt="" />
+        <img ref={focusThumbRef} className="pg-focus-thumb" alt="" aria-hidden="true" />
+        <img id="pg-focus-img" ref={focusImgRef} alt="" decoding="async" />
         <div className="pg-cap">
           <div className="pg-cap-head">
             <span ref={focusTitleRef}></span>
@@ -671,7 +724,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
             <span ref={focusDescRef}></span>
             <span ref={focusCaretRef} className="pg-caret" hidden></span>
           </div>
-          {focusedItem && renderActions?.(focusedItem, () => exitFocusRef.current?.())}
+          {focusedItem && renderActions?.(focusedItem)}
         </div>
       </div>
 
@@ -683,7 +736,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
           perspective: 1000px; transform-style: preserve-3d;
         }
         #pg-stage.dragging { cursor: grabbing; }
-        #pg-grid { position: absolute; width: 100%; height: 100%; transform-style: preserve-3d; }
+        #pg-grid { position: absolute; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; }
         .pg-cell {
           position: absolute;
           background-color: rgba(0, 0, 0, 0.1);
@@ -692,7 +745,6 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
           display: flex; flex-direction: column;
           box-sizing: border-box;
           transform-style: preserve-3d;
-          will-change: transform, opacity;
         }
         #pg-stage:not([data-presentation='bright']):not(.dragging) .pg-cell:hover { background-color: #fff; }
         #pg-stage:not([data-presentation='bright']):not(.dragging) .pg-cell:hover .pg-meta { color: #252525; }
@@ -774,6 +826,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
           border-radius: 8px;
           transform: translateZ(0);
         }
+        #pg-focus-card .pg-focus-thumb { position: absolute; inset: 0; pointer-events: none; }
         .pg-cap {
           position: absolute;
           inset: calc(100% + 12px) auto auto 50%;
@@ -801,7 +854,7 @@ export default function PhantomGallery<T extends Item>({ items, tileScale = 1, m
           color: rgba(255, 255, 255, 0.78);
           font-weight: 400;
         }
-        .pg-cap .tm-archive-actions { flex: none; }
+        .pg-cap > a { align-self: flex-start; }
         .pg-caret {
           display: inline-block;
           width: 6px; height: 12px;

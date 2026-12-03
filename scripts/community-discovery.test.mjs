@@ -4,6 +4,7 @@ import test from 'node:test';
 import { acceptsSignup, eventLocationLabel, eventStatus, nextRegistrationDeadline, sortCalendarEvents } from '../src/community/players/events.js';
 import { eventCategories, eventCategory, eventParticipationLabels, eventType } from '../server/event-categories.mjs';
 import { archivePhotoCaption, combineArchiveAlbums } from '../src/time-machine/photos.js';
+import { backfillHistoricalEvents } from '../server/historical-player-events.mjs';
 
 import { listFilters, matchesSearch, selectedOption } from '../src/community/filters.js';
 
@@ -121,4 +122,18 @@ test('时光机合并同场历史影像，保留旧专题地址并关联锐评�
   assert.equal(archivePhotoCaption(kaiwu.photos.find(photo => photo.id === 'activity-15'), kaiwu), '社长零一扬上台演讲');
   assert.deepEqual(albums.filter(album => album.series === 'AI 锐评会').map(album => album.name),
     ['AI 锐评会第1期', 'AI 锐评会第2期']);
+});
+
+test('旧场次沿用已有 ID，改名后仍连接原相册，下架后重启保留决定', () => {
+  const existing = { id: 'previous-salon', category: 'salon', name: '梦开始的地方', status: 'ended', publicationStatus: 'archived' };
+  const catalog = backfillHistoricalEvents([existing]);
+  const saved = catalog.find(event => event.id === existing.id);
+  assert.equal(saved.historicalEventId, 'history:first-ai-salon');
+  assert.equal(saved.publicationStatus, 'archived');
+  assert.ok(!catalog.some(event => event.id === 'archive-first-ai-salon'));
+  const renamed = { ...saved, name: '沙龙回顾' };
+  const updated = catalog.map(event => event === saved ? renamed : event);
+  assert.equal(backfillHistoricalEvents(updated), updated);
+  const album = combineArchiveAlbums([{ ...renamed, eventId: renamed.id, photos: [] }])[0];
+  assert.deepEqual(album.photos.map(photo => photo.id), ['activity-06', 'activity-08']);
 });
