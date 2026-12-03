@@ -22,7 +22,8 @@
     "sharp": "^0.35.5",
     "@alicloud/cms20190101": "4.0.13",
     "@alicloud/openapi-client": "^0.4.15",
-    "@alicloud/credentials": "^2.4.0"
+    "@alicloud/credentials": "^2.4.0",
+    "react-select": "5.9.0"
   },
   "devDependencies": {
     "typescript": "^5.9.2",

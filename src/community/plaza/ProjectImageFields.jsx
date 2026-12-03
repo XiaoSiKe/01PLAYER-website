@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PROJECT_IMAGE_LIMIT } from '../../../server/project-images-limit.js';
 import './project-images.css';
 
@@ -27,29 +27,48 @@ const identity = value => value;
 
 function ImageSlot({ label, value, onChange, wide = false, staffPreview = false, t = identity, required = false }) {
   const [error,setError] = useState(''),[busy,setBusy] = useState(false);
+  const inputRef = useRef(null);
+  const processing = useRef(0);
+  function remove() {
+    processing.current++;
+    inputRef.current.value = '';
+    inputRef.current.setCustomValidity('');
+    setBusy(false);
+    setError('');
+    onChange('');
+  }
   return <div className={'project-image-slot'+(wide ? ' project-image-slot--wide' : '')}>
     <label><span className="project-image-label"><span>{t(label)}</span><small>{t(required ? '必选' : '选填')}</small></span><span className="project-image-preview">
       {value ? <img src={staffPreview ? value.replace(/^\/api\/community\/project-media\//,'/cms-api/project-media/') : value} alt={t(label)+t('预览')} /> : <span>{t('选择图片')}</span>}
-    </span><input type="file" accept="image/jpeg,image/png,image/webp" aria-label={t(label)} required={required && !value} onChange={async event => {
+    </span><input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label={t(label)} required={required && !value} onChange={async event => {
       const input = event.currentTarget, file = input.files[0];
       if (!file) return;
+      const request = ++processing.current;
       setError('');setBusy(true);input.setCustomValidity('图片正在处理，请稍候。');
-      try { onChange(await prepareImage(file)); }
-      catch (reason) {setError(reason.message);}
-      finally {input.value='';input.setCustomValidity('');setBusy(false);}
+      try {
+        const image = await prepareImage(file);
+        if (request === processing.current) onChange(image);
+      }
+      catch (reason) {if (request === processing.current) setError(reason.message);}
+      finally {
+        if (request === processing.current) {input.value='';input.setCustomValidity('');setBusy(false);}
+      }
     }} /></label>
     <div className="project-image-controls"><span>{t(busy ? '正在处理…' : wide ? '建议使用横版图片' : '建议使用方形图片')}</span>
-      {value && <button type="button" onClick={() => onChange('')}>{t('移除')}</button>}</div>
+      {value && <button type="button" onClick={remove}>{t('移除')}</button>}</div>
     {error && <p role="alert">{error}</p>}
   </div>;
 }
 
 export default function ProjectImageFields({ value, staffPreview = false, allowMissingExisting = false, onDirty, t = identity }) {
   const initial = value || {};
-  const [cover,setCover] = useState(initial.imageUrl || '');
-  const [banner,setBanner] = useState(initial.bannerUrl || '');
+  const [cover,setCover] = useState(typeof initial.imageUrl === 'string' ? initial.imageUrl : '');
+  const [banner,setBanner] = useState(typeof initial.bannerUrl === 'string' ? initial.bannerUrl : '');
   const [showcase,setShowcase] = useState(() => {
-    try {return typeof initial.showcaseImages === 'string' ? JSON.parse(initial.showcaseImages) : initial.showcaseImages || [];}
+    try {
+      const images = typeof initial.showcaseImages === 'string' ? JSON.parse(initial.showcaseImages) : initial.showcaseImages;
+      return Array.isArray(images) ? images.filter(image => typeof image === 'string').slice(0, 2) : [];
+    }
     catch {return [];}
   });
   return <fieldset className="project-image-fields">

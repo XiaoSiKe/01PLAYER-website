@@ -11,26 +11,23 @@ import ResponsiveImage from '../../components/ResponsiveImage';
 import { accountLink, pageLocation, linkWithSource, returnDestination } from '../account/navigation';
 import { localReceipts } from './registration-store';
 import SignupGuide from './SignupGuide';
-import { eventCategories, eventCategory, eventParticipationLabels } from '../../../server/event-categories.mjs';
+import { eventCategories, eventCategory, eventDisplayCategory, eventParticipationLabels } from '../../../server/event-categories.mjs';
 import { acceptsProjectSubmissions, acceptsRecruitment, usesExternalRegistration } from '../../../server/event-state.mjs';
-import { acceptsSignup, eventDate, eventLocationLabel, eventStatuses, eventStatus, sortCalendarEvents } from './events';
+import { sampleEventPosters, acceptsSignup, eventDate, eventLocationLabel, eventStatuses, eventStatus, sortCalendarEvents } from './events';
 import { listFilters, matchesSearch, selectedOption, updateFilters } from '../filters';
 import { featuredInSlots } from '../featured';
+import { timeMachineHref } from '../../time-machine/archive-navigation';
 
-const samplePosters = {
-  'weekend-lab': { src: '/images/activity-photos/activity-14-kaiwu-venue.jpg', position: 'center 91%' },
-  'ai-build-sprint': { src: '/images/activity-photos/activity-16-kaiwu-venue.jpg', position: 'center 25%' },
-  'autumn-hack': { src: '/images/activity-photos/activity-05.jpg' },
-};
-const categoryOptions = [
+const planCategories = { ...eventCategories, 'team-building': '团建' };
+const allCategories = [
   { id: 'all', label: '全部' },
-  ...Object.entries(eventCategories).map(([id, label]) => ({ id, label })),
+  ...Object.entries(planCategories).map(([id, label]) => ({ id, label })),
 ];
 const statusOptions = [{ id: 'all', label: '全部状态' }, ...Object.entries(eventStatuses).map(([id, label]) => ({ id, label }))];
 
 function EventPoster({ event, eager = false }) {
   const [failed, setFailed] = useState('');
-  const sample = !event.coverUrl && event.example ? samplePosters[event.id] : null;
+  const sample = !event.coverUrl && event.example ? sampleEventPosters[event.id] : null;
   const image = event.coverUrl || sample?.src;
   const available = image && failed !== image;
   return <div className="event-poster">
@@ -51,10 +48,10 @@ function EventFacts({ event }) {
 
 function EventLabels({ event, now, showHomePin = false }) {
   const status = eventStatus(event, now);
-  const category = eventCategory(event);
+  const category = eventDisplayCategory(event);
   return <div className="calendar-labels">
     <span data-event-status={status}>{eventStatuses[status]}</span>
-    <span>{eventCategories[category]}</span>
+    <span>{planCategories[category]}</span>
     {showHomePin && <HomePinBadge position={event.homePinPosition} />}
   </div>;
 }
@@ -74,6 +71,8 @@ function EventCard({ event, filters, now }) {
 function PlayersListing({ data }) {
   const mobile = useMediaQuery('(max-width: 760px)');
   const initial = new URLSearchParams(window.location.search);
+  const hasTeamEvents = data.events.some(event => eventDisplayCategory(event) === 'team-building');
+  const categoryOptions = hasTeamEvents ? allCategories : allCategories.filter(item => item.id !== 'team-building');
   const [status, setStatus] = useState(selectedOption(statusOptions, initial.get('filter')));
   const [category, setCategory] = useState(selectedOption(categoryOptions, initial.get('category')));
   const [search, setSearch] = useState(initial.get('q') || '');
@@ -86,8 +85,8 @@ function PlayersListing({ data }) {
   const featuredIds = new Set(featured.map(event => event.id));
   const findEvents = (query, includeFeatured = false) => events.filter(event => (includeFeatured || filtering || !featuredIds.has(event.id))
     && (status === 'all' || eventStatus(event, now) === status)
-    && (category === 'all' || eventCategory(event) === category)
-    && matchesSearch([event.name, event.subtitle, event.type, eventCategories[eventCategory(event)],
+    && (category === 'all' || eventDisplayCategory(event) === category)
+    && matchesSearch([event.name, event.subtitle, event.type, planCategories[eventDisplayCategory(event)],
       event.location, eventLocationLabel(event.location), event.description], query));
   const matches = findEvents(search);
   const resultHref = event => linkWithSource(link('players', { event: event.id, ...filters }), link('players', filters));
@@ -169,7 +168,7 @@ function EventDetail({ data, event, query, user, load }) {
   const works = data.projects.filter(item => item.eventId === event.id);
   const recruiting = acceptsRecruitment(event);
   const ended = eventStatus(event) === 'ended';
-  const hasWorks = ended || works.length > 0;
+  const hasWorks = works.length > 0;
   const hasRules = event.rules?.length > 0;
   const participationLabel = eventParticipationLabels[eventCategory(event)];
   const submissionAction = acceptsProjectSubmissions(event) ? <Button size="sm" className="discovery-action"
@@ -190,9 +189,15 @@ function EventDetail({ data, event, query, user, load }) {
       <DetailSections label="活动详情目录" sections={sections}>
         {event.detailUrl && <a className="detail-action-link" href={event.detailUrl}
           target="_blank" rel="noopener noreferrer">详情</a>}
+        {event.hasAlbum && <a className="detail-action-link"
+          href={linkWithSource(timeMachineHref({ eventId: event.id }))}>影像</a>}
+        {event.reportUrl && <a className="detail-action-link" href={event.reportUrl}
+          target="_blank" rel="noopener noreferrer">报道</a>}
+        {event.series && <a className="detail-action-link"
+          href={linkWithSource(timeMachineHref({ category: eventCategory(event), series: event.series }))}>系列</a>}
         {recruiting && <a className="detail-share-button"
           href={accountLink('team',pageLocation(),'players',{event:event.id})}>组队招募</a>}
-        <a className="detail-share-button" href={linkWithSource(link('players', { view: 'tickets' }))}>我的报名</a>
+        <a className="detail-share-button" href={linkWithSource(link('players', { view: 'tickets' }))}>报名</a>
         <DetailShare />
       </DetailSections>
       <div className="event-detail-layout">
@@ -210,9 +215,8 @@ function EventDetail({ data, event, query, user, load }) {
             </dd></div>
           </dl>
           {!mobile && submissionAction}
-          {ended && <div className="event-ended-actions">
+          {ended && hasWorks && <div className="event-related-actions">
             <Button size="sm" className="discovery-action" href="#event-works">查看本场作品 <FiArrowRight aria-hidden="true" /></Button>
-            {event.hasAlbum && <Button size="sm" className="discovery-action" href={linkWithSource(`/?page=time-machine&event=${encodeURIComponent(event.id)}`)}>查看本场影像 <FiArrowUpRight aria-hidden="true" /></Button>}
           </div>}
           {user?.role === 'admin' && <EventStatusForm event={event} user={user} onSaved={load} />}
         </aside>
@@ -244,7 +248,7 @@ function EventStatusForm({ event, user, onSaved }) {
   return <details className="community-demo-login"><summary>管理活动状态</summary><Form submit="保存活动状态" onSubmit={async values => { await api(`event-status/${event.id}`, { status: values.status, submissionsOpen: values.submissionsOpen === 'on' },user.id); await onSaved(); }}>
     <label className="community-field"><span>活动状态</span><select name="status" defaultValue={event.status}><option value="open">报名中</option><option value="active">进行中</option><option value="ended">已结束</option></select></label>
     <label className="community-check"><input type="checkbox" name="submissionsOpen" defaultChecked={event.submissionsOpen} />开放作品提交</label>
-    <p className="community-muted">开始活动时自动建立时光机专题；已结束活动保留原有作品与照片。</p>
+    <p className="community-muted">发布活动后自动建立时光机专题。</p>
   </Form></details>;
 }
 

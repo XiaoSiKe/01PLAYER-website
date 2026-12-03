@@ -159,8 +159,8 @@
 }
 .community-page--detail :is(.project-detail-side,.event-entry) h2 { margin: 0; font-size: 22px; }
 .community-page--event-detail .sm-header-return { position: static; }
-.event-ended-actions { display: flex; align-items: stretch; gap: 8px; }
-.event-ended-actions .discovery-action { flex: 1; min-width: 0; padding-inline: 8px; font-size: 13px; }
+.event-related-actions { display: flex; align-items: stretch; gap: 8px; }
+.event-related-actions .discovery-action { flex: 1; min-width: 0; padding-inline: 8px; font-size: 13px; }
 .event-entry:has(.event-registration-closed) > .discovery-action,
 .event-participation-actions:has(.event-registration-closed) .discovery-action { width: 100%; }
 .community-page--detail :is(.project-detail-main,.event-intro) .community-prose { font-size: clamp(16px, 1.3vw, 18px); line-height: 1.75; }

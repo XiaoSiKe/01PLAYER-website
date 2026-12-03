@@ -1,7 +1,9 @@
 'use client';
 import horizontalLogo from '../../../public/images/club-logo-horizontal-white.svg';
 import Link from 'next/link';
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { FiRefreshCw } from 'react-icons/fi';
 import { useTheme as useAdminTheme } from '@payloadcms/ui';
 import { ThemeContext, ThemeSwitch } from '../../../src/ThemeControl';
 import { DeskLanguageProvider, useDeskLanguage } from './DeskLanguage';
@@ -10,8 +12,11 @@ import '../app/(payload)/official-controls.scss';
 
 const storageKey = '01ai-theme';
 const isTheme = (value) => value === 'light' || value === 'dark';
+export const DeskHeaderContext = createContext(null);
 
 export function OfficialTheme({ children }) {
+  const [returnTarget, setReturnTarget] = useState(null);
+  const [refreshTarget, setRefreshTarget] = useState(null);
   const { theme, setTheme } = useAdminTheme();
   const requestedTheme = useRef(null);
   const latestTheme = useRef(theme);
@@ -50,7 +55,9 @@ export function OfficialTheme({ children }) {
     () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     [theme, setTheme],
   );
-  return <ThemeContext.Provider value={{ theme, toggleTheme }}><DeskLanguageProvider>{children}</DeskLanguageProvider></ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, toggleTheme }}><DeskLanguageProvider>
+    <DeskHeaderContext.Provider value={{ returnTarget, setReturnTarget, refreshTarget, setRefreshTarget }}>{children}</DeskHeaderContext.Provider>
+  </DeskLanguageProvider></ThemeContext.Provider>;
 }
 
 export function Action({ children, size = 'sm', href, disabled, type = 'button', className = '', ...props }) {
@@ -71,11 +78,14 @@ export function ClubBrand() {
     <img className="op-official-logo" src={horizontalLogo.src} alt="零一玩家" width="1602" height="560" />
   );
 }
-export function DeskTitle({ title, id, heading: Heading = 'h1', children }) {
+export function DeskTitle({ title, subtitle, id, heading: Heading = 'h1', children }) {
   const { t } = useDeskLanguage();
   return (
     <header className="op-head">
-      <Heading id={id}>{t(title)}</Heading>
+      {subtitle ? <div className="op-title-group">
+        <Heading id={id}>{t(title)}</Heading>
+        <h2>{t(subtitle)}</h2>
+      </div> : <Heading id={id}>{t(title)}</Heading>}
       {children}
     </header>
   );
@@ -83,6 +93,19 @@ export function DeskTitle({ title, id, heading: Heading = 'h1', children }) {
 export function DeskBack(props) {
   const { t } = useDeskLanguage();
   const control = useReturnControl(t('返回'));
-  return <Action {...props} aria-label={t('返回')} style={control.mobile ? { ...props.style, ...control.style } : props.style} className="op-back">{control.content}</Action>;
+  const header = useContext(DeskHeaderContext);
+  const button = <Action {...props} aria-label={t('返回')} style={control.mobile ? { ...props.style, ...control.style } : props.style} className="op-back">{control.content}</Action>;
+  return control.mobile && header?.returnTarget ? createPortal(button, header.returnTarget) : button;
+}
+export function DeskRefresh({ label = '刷新', mobileOnly = false, ...props }) {
+  const { t } = useDeskLanguage();
+  const control = useReturnControl(t(label));
+  const header = useContext(DeskHeaderContext);
+  const button = <Action {...props} aria-label={t(label)} title={t(label)}
+    style={control.mobile ? { ...props.style, ...control.style } : props.style}
+    className={'op-refresh' + (mobileOnly ? ' op-refresh--mobile-only' : '')}>
+    <FiRefreshCw aria-hidden="true" />
+  </Action>;
+  return control.mobile && header?.refreshTarget ? createPortal(button, header.refreshTarget) : button;
 }
 export { ThemeSwitch };

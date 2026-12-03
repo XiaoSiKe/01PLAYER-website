@@ -1,4 +1,5 @@
 'use client';
+import DeskSelect from './DeskSelect';
 import { useDeskLanguage } from './DeskLanguage';
 import { Action, DeskBack, DeskTitle } from './OfficialUI';
 import React, { useEffect, useRef, useState } from 'react';
@@ -48,7 +49,7 @@ function listPath(key) {
   const query = administrator ? 'admin=' + encodeURIComponent(key.slice(staffPrefix.length)) : 'user=' + encodeURIComponent(key);
   return directoryPath + '?' + query;
 }
-function UsersList({ filters, changeFilters, open, returnFocus }) {
+function UsersList({ filters, changeFilters, open, returnFocus, directoryRevision, selection, toggleSelection, deleting, currentAccount }) {
   const { t } = useDeskLanguage();
   const [input, setInput] = useState(filters.q),
     [result, setResult] = useState(null);
@@ -68,17 +69,13 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, [q, status, role, page, revision]);
+  }, [q, status, role, page, revision, directoryRevision]);
   useEffect(() => {
     if (result && returnFocus.current) {
       document.getElementById('cu-user-' + returnFocus.current)?.focus();
       returnFocus.current = '';
     }
   }, [result, returnFocus]);
-  function clear() {
-    setInput('');
-    changeFilters({ q: '', status: 'all', role: 'all', page: 1 });
-  }
   const pageCount = result ? Math.max(1, result.totalPages) : 1;
   return (
     <>
@@ -100,16 +97,16 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
         </label>
         <label className="community-field">
           <span id="cu-role-label">{t("身份")}</span>
-          <select aria-labelledby="cu-role-label" value={role} onChange={(e) =>
+          <DeskSelect aria-labelledby="cu-role-label" value={role} onChange={(e) =>
             changeFilters({ ...filters, role: e.target.value, q: input.trim(), page: 1 })
           }>
             <option value="all">{t("全部身份")}</option>
             {Object.entries(playerIdentityLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-          </select>
+          </DeskSelect>
         </label>
         <label className="community-field">
           <span id="cu-status-label">{t("账号状态")}</span>
-          <select
+          <DeskSelect
             aria-labelledby="cu-status-label"
             value={status}
             onChange={(e) =>
@@ -119,7 +116,7 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
             <option value="all">{t("全部状态")}</option>
             <option value="active">{t("正常")}</option>
             <option value="disabled">{t("已停用")}</option>
-          </select>
+          </DeskSelect>
         </label>
         <Action type="submit">{t("搜索")}</Action>
       </form>
@@ -139,40 +136,44 @@ function UsersList({ filters, changeFilters, open, returnFocus }) {
             <ul className="cu-list">
               {result.items.map((person, index) => {
                 const key = person.source === 'staff' ? staffPrefix + person.id : person.id;
+                const details = <>
+                  <span className="cu-identity">
+                    <strong>{person.name}</strong>
+                    <span>{person.email}</span>
+                  </span>
+                  <span className="cu-sequence">{(result.page - 1) * result.pageSize + index + 1}</span>
+                  <span className="cu-login">{person.lastLoginAt
+                    ? t('最近登录') + '　' + prettyTime(person.lastLoginAt)
+                    : t('尚无登录时间记录')}</span>
+                  <span className="cu-role">{t(playerIdentityLabels[person.identity])}</span>
+                  <Status value={person.status} />
+                </>;
                 return (
-                <li key={key}>
-                  <a
-                    id={'cu-user-' + key}
-                    href={listPath(key)}
-                    onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                      e.preventDefault();
-                      open(key);
-                    }}
-                  >
-                    <span className="cu-sequence">{(result.page - 1) * result.pageSize + index + 1}</span>
-                    <div className="cu-identity">
-                      <strong>{person.name}</strong>
-                      <span>{person.source === 'staff' ? t("零一运营") : person.email}</span>
-                    </div>
-                    <span className="cu-login">
-                      {person.lastLoginAt
-                        ? t('最近登录') + '　' + prettyTime(person.lastLoginAt)
-                        : t("尚无登录时间记录")}
-                    </span>
-                    <span className="cu-role">{t(playerIdentityLabels[person.identity])}</span>
-                    <Status value={person.status} />
-                    <span aria-hidden="true" className="cu-arrow">
-                      →
-                    </span>
-                  </a>
-                </li>
+                  <li key={key}>
+                    {selection ? (
+                      <label className="cu-row">
+                        {details}
+                        <input className="cu-select" type="checkbox"
+                          aria-label={t('选择删除账号 {0}', [person.email])}
+                          checked={selection.has(key)} disabled={deleting || key === currentAccount}
+                          onChange={() => toggleSelection(key)} />
+                      </label>
+                    ) : (
+                      <a className="cu-row" id={'cu-user-' + key} href={listPath(key)} onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                        e.preventDefault();
+                        open(key);
+                      }}>
+                        {details}
+                        <span aria-hidden="true" className="cu-arrow">→</span>
+                      </a>
+                    )}
+                  </li>
                 );
               })}
             </ul>
           ) : (
-            <div className="op-empty">{t("没有符合条件的账号。")}{(q || status !== 'all' || role !== 'all') && <Action onClick={clear}>{t("清除筛选")}</Action>}
-            </div>
+            <div className="op-empty">{t("没有符合条件的账号。")}</div>
           )}
           {(pageCount > 1 || page > 1) && (
             <nav className="cu-pagination" aria-label={t("账号列表分页")}>
@@ -404,9 +405,9 @@ function UserDetail({ id, staffAccount, viewerId, viewerCommunityId, isOwner, ac
           {canEditLevel ? <Form key={identity} submit={t('保存级别')} onSubmit={saveLevel}>
             <label className="community-field">
               <span>{t('玩家级别')}</span>
-              <select name="identity" defaultValue={identity} disabled={Boolean(pending)}>
+              <DeskSelect aria-label={t('玩家级别')} name="identity" defaultValue={identity} disabled={Boolean(pending)}>
                 {Object.entries(playerIdentityLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-              </select>
+              </DeskSelect>
             </label>
           </Form> : <p>{t('玩家级别')} · {t(playerIdentityLabels[identity])}</p>}
           {isOwner && staffAccount && <StaffAccountForm account={person} onSubmit={saveCredentials} />}
@@ -488,9 +489,10 @@ function UserDetail({ id, staffAccount, viewerId, viewerCommunityId, isOwner, ac
   );
 }
 
-function writeStaffAccount(id, { email, password, role }) {
+function writeStaffAccount(id, { email, password, role, name }) {
   const endpoint = '/cms-api/staff' + (id ? '/' + encodeURIComponent(id) : '');
-  const data = { email: email.trim(), ...(password ? { password } : {}), ...(role ? { role } : {}) };
+  const data = { email: email.trim(), ...(password ? { password } : {}), ...(role ? { role } : {}),
+    ...(!id && name?.trim() ? { profile: { name: name.trim() } } : {}) };
   return readDeskJson(endpoint, {
     method: id ? 'PATCH' : 'POST',
     headers: { 'content-type': 'application/json' },
@@ -503,13 +505,14 @@ function StaffAccountForm({ account, onSubmit }) {
   const creating = !account;
   return (
     <Form submit={creating ? t('创建零一账号') : t('保存账号')} onSubmit={onSubmit}>
+      {creating && <Field label={t('昵称')} name="name" autoComplete="off" maxLength={40} />}
       <Field label={t('邮箱')} name="email" type="email" autoComplete="off" required defaultValue={account?.email} />
       {creating && <label className="community-field">
         <span id="cu-staff-role-label">{t('运营身份')}</span>
-        <select name="role" aria-labelledby="cu-staff-role-label" defaultValue="operator">
+        <DeskSelect name="role" aria-labelledby="cu-staff-role-label" defaultValue="operator">
           <option value="operator">{t(playerIdentityLabels.pioneer)}</option>
           <option value="owner">{t(playerIdentityLabels.head)}</option>
-        </select>
+        </DeskSelect>
       </label>}
       <Field label={creating ? t('密码') : t('新密码（可选）')} name="password" type="password"
         autoComplete="new-password" required={creating} />
@@ -535,7 +538,12 @@ export default function CommunityUsers({ isOwner, viewerId, viewerCommunityId })
   const [record, setRecord] = useState(null);
   const [activity, setActivity] = useState('');
   const [filters, setFilters] = useState({ q: '', status: 'all', role: 'all', page: 1 });
+  const [selection, setSelection] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deletion, setDeletion] = useState(null);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
   const returnFocus = useRef('');
+  const currentAccount = viewerCommunityId || staffPrefix + viewerId;
   useEffect(() => {
     const read = () => {
       const query = new URLSearchParams(location.search);
@@ -585,17 +593,54 @@ export default function CommunityUsers({ isOwner, viewerId, viewerCommunityId })
       setRecord(null);
     }
   }
+  function toggleSelection(key) {
+    setSelection(previous => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+  async function deleteSelection() {
+    if (deleting || !selection?.size) return;
+    setDeleting(true);
+    setDeletion(null);
+    try {
+      const result = await readDeskJson('/cms-api/player-directory/bulk-delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-01-desk': '1' },
+        body: JSON.stringify({ keys: [...selection] }),
+      });
+      setDeletion({ count: result.deleted });
+      setSelection(null);
+    } catch (error) {
+      setDeletion({ error: error.message });
+    } finally {
+      setDeleting(false);
+      setDirectoryRevision(value => value + 1);
+    }
+  }
   return (
     <main className="community-page op-shell cu-shell">
       <DeskTitle title={t("玩家管理")}>
         {selected && !record ? (
           <DeskBack href={directoryPath} onClick={back} />
         ) : isOwner && selected === '' ? (
-          <Action href={listPath(staffPrefix + 'new')} onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            open(staffPrefix + 'new');
-          }}>{t('新增零一账号')}</Action>
+          <div className="op-line cu-title-actions">
+            {selection ? <>
+              <Action onClick={() => { setSelection(null); setDeletion(null); }} disabled={deleting}>{t('取消')}</Action>
+              <Action onClick={deleteSelection} disabled={deleting || !selection.size}>
+                {deleting ? t('正在删除…') : t('删除所选（{0}）', [selection.size])}
+              </Action>
+            </> : <>
+              <Action href={listPath(staffPrefix + 'new')} onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                open(staffPrefix + 'new');
+              }}>{t('新增')}</Action>
+              <Action onClick={() => { setSelection(new Set()); setDeletion(null); }}>{t('删除')}</Action>
+            </>}
+          </div>
         ) : null}
       </DeskTitle>
       {selected === undefined ? (
@@ -617,7 +662,13 @@ export default function CommunityUsers({ isOwner, viewerId, viewerCommunityId })
           staffAccount={selected.startsWith(staffPrefix)} viewerId={viewerId} viewerCommunityId={viewerCommunityId}
           isOwner={isOwner} activity={activity} onEdit={openRecord} />
       ) : (
-        <UsersList filters={filters} changeFilters={setFilters} open={open} returnFocus={returnFocus} />
+        <>
+          {deletion && (deletion.error ? <p role="alert">{t(deletion.error)}</p>
+            : <p role="status">{t('已删除 {0} 个账号。', [deletion.count])}</p>)}
+          <UsersList filters={filters} changeFilters={setFilters} open={open} returnFocus={returnFocus}
+            directoryRevision={directoryRevision} selection={selection} toggleSelection={toggleSelection}
+            deleting={deleting} currentAccount={currentAccount} />
+        </>
       )}
     </main>
   );

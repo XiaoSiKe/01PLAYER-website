@@ -1,4 +1,5 @@
 'use client';
+import DeskSelect from './DeskSelect';
 import ProjectImageFields from '../../../src/community/plaza/ProjectImageFields';
 import { useDeskLanguage } from './DeskLanguage';
 import { useEffect, useRef, useState } from 'react';
@@ -71,11 +72,11 @@ export default function ProjectEditor({ item, events, guard, onBack, onSaved, co
           <Field label={t("项目链接（选填）")} name="demoUrl" type="url" defaultValue={item.demoUrl} />
           {correcting ? (item.eventName || item.externalSource) && <p>{item.eventName || item.externalSource}</p> : <><label className="community-field">
             <span>{t("关联玩家计划（选填）")}</span>
-            <select name="eventId" value={eventId} onChange={event => setEventId(event.target.value)}>
+            <DeskSelect aria-label={t('关联活动')} name="eventId" value={eventId} onChange={event => setEventId(event.target.value)}>
               <option value="">{t("自主投稿")}</option>
               {events.filter(event => event.publicationStatus === 'published' || event.id === item.eventId)
                 .map(event => <option key={event.id} value={event.id}>{event.name}</option>)}
-            </select>
+            </DeskSelect>
           </label>
           <div hidden={Boolean(eventId)}>
             <Field label={t("外部活动名称（选填）")} name="externalSource" defaultValue={item.externalSource} maxLength={100} disabled={Boolean(eventId)} />

@@ -1,5 +1,6 @@
 'use client';
-import { Action, DeskBack, DeskTitle } from './OfficialUI';
+import DeskSelect from './DeskSelect';
+import { Action, DeskBack, DeskRefresh, DeskTitle } from './OfficialUI';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { FiCheckCircle, FiChevronDown, FiClock, FiCornerUpLeft, FiXCircle } from 'react-icons/fi';
 import { desk, deskCreateLabels, deskHref, deskSections, deskTabs, sectionForTab, statuses } from './desk';
@@ -154,6 +155,7 @@ export default function Operations({ initialTab }) {
     [filter, setFilter] = useState('all'),
     [category, setCategory] = useState('all');
   const [source, setSource] = useState('all');
+  const [seriesNames, setSeriesNames] = useState(null);
   const [author, setAuthor] = useState('');
   const [roster, setRoster] = useState(null);
   const [listPage, setListPage] = useState(1);
@@ -210,7 +212,7 @@ export default function Operations({ initialTab }) {
       try {
         const list = tab === 'registrations'
           ? rosterEvents.current ?? desk('staff/events', undefined, { view: 'roster' }, signal)
-          : desk('staff/events', undefined, undefined, signal);
+          : desk('staff/events', undefined, tab === 'events' ? { view: 'editor' } : tab === 'photos' ? { view: 'albums' } : undefined, signal);
         let records = list;
         if (tab === 'projects') records = desk('staff/projects', undefined, undefined, signal);
         if (tab === 'photos') records = [];
@@ -220,8 +222,12 @@ export default function Operations({ initialTab }) {
           if (rosterStatus) query.status = rosterStatus;
           records = desk('staff/registrations', undefined, query, signal);
         }
-        const [eventList, result] = await Promise.all([list, records]);
+        const [eventData, recordData] = await Promise.all([list, records]);
         if (signal.aborted) return;
+        // Older shared community services return the existing event array for every view.
+        const eventList = Array.isArray(eventData) ? eventData : eventData.events;
+        const result = tab === 'events' ? eventList : recordData;
+        if (tab === 'events') setSeriesNames(eventData.series ?? [...new Set(eventList.map(row => row.series).filter(Boolean))]);
         setEvents(eventList);
         if (tab === 'registrations') {
           if (!Array.isArray(result?.items)) throw Error('报名服务未返回分页名单，请刷新重试。');
@@ -325,15 +331,18 @@ export default function Operations({ initialTab }) {
   const creatingProject = tab === 'projects' && selected && !selected.id;
   return (
     <main className="community-page op-shell">
+      {selected && <DeskRefresh mobileOnly disabled />}
       {!selected && deskCreateLabels[tab] ? (
         <HomePinEditor key={tab} title={section.label} kind={tab} rows={rows}
-          disabled={loading || Boolean(error)} onSaved={refresh}>
+          subtitle={tab === 'projects' ? deskTabs.projects : undefined}
+          disabled={loading || Boolean(error)} onSaved={refresh}
+          leadingActions={<DeskRefresh disabled={loading} onClick={() => { rosterEvents.current = null; refresh(); }} />}>
           <Action onClick={() => edit({})}>＋ {t(deskCreateLabels[tab])}</Action>
         </HomePinEditor>
       ) : (
         <DeskTitle title={section.label}>
           {selected ? !creatingProject && <DeskBack onClick={returnToList} /> :
-            <Action onClick={() => { rosterEvents.current = null; refresh(); }}>{t('刷新')}</Action>}
+            <DeskRefresh onClick={() => { rosterEvents.current = null; refresh(); }} />}
         </DeskTitle>
       )}
       {section.tabs.length > 1 && (
@@ -350,10 +359,14 @@ export default function Operations({ initialTab }) {
           ))}
         </nav>
       )}
+      {selected && tab === 'events' && error && <div role="alert">
+        {t(error)} <Action onClick={refresh}>{t('重试')}</Action>
+      </div>}
       {selected && tab === 'events' ? (
         <EventEditor
           key={selected.id || 'new'}
           item={selected}
+          seriesNames={seriesNames}
           guard={editGuard}
           onSaved={(id) => {
             syncAddress({ edit: id, new: null });
@@ -378,7 +391,6 @@ export default function Operations({ initialTab }) {
         />
       ) : (
         <>
-          {tab === 'projects' && <h2 className="op-section-title">{t(deskTabs.projects)}</h2>}
           {tab === 'projects' && <div className="op-tabs op-category-tabs" role="group" aria-label={t('投稿来源')}>
             {Object.entries(projectSources).map(([key, label]) =>
               <button type="button" key={key} aria-pressed={source === key} onClick={() => {
@@ -390,7 +402,6 @@ export default function Operations({ initialTab }) {
           </div>}
           {author && tab === 'projects' && <div className="op-line">
             <span>{t('作者')} · {author}</span>
-            <Action onClick={() => { setAuthor(''); setListPage(1); syncAddress({ author: null }); }}>{t('清除筛选')}</Action>
           </div>}
           {notice && <p role="status">{t(notice)}</p>}
           {tab === 'events' && <div className="op-tabs op-category-tabs" role="group" aria-label={t('活动类型')}>
@@ -407,7 +418,8 @@ export default function Operations({ initialTab }) {
               {tab === 'registrations' && (
                 <label className="community-field">
                   {t('场次')}{' '}
-                  <select
+                  <DeskSelect
+                    aria-label={t('场次')}
                     value={event}
                     onChange={(e) => {
                       setEvent(e.target.value);
@@ -418,19 +430,19 @@ export default function Operations({ initialTab }) {
                   >
                     <option value="">{t('所有活动')}</option>
                     {registrationOptions}
-                  </select>
+                  </DeskSelect>
                 </label>
               )}
               {reviewList ? <ReviewFilters tab={tab} filter={filter} counts={reviewCounts} onChange={changeFilter} /> :
                 <label className="community-field">
                   {t('发布状态')}
-                  <select value={filter} onChange={event => changeFilter(event.target.value)}>
+                  <DeskSelect aria-label={t('发布状态')} value={filter} onChange={event => changeFilter(event.target.value)}>
                   {Object.entries(queueFilters[tab]).map(([value, label]) => (
                     <option key={value} value={value}>
                       {t(label)}
                     </option>
                   ))}
-                  </select>
+                  </DeskSelect>
                 </label>}
               {!loading && !error && (
                 <span role="status" className={reviewList ? 'op-review-result-count' : undefined}>
@@ -473,7 +485,6 @@ export default function Operations({ initialTab }) {
                     : filter === 'unpublished'
                       ? '所有活动的草稿都已处理。'
                       : '当前没有符合条件的记录。')}
-                  {(filter !== 'all' || category !== 'all' || source !== 'all' || event) && <Action onClick={() => go(tab)}>{t('清除筛选')}</Action>}
                 </p>
               )}
             </div>

@@ -19,7 +19,8 @@ export default function useSectionPosition(ids, getOffset, container) {
         && scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
       const targets = readTargets();
       if (!targets.length) return;
-      const passed = targets.findLast(target => target.getBoundingClientRect().top <= offset.current());
+      const top = offset.current();
+      const passed = targets.findLast(target => target.getBoundingClientRect().top <= top);
       setCurrent(intended || (atEnd ? targets.at(-1) : passed || targets[0]).id);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };

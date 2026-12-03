@@ -1,18 +1,28 @@
 'use client';
-import React from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth, useNav, usePreferences, useWindowInfo } from '@payloadcms/ui';
 import { PREFERENCE_KEYS } from 'payload/shared';
-import { FiActivity, FiAward, FiBookOpen, FiCalendar, FiChevronsLeft, FiGrid, FiImage, FiLayers, FiLogOut, FiMenu, FiUser, FiUsers } from 'react-icons/fi';
-import { operationsName } from '../branding.mjs';
-import { ClubBrand, ThemeSwitch } from './OfficialUI';
+import { FiActivity, FiArrowLeft, FiAward, FiBookOpen, FiCalendar, FiChevronsLeft, FiGrid, FiImage, FiLayers, FiLogOut, FiMenu, FiPlus, FiRefreshCw, FiUser, FiUsers, FiX } from 'react-icons/fi';
+import { mobileDeskTitles, operationsName } from '../branding.mjs';
+import { Action, ClubBrand, DeskHeaderContext, ThemeSwitch } from './OfficialUI';
+import { ThemeToggle } from '../../../src/Theme';
+import useReturnControl, { mobileReturnStyle } from '../../../src/components/useReturnControl';
 import { deskHref, deskSections, deskTabs, sectionForTab } from './desk';
 import { useDeskLanguage } from './DeskLanguage';
 import { communityApi } from '../../../src/community/api';
 import { announceSessionChange } from '../../../src/community/account/navigation';
 
 const icons = { events: FiCalendar, projects: FiLayers, photos: FiImage, status: FiActivity };
+const pageTitles = {
+  '/admin': operationsName,
+  '/admin/research': '零一科研与竞赛',
+  '/admin/guide': '地球生存攻略',
+  '/admin/community-users': '玩家管理',
+  '/admin/content-preview': '手机预览',
+  '/admin/forgot': '找回运营账号',
+};
 
 export default function DeskNav() {
   const { t } = useDeskLanguage();
@@ -34,7 +44,7 @@ export default function DeskNav() {
     return link(deskHref(key), deskSections[key].label, icons[key], path === '/admin/operations' && sectionForTab(tab) === key);
   }
   return (
-    <div className="op-nav">
+    <div className="op-nav" id="op-navigation">
       <a className="op-nav__brand" href="https://club.01aiedu.com/" aria-label={t('零一玩家官网')}>
         <ClubBrand />
       </a>
@@ -58,20 +68,67 @@ function useChangeNav() {
   return (open, focusTarget) => {
     setNavOpen(open);
     if (!compact) void setPreference(PREFERENCE_KEYS.NAV, { open }, true);
-    requestAnimationFrame(() => document.querySelector(focusTarget)?.focus());
+    const target = focusTarget === '.op-nav__expand' && window.matchMedia('(max-width: 760px)').matches
+      ? '.op-mobile-nav-toggle' : focusTarget;
+    requestAnimationFrame(() => document.querySelector(target)?.focus());
   };
 }
 
 export function DeskNavExpand() {
-  const { t } = useDeskLanguage();
-  const { hydrated, navOpen } = useNav();
+  const { language, t } = useDeskLanguage();
+  const { hydrated, navOpen, setNavOpen } = useNav();
   const changeNav = useChangeNav();
-  if (!hydrated || navOpen) return null;
+  const header = useContext(DeskHeaderContext);
+  const path = usePathname();
+  const requestedTab = useSearchParams().get('tab');
+  const tab = Object.hasOwn(deskTabs, requestedTab) ? requestedTab : 'events';
+  const pageTitle = path === '/admin/operations' ? deskSections[sectionForTab(tab)].label : pageTitles[path] || operationsName;
+  const control = useReturnControl(t('返回'));
+  const [mobileReady, setMobileReady] = useState(false);
+  const mobileNavOpen = mobileReady && navOpen;
+  useEffect(() => {
+    if (!control.mobile) { setMobileReady(false); return; }
+    // Ignore the desktop sidebar preference until the mobile view is initialized.
+    setNavOpen(false);
+    setMobileReady(true);
+  }, [control.mobile, setNavOpen]);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const close = event => { if (event.key === 'Escape') changeNav(false, '.op-mobile-nav-toggle'); };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [mobileNavOpen, changeNav]);
   return (
-    <button type="button" className="op-nav__expand" aria-label={t('展开导航')} title={t('展开导航')}
-      onClick={() => changeNav(true, '.op-nav__brand')}>
-      <FiMenu aria-hidden="true" />
-    </button>
+    <>
+      <header className="op-mobile-header">
+        <a className="op-mobile-brand" href="https://club.01aiedu.com/" aria-label={t('零一玩家官网')}><ClubBrand /></a>
+        <span className="op-mobile-title" aria-hidden="true">{t(mobileDeskTitles[pageTitle] || pageTitle)}</span>
+        <div className="op-mobile-header-actions">
+          <div className="op-mobile-refresh" ref={header?.setRefreshTarget}>
+            <Action className="op-mobile-refresh__fallback" aria-label={t('刷新')} title={t('刷新')}
+              style={mobileReturnStyle} disabled={!hydrated || !mobileReady} onClick={() => location.reload()}>
+              <FiRefreshCw aria-hidden="true" />
+            </Action>
+          </div>
+          <div className="op-mobile-return" ref={header?.setReturnTarget}>
+            <Action className="op-mobile-return__fallback" href={path === '/admin' ? '/' : '/admin'} aria-label={t('返回')} style={mobileReturnStyle}><FiArrowLeft aria-hidden="true" className="op-mobile-return-icon" /></Action>
+          </div>
+          <ThemeToggle translate={t} />
+          <div className="op-mobile-nav-slot">
+            <button type="button" className="op-mobile-nav-toggle" lang={language} aria-expanded={mobileNavOpen} aria-controls="op-navigation" disabled={!hydrated || !mobileReady}
+              aria-label={t(mobileNavOpen ? '收起导航' : '展开导航')}
+              onClick={() => changeNav(!mobileNavOpen, mobileNavOpen ? '.op-mobile-nav-toggle' : '.op-nav__link')}>
+              <span>{t(mobileNavOpen ? '关闭' : '导航')}</span>
+              {mobileNavOpen ? <FiX aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+      </header>
+      {hydrated && !navOpen && <button type="button" className="op-nav__expand" aria-label={t('展开导航')} title={t('展开导航')}
+        onClick={() => changeNav(true, '.op-nav__brand')}><FiMenu aria-hidden="true" /></button>}
+      {mobileNavOpen && <button type="button" className="op-nav-scrim" aria-label={t('收起导航')}
+        onClick={() => changeNav(false, '.op-mobile-nav-toggle')} />}
+    </>
   );
 }
 
@@ -103,10 +160,10 @@ export function DeskAccountControls() {
         <FiUser aria-hidden="true" />
         <span>{user?.email || t('我的账号')}</span>
       </a>
-      {user?.communityUserId ? <button type="button" className="nav__log-out" disabled={loggingOut}
-        onClick={signOutCommunity} aria-label={t('登出')}><FiLogOut aria-hidden="true" /></button>
-      : <Link className="nav__log-out" href="/admin/logout" prefetch={false} aria-label={t('登出')}>
-        <FiLogOut aria-hidden="true" />
+      {user?.communityUserId ? <button type="button" className="op-nav__link op-nav__logout" disabled={loggingOut}
+        onClick={signOutCommunity} aria-label={t('登出')}><FiLogOut aria-hidden="true" /><span>{t('登出')}</span></button>
+      : <Link className="op-nav__link op-nav__logout" href="/admin/logout" prefetch={false} aria-label={t('登出')}>
+        <FiLogOut aria-hidden="true" /><span>{t('登出')}</span>
       </Link>}
       {logoutError && <p role="alert">{t(logoutError)}</p>}
       <div className="op-nav__footer">

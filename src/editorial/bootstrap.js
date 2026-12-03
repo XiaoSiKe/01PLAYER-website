@@ -1,18 +1,28 @@
-async function start() {
+async function loadContent() {
   const preview = new URLSearchParams(location.search).get('editPreview');
   const prepared = preview ? null : window.__clubContentRequest;
   delete window.__clubContentRequest;
   const controller = prepared?.controller || new AbortController();
-  const timeout = setTimeout(() => controller.abort(), preview ? 12000 : 1100);
+  const photoController = prepared?.photoController || new AbortController();
+  const deadline = preview ? 12000 : 1100;
+  let manifestTimeout = setTimeout(() => controller.abort(), deadline);
+  const photoTimeout = setTimeout(() => photoController.abort(), deadline);
   const target = preview ? '/cms-api/site-preview?key=' + encodeURIComponent(preview) : '/site-content/manifest.json';
   // The archive owns replacements of shared photos. Read its small source map
   // alongside the CMS snapshot before any page derives its image references.
-  const photoSources = fetch('/api/community/albums?view=photo-sources', { credentials: 'omit', signal: controller.signal })
-    .then(response => response.ok ? response.json() : {})
+  const photoSources = (prepared?.photoSources ||
+    fetch('/api/community/albums?view=photo-sources', { credentials: 'omit', signal: photoController.signal }))
+    .then(response => response?.ok ? response.json() : {})
     .catch(() => ({}));
   try {
     const response = await (prepared?.response || fetch(target, { credentials:'same-origin', signal:controller.signal }));
     if (response?.ok && response.headers.get('content-type')?.includes('application/json')) {
+      if (!preview) {
+        // A responding CMS can still need more time to download the snapshot
+        // when the app shell is sharing a slow connection.
+        clearTimeout(manifestTimeout);
+        manifestTimeout = setTimeout(() => controller.abort(), 3200);
+      }
       const content = await response.json();
       if (!content || !content.sections || typeof content.sections !== 'object') throw Error('栏目内容暂时无法读取。');
       globalThis.__clubContent=content;
@@ -20,18 +30,26 @@ async function start() {
   } catch (error) {
     if (preview) {
       document.getElementById('root').textContent = error.name==='AbortError' ? '预览连接超时，请刷新重试。' : error.message;
-      return;
+      return false;
     }
   } finally {
+    clearTimeout(manifestTimeout);
     const sources = await photoSources;
+    clearTimeout(photoTimeout);
     if (sources && typeof sources === 'object' && !Array.isArray(sources)) {
       const content = globalThis.__clubContent || { sections: {} };
       globalThis.__clubContent = { ...content, assets: { ...content.assets,
         ...Object.fromEntries(Object.entries(sources).filter(([, source]) => typeof source === 'string')) } };
     }
-    clearTimeout(timeout);
   }
-  await import('../main.jsx');
+  return true;
+}
+
+async function start() {
+  // Download the app shell in parallel. Route modules that read published
+  // content are imported only after the snapshot and source map settle.
+  const [ready, { mountSite }] = await Promise.all([loadContent(), import('../main.jsx')]);
+  if (ready) mountSite();
 }
 let departing = false;
 const onPageHide = () => { departing = true; };

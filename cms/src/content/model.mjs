@@ -59,6 +59,17 @@ export function publishedImage(doc) {
 export function forgetImage(url) {
   mediaIndex.delete(url);
 }
+export function serveMediaPreview(req, { params }) {
+  const width = Number(req.searchParams?.get('previewWidth'));
+  if (!Number.isSafeInteger(width) || width <= 0) return;
+  const original = '/cms-api/media/file/' + encodeURIComponent(params.filename);
+  const image = mediaIndex.get(original);
+  if (!image || width >= image.width) return;
+  const preview = image.variants.find(variant => variant.width >= width);
+  if (preview && preview.src !== original) {
+    return new Response(null, { status: 302, headers: { Location: preview.src, 'Cache-Control': 'public, max-age=300' } });
+  }
+}
 export async function restorePublishedContent(payload, defaults) {
   // Recover the public read model from committed SQLite content, including after a restore.
   let page = 1;
@@ -79,7 +90,7 @@ export async function restorePublishedContent(payload, defaults) {
     limit: 100,
     depth: 0,
     draft: false,
-    where: { _status: { equals: 'published' } },
+    where: { and: [{ _status: { equals: 'published' } }, { sectionKey: { not_equals: 'businesses' } }] },
     overrideAccess: true,
   });
   let site = blankManifest();

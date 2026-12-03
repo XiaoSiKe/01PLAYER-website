@@ -24,7 +24,7 @@ try {
    const actions = page.locator('.detail-section-actions');
    assert.equal(await actions.getByRole('link', { name: '返回', exact: true }).count(), 0);
    if (await page.locator('.discovery-detail--event').count())
-     await actions.getByRole('link', { name: '我的报名', exact: true }).waitFor();
+     await actions.getByRole('link', { name: '报名', exact: true }).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   const goBack=()=>page.getByRole('link',{name:'返回',exact:true}).click();
@@ -58,6 +58,18 @@ try {
   for(const suffix of ['', '&from=https%3A%2F%2Fother.test']) {
    await page.goto(origin+'/plaza?project='+project.id+suffix);await assertActions();
    assert.equal(await page.getByRole('link',{name:'返回',exact:true}).getAttribute('href'),'/plaza');
+  }
+  await page.route('**/api/community/events/'+event.id, route => route.fulfill({json:{...event,status:'ended',hasAlbum:true}}));
+  let eventWorks = [];
+  await page.route('**/api/community/projects?event='+event.id, route => route.fulfill({json:eventWorks}));
+  for (const works of [[], [project]]) {
+    eventWorks = works;
+    await page.goto(origin+'/players?event='+event.id);
+    const actions = page.locator('.detail-section-actions');
+    await actions.getByRole('link',{name:'影像',exact:true}).waitFor();
+    assert.equal(new URL(await actions.getByRole('link',{name:'报名',exact:true}).getAttribute('href'),origin).searchParams.get('view'),'tickets');
+    assert.equal(await page.locator('#event-works').count(), works.length);
+    assert.equal(await page.locator('a[href="#event-works"]').count(), works.length ? 2 : 0);
   }
   assert.deepEqual(errors,[]);await page.close();
   console.log('通过 活动与项目返回在导航左边、票根逐层来源、筛选与刷新、无来源回退、无顶部票根返回',width);

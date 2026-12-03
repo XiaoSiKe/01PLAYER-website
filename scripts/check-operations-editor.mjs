@@ -1,3 +1,4 @@
+import { readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
@@ -85,15 +86,14 @@ try {
           })
           .catch(() => {});
       }
-      return route.fulfill({
-        json:
-          request.path === 'staff/events'
-            ? [event, { ...event, id: 'album-b', name: '另一个相册', category: 'competition',
-                publicationStatus: 'published' }, ...extraEvents].map(row => ({
-                  ...row, homePinPosition: eventPins.indexOf(row.id) + 1,
-                }))
-            : event,
-      });
+      if (request.path === 'staff/events') {
+        const events = [event, { ...event, id: 'album-b', name: '另一个相册', category: 'competition',
+          publicationStatus: 'published' }, ...extraEvents].map(row => ({
+            ...row, homePinPosition: eventPins.indexOf(row.id) + 1,
+          }));
+        return route.fulfill({ json: request.query?.view === 'editor' ? { events, series: ['AI 锐评会'] } : events });
+      }
+      return route.fulfill({ json: event });
     }
     if (request.path === 'staff/projects') {
       assert.match(request.data.id, /^[0-9a-f-]{36}$/i);
@@ -129,7 +129,7 @@ try {
   await page.goto('/admin/operations?tab=events&new=1');
   const name = page.getByLabel('活动名称');
   await name.fill('校内共创日');
-  const goBack = page.locator('.op-head').first().getByRole('button', { name: '返回', exact: true });
+  const goBack = page.getByRole('button', { name: '返回', exact: true });
   await goBack.waitFor();
   assert.equal(await page.getByRole('button', { name: '从素材库选择', exact: true }).count(), 0);
   page.once('dialog', dialog => dialog.dismiss());
@@ -158,20 +158,21 @@ try {
       .evaluateAll(panels => panels.map(panel => panel.getBoundingClientRect().width));
     assert.ok(schedule < registration && schedule < questions);
     assert.ok(registration / (registration + questions) >= 0.39);
-    assert.equal((await rowTops('.op-registration-controls select')).length, 1);
+    assert.equal((await rowTops('.op-registration-controls .op-select__control')).length, 1);
     const qr = page.getByRole('group', { name: '票根进群二维码（选填）' });
     const upload = await qr.getByRole('button', { name: '上传二维码', exact: true }).boundingBox();
     assert.ok(Math.abs(upload.width - (await qr.boundingBox()).width) < 2);
-    const type = await page.getByRole('combobox', { name: '活动类型', exact: true }).boundingBox();
+    const type = await page.getByRole('combobox', { name: '活动类型', exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"op-select")][last()]').locator('.op-select__control').boundingBox();
     const poster = await page.getByRole('textbox', { name: '活动海报', exact: true }).boundingBox();
-    assert.ok(poster.x > type.x && Math.abs(poster.y - type.y) < 2);
+    assert.ok(poster.x > type.x && Math.abs(poster.y + poster.height - type.y - type.height) < 2);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal((await rowTops('.op-registration-controls select')).length, 1);
+  assert.equal((await rowTops('.op-registration-controls .op-select__control')).length, 1);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.getByText('活动类型名称', { exact: true }).count(), 0);
   await page.getByLabel('活动标语').fill('把想法做出来');
-  await page.getByLabel('活动类型', { exact: true }).selectOption('salon');
+  await selectDeskValue(page.getByRole('combobox', { name: '活动类型', exact: true }), 'salon');
   await page.getByLabel('开放作品提交', { exact: true }).check();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: '上传图片', exact: true }).click();
@@ -227,29 +228,37 @@ try {
     ['玩家计划', '共创广场', '零一运维', '玩家管理', '零一时光机', '零一科研与竞赛', '地球生存攻略']);
   await page.getByRole('link', { name: '零一时光机', exact: true }).click();
   const albumCategories = page.getByRole('group', { name: '相册分类' });
-  assert.deepEqual(await albumCategories.getByRole('button').allTextContents(), ['全部', '赛事', '沙龙', '合作', '团建']);
+  assert.deepEqual(await albumCategories.getByRole('button').allTextContents(), ['全部', '零一赛事', '零一沙龙', '零一合作', '零一团建']);
   assert.equal(await albumCategories.getByRole('button', { name: '全部' }).getAttribute('aria-pressed'), 'true');
   const historicalPhoto = page.locator('.op-album-archive-photo').first();
-  const caption = page.getByLabel('照片说明');
+  const photoModule = page.getByRole('combobox', { name: '所属模块', exact: true });
+  const caption = page.getByLabel('照片标题');
+  const description = page.getByLabel('照片简介');
   const credit = page.getByLabel('摄影署名');
   const cancelPhoto = page.getByRole('button', { name: '取消', exact: true });
   const savePhoto = page.getByRole('button', { name: '保存照片', exact: true });
   const historicalCaption = await historicalPhoto.locator('strong').textContent();
+  const thumbnail = await historicalPhoto.locator('img').getAttribute('src');
+  assert.match(thumbnail, /^\/assets\/images\/.+\.webp$/);
   await historicalPhoto.click();
   assert.equal(await caption.inputValue(), historicalCaption);
   await page.getByAltText('所选图片').waitFor();
+  assert.match(await page.getByRole('link', { name: '查看原图' }).getAttribute('href'), /^\/images\//);
   await caption.fill('历史照片的新说明');
+  await description.fill('保留在历史相册的简介');
   await savePhoto.click();
   await page.getByRole('button', { name: /历史照片的新说明/ }).click();
   assert.equal(await caption.inputValue(), '历史照片的新说明');
+  assert.equal(await description.inputValue(), '保留在历史相册的简介');
   await cancelPhoto.click();
-  await albumCategories.getByRole('button', { name: '赛事' }).click();
-  await page.getByLabel('选择活动', { exact: true }).selectOption('album-b');
+  await albumCategories.getByRole('button', { name: '零一赛事' }).click();
+  await selectDeskValue(page.getByRole('combobox', { name: '选择活动', exact: true }), 'album-b');
   await page.getByText('照片 album-b').waitFor();
   const albumActions = page.locator('.op-album-actions');
-  await albumActions.getByRole('button', { name: '刷新', exact: true }).waitFor();
+  await page.getByRole('button', { name: '刷新', exact: true }).waitFor();
   await albumActions.getByRole('button', { name: '添加照片', exact: true }).click();
-  assert.equal(await page.getByLabel('所属活动').inputValue(), 'album-b');
+  assert.equal(await readDeskValue(photoModule), 'competition');
+  assert.equal(await readDeskValue(page.getByRole('combobox', { name: '所属活动', exact: true })), 'album-b');
   const photoForm = page.locator('.op-photo-form');
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 844 });
@@ -264,6 +273,8 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await caption.fill('新上传的相册照片');
+  assert.ok(await photoForm.getByRole('button', {name:'上传图片'}).isDisabled());
+  await description.fill('活动结束后的全员合影');
   await photoForm.getByLabel('上传图片', { exact: true }).setInputFiles({
     name: 'album.png', mimeType: 'image/png', buffer: Buffer.from('test album photo'),
   });
@@ -271,17 +282,20 @@ try {
   await savePhoto.click();
   await page.getByRole('button', { name: /新上传的相册照片/ }).click();
   assert.equal(await caption.inputValue(), '新上传的相册照片');
+  assert.equal(await description.inputValue(), '活动结束后的全员合影');
   await credit.fill('更新摄影署名');
   await savePhoto.click();
   await page.getByRole('button', { name: /新上传的相册照片/ }).click();
   assert.equal(await credit.inputValue(), '更新摄影署名');
   await cancelPhoto.click();
-  await albumCategories.getByRole('button',{name:'团建',exact:true}).click();
+  await albumCategories.getByRole('button',{name:'零一团建',exact:true}).click();
   await albumActions.getByRole('button',{name:'添加照片',exact:true}).click();
+  assert.equal(await readDeskValue(photoModule), 'team-building');
+  await selectDeskValue(photoModule, 'competition');
   assert.equal(await page.getByLabel('照片用途',{exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:'从素材库选择图片',exact:true}).count(),0);
   await page.getByRole('button',{name:'上传图片',exact:true}).waitFor();
-  await page.getByLabel('所属活动').selectOption('album-b');
+  await selectDeskValue(page.getByRole('combobox', { name: '所属活动', exact: true }), 'album-b');
   await page.getByRole('button',{name:'取消',exact:true}).click();
   await page.waitForTimeout(600);
   assert.equal(await page.getByText('照片 ' + event.id).count(), 0);
@@ -295,10 +309,10 @@ try {
   assert.match(eventActions[1], /新建玩家计划/);
   assert.deepEqual(new Set(await page.locator('.op-event-category').allTextContents()), new Set(['赛事', '沙龙', '合作']));
   await page.getByRole('button', { name: '设置置顶', exact: true }).click();
-  await page.getByRole('combobox', { name: '置顶第 1 位', exact: true }).selectOption('perf-59');
-  await page.getByRole('combobox', { name: '置顶第 2 位', exact: true }).selectOption('perf-30');
+  await selectDeskValue(page.getByRole('combobox', { name: '置顶第 1 位', exact: true }), 'perf-59');
+  await selectDeskValue(page.getByRole('combobox', { name: '置顶第 2 位', exact: true }), 'perf-30');
   const thirdSlot = page.getByRole('combobox', { name: '置顶第 3 位', exact: true });
-  await thirdSlot.selectOption('album-b');
+  await selectDeskValue(thirdSlot, 'album-b');
   await page.getByRole('button', { name: '保存置顶设置' }).click();
   await page.locator('.op-event-row').filter({ hasText: '另一个相册' }).getByText('置顶第 3 位', { exact: true }).waitFor();
   assert.deepEqual((await page.locator('.op-event-row .op-row-title').allTextContents()).slice(0, 5),
@@ -322,7 +336,7 @@ try {
   const paging = page.getByRole('navigation', { name: '活动列表分页' });
   await paging.getByRole('button', { name: '下一页' }).click();
   await paging.getByText('第 2 页 / 共 4 页').waitFor();
-  await page.locator('.op-filters select').selectOption('published');
+  await selectDeskValue(page.getByRole('combobox', { name: '发布状态', exact: true }), 'published');
   await paging.getByText('第 1 页 / 共 4 页').waitFor();
   await page.getByText('共 61 场活动').waitFor();
   await page.getByRole('link', { name: '报名审核', exact: true }).click();
@@ -349,7 +363,7 @@ try {
   await newActions.getByRole('link', { name: '新建共创广场' }).click();
   await page.getByRole('heading', { name: '新建共创广场', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
-  const projectFormBack = page.locator('.op-project-editor > .op-head').getByRole('button', { name: '返回', exact: true });
+  const projectFormBack = page.getByRole('button', { name: '返回', exact: true });
   await projectFormBack.click();
   await page.getByRole('heading', { name: '作品审核', exact: true }).waitFor();
   const projectActions = await page.locator('.op-pin-title-actions').getByRole('button').allTextContents();

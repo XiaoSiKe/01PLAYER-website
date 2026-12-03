@@ -1,6 +1,12 @@
 import { branches, cityById } from '../../data/branches.js';
 import { eventPhase } from '../../../server/event-state.mjs';
 
+export const sampleEventPosters = {
+  'weekend-lab': { src: '/images/activity-photos/activity-14-kaiwu-venue.jpg', position: 'center 91%' },
+  'ai-build-sprint': { src: '/images/activity-photos/activity-16-kaiwu-venue.jpg', position: 'center 25%' },
+  'autumn-hack': { src: '/images/activity-photos/activity-05.jpg' },
+};
+
 export const eventStatuses = { open: '报名中', closed: '报名截止', active: '进行中', ended: '已结束' };
 
 function registrationEnd(event) {

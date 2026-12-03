@@ -1,4 +1,5 @@
 'use client';
+import DeskSelect from './DeskSelect';
 import { useDeskLanguage } from './DeskLanguage';
 import { Action } from './OfficialUI';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -46,7 +47,7 @@ function EditableList({ field,value,onChange,section }) {
   const specimen = listTemplates[field];
   return <fieldset><legend>{fieldLabel(field)}</legend>
     {value.map((item,index)=><div key={index} className="editor-row">
-      <div className="op-line"><b>{field==='members' ? item.name || '新成员' : field==='features' ? item[0] || '新特点' : '第 '+(index+1)+' 项'}</b><span />
+      <div className="op-line"><b>{field==='features' ? item[0] || '新特点' : '第 '+(index+1)+' 项'}</b><span />
         <Action type="button" disabled={!index} aria-label="向前移动" onClick={()=>onChange(swap(value,index,index-1))}>↑</Action>
         <Action type="button" disabled={index===value.length-1} aria-label="向后移动" onClick={()=>onChange(swap(value,index,index+1))}>↓</Action>
         <Action type="button" onClick={()=>onChange(value.filter((_,i)=>i!==index))}>移除</Action></div>
@@ -55,7 +56,7 @@ function EditableList({ field,value,onChange,section }) {
           <input value={text} onChange={e=>onChange(changeAt(value,index,changeAt(item,part,e.target.value)))} /></label>)
         : <ObjectFields section={section} shape={specimen} value={item} onChange={next=>onChange(changeAt(value,index,next))}/>}
     </div>)}
-    <Action type="button" onClick={()=>onChange([...value,structuredClone(specimen)])}>{field==='members' ? '添加成员' : field==='features' ? '添加特点' : '添加一项'}</Action>
+    <Action type="button" onClick={()=>onChange([...value,structuredClone(specimen)])}>{field==='features' ? '添加特点' : '添加一项'}</Action>
   </fieldset>;
 }
 
@@ -66,8 +67,8 @@ function EditorField({ section,field,value,onChange,onMedia,label=fieldLabel(fie
     <ObjectFields section={section} shape={section==='branches' && field==='leader' ? templateFor('branches').leader : value} value={value} onChange={onChange}/></fieldset>;
   if (typeof value==='boolean') return <label className="op-field community-field"><span><input type="checkbox" checked={value} onChange={e=>onChange(e.target.checked)}/> {label}</span></label>;
   const choices=options[section+'.'+field];
-  if (choices) return <label className="op-field community-field">{label}<select value={value} onChange={e=>onChange(e.target.value)}>
-    {choices.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>;
+  if (choices) return <label className="op-field community-field">{label}<DeskSelect aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>
+    {choices.map(([key,name])=><option key={key} value={key}>{name}</option>)}</DeskSelect></label>;
   const media=mediaFields.has(field) || section==='siteAssets'&&field==='url';
   const long=longFields.has(field)||field==='source'||String(value||'').length>120&&!media;
   return <div className="op-field"><label className="community-field">{label}
@@ -98,10 +99,10 @@ function MemberField({ value, onChange }) {
     return () => controller.abort();
   },[active]);
   return <div className="op-field"><span>关联名册成员</span>
-    {active ? <label className="community-field">选择成员<select aria-label="选择名册成员" value={value} onChange={event=>onChange(members.find(entry=>entry.id===event.target.value))}>
+    {active ? <label className="community-field">选择成员<DeskSelect aria-label="选择名册成员" value={value} onChange={event=>onChange(members.find(entry=>entry.id===event.target.value))}>
       <option value="">自行填写</option>
       {members.map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.university || '零一玩家'}</option>)}
-    </select></label> : <Action type="button" onClick={()=>setActive(true)}>{value ? '更换关联成员' : '从成员名册选择'}</Action>}
+    </DeskSelect></label> : <Action type="button" onClick={()=>setActive(true)}>{value ? '更换关联成员' : '从成员名册选择'}</Action>}
     {error && <span role="alert">{error}</span>}
   </div>;
 }
@@ -113,10 +114,6 @@ function ObjectFields({ section,shape,value,onChange }) {
       if (!member) {onChange({...value,memberId:''});return;}
       const next={...value,memberId:member.id,name:member.name};
       if ('avatar' in shape) next.avatar=member.photo || '';
-      if ('src' in shape) {
-        next.src=member.photo || '';
-        next.href=(member.team?'/team':'/pioneers')+'?member='+encodeURIComponent(member.id);
-      }
       onChange(next);
     }}/>;
     const readOnly=field==='source'||field==='title'&&isFixedSection(section);

@@ -1,5 +1,8 @@
 import { pagePaths } from '../data/page-paths.js';
 
+// Pre-navigation public catalogs must not outlive a successful local write.
+export let communityMutationRevision = 0;
+
 export async function communityApi(path, body, expectedAccount, signal) {
   let response;
   try {
@@ -21,9 +24,11 @@ export async function communityApi(path, body, expectedAccount, signal) {
   } catch {
     throw new Error('暂时无法连接社区服务，请检查网络后重试。');
   }
-  const data = await response
+  const result = await response
     .json()
-    .catch(() => ({ error: '互动服务未连接。请使用包含后台的启动方式。' }));
+    .catch(() => null);
+  const data = result !== null && typeof result === 'object'
+    ? result : { error: '互动服务未连接。请使用包含后台的启动方式。' };
   if (!response.ok || data.error) {
     if (
       response.status === 401 &&
@@ -36,6 +41,7 @@ export async function communityApi(path, body, expectedAccount, signal) {
     error.status = response.status;
     throw error;
   }
+  if (body !== undefined) communityMutationRevision++;
   return data;
 }
 export function communityLink(page = 'plaza', params = {}) {

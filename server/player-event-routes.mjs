@@ -57,8 +57,10 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
     }
     if (area === 'events' && !extra.length && !subAction) {
       if (!id && get) {
-        const view = search.get('view') === 'card' ? eventCard : eventView;
-        send(events.filter(isPublished).map(event => view(event, db)));
+        const format = search.get('view');
+        const view = format === 'card' || format === 'listing' ? eventCard : eventView;
+        send(events.filter(isPublished).map(event => format === 'listing'
+          ? { ...view(event, db), description: event.description } : view(event, db)));
         return true;
       }
       if (!id) return false;
@@ -161,6 +163,14 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
             name: event.draft?.name ?? event.name,
             formFields: (event.draft?.formFields ?? event.formFields ?? []).map(({ id, label }) => ({ id, label })),
           })));
+        } else if (search.get('view') === 'albums') {
+          const existing = new Set(db.albums.map(album => album.eventId));
+          send(events.filter(event => existing.has(event.id) || isPublished(event)).map(event => ({
+            id: event.id, name: event.name, category: event.category, type: event.type,
+            historicalEventId: event.historicalEventId, publicationStatus: event.publicationStatus || 'published', hasAlbum: true,
+          })));
+        } else if (search.get('view') === 'editor') {
+          send({ events: events.map(event => eventView(event, db, true)), series: db.eventSeries });
         } else {
           send(events.map(event => eventView(event, db, true)));
         }
@@ -234,7 +244,7 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
     } else if (id === 'events' && action && (!subAction || ['publish', 'archive'].includes(subAction))) {
       const event = db.events.find(item => item.id === action);
       if (!event) fail(404, '活动不存在。');
-      changedEvent = editEvent(event, body, subAction);
+      changedEvent = editEvent(event, body, subAction, db.eventSeries);
     } else if (id === 'photos' && !subAction) {
       result = savePhoto(db, body, action, publicRoot);
     } else if (id === 'photos' && action && subAction === 'remove') {

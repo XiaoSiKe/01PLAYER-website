@@ -1,4 +1,5 @@
 'use client';
+import DeskSelect from './DeskSelect';
 
 import { useRef, useState } from 'react';
 import { canPinOnHome } from '../../../server/home-pins.mjs';
@@ -13,7 +14,7 @@ export function HomePinLabel({ position }) {
   </span>;
 }
 
-export default function HomePinEditor({ title, kind, rows, disabled, onSaved, children }) {
+export default function HomePinEditor({ title, subtitle, kind, rows, disabled, onSaved, leadingActions, children }) {
   const { t } = useDeskLanguage();
   const [open, setOpen] = useState(false);
   const [slots, setSlots] = useState(null);
@@ -76,8 +77,9 @@ export default function HomePinEditor({ title, kind, rows, disabled, onSaved, ch
   }
 
   return <>
-    <DeskTitle title={title}>
+    <DeskTitle title={title} subtitle={subtitle}>
       <div className="op-line op-pin-title-actions">
+        {leadingActions}
         <Action aria-expanded={open} disabled={disabled || busy} onClick={openSettings}>{t('设置置顶')}</Action>
         {children}
       </div>
@@ -92,12 +94,12 @@ export default function HomePinEditor({ title, kind, rows, disabled, onSaved, ch
             const label = t('置顶第 {0} 位', [index + 1]);
             return <label className="community-field" key={index}>
               {label}
-              <select aria-label={label} value={id || ''} onChange={event => choose(index, event.target.value)}>
+              <DeskSelect aria-label={label} value={id || ''} onChange={event => choose(index, event.target.value)}>
                 <option value="">{t('未置顶')}</option>
                 {candidates.map(row => <option key={row.id} value={row.id}>
                   {[row.name, kind === 'events' ? row.date : row.author].filter(Boolean).join(' · ')}
                 </option>)}
-              </select>
+              </DeskSelect>
             </label>;
           })}
         </fieldset>

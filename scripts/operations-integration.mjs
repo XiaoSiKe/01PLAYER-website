@@ -9,8 +9,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkOperationsSite } from '../deploy/operations/smoke.mjs';
+import { readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const source = join(root, 'cms');
@@ -70,6 +72,69 @@ async function request(url, {method = 'GET', body, auth, status = 200, staff = f
   const error = data?.error || data?.errors?.map(e => e.message).join(' / ');
   assert.ok([status].flat().includes(response.status), method + ' ' + new URL(url).pathname + ' returned ' + response.status + ' (expected ' + status + ')' + (error ? ' ' + error : ''));
   return captureCookie ? { data, cookie: response.headers.getSetCookie()[0]?.split(';')[0] } : data;
+}
+
+async function verifyAlbumUpload({page, site, operator, eventId, img, desk, community}) {
+  await page.context().addCookies([{name:'payload-token', value:operator, url:site, httpOnly:true, sameSite:'Lax'}]);
+  await page.goto(site + '/admin/operations?tab=photos');
+  await page.getByRole('button', {name:'添加照片', exact:true}).click();
+  const form = page.locator('.op-photo-form');
+  const module = form.getByRole('combobox', {name:'所属模块'});
+  const album = form.getByRole('combobox', {name:'所属活动'});
+  const title = form.getByLabel('照片标题');
+  const description = form.getByLabel('照片简介');
+  const upload = form.getByRole('button', {name:'上传图片'});
+  const save = form.getByRole('button', {name:'保存照片'});
+  assert.deepEqual(await form.locator('.op-photo-fields > label').evaluateAll(labels => labels.map(label =>
+    label.childNodes[0].textContent.trim())), ['所属模块','所属活动','照片标题','照片简介','摄影署名']);
+  assert.equal(await readDeskValue(module), '');
+  assert.ok(await album.isDisabled());
+  await selectDeskValue(module, 'team-building');
+  await selectDeskValue(album, eventId);
+  await title.fill('后台上传团建合影');
+  assert.ok(await upload.isDisabled());
+  await description.fill('玩家在交流结束后合影。');
+  await form.getByLabel('上传图片', {exact:true}).setInputFiles({name:'desk-team-photo.png', mimeType:'image/png', buffer:img});
+  await form.getByAltText('所选图片').waitFor();
+  await save.click();
+  const openPhoto = page.getByRole('button', {name:/后台上传团建合影/});
+  await openPhoto.click();
+  assert.equal(await readDeskValue(module), 'team-building');
+  assert.equal(await description.inputValue(), '玩家在交流结束后合影。');
+  await selectDeskValue(module, 'activity');
+  assert.equal(await readDeskValue(album), eventId);
+  await description.fill('活动合作方和玩家一起合影。');
+  await save.click();
+  await openPhoto.waitFor();
+  await page.reload();
+  await page.locator('.op-album-filters option[value="' + eventId + '"]').waitFor({state:'attached'});
+  await selectDeskValue(page.getByRole('combobox', {name:'选择活动', exact:true}), eventId);
+  await openPhoto.click();
+  assert.equal(await readDeskValue(module), 'activity');
+  assert.equal(await description.inputValue(), '活动合作方和玩家一起合影。');
+  const photo = (await community('albums')).find(item => item.eventId === eventId).photos.find(item => item.title === '后台上传团建合影');
+  assert.equal(photo.description, await description.inputValue());
+  assert.equal(photo.category, 'activity');
+  await desk('staff/photos/' + photo.id + '/remove', 'POST', {});
+
+  await form.getByRole('button', {name:'取消'}).click();
+  await page.getByRole('group', {name:'相册分类'}).getByRole('button', {name:'零一团建'}).click();
+  await selectDeskValue(page.getByRole('combobox', {name:'选择活动', exact:true}), 'archive-first-team-dinner');
+  await page.locator('.op-album-grid button').first().click();
+  assert.equal(await readDeskValue(module), 'team-building');
+  assert.match(await form.getByAltText('所选图片').getAttribute('src'), /\/assets\/images\/.+\.webp$/);
+  assert.match(await form.getByRole('link', {name:'查看原图'}).getAttribute('href'), /activity-09\.jpg$/);
+  await selectDeskValue(album, eventId);
+  await title.fill('首次聚餐合影');
+  await description.fill('历史团建照片迁入新专题。');
+  await save.click();
+  await page.getByRole('button', {name:/首次聚餐合影/}).click();
+  assert.equal(await readDeskValue(album), eventId);
+  assert.equal(await description.inputValue(), '历史团建照片迁入新专题。');
+  await page.goto(site + '/?page=time-machine&event=' + eventId + '&category=team-building');
+  await page.locator('.pg-cell[data-title="首次聚餐合影"] .pg-thumb').click();
+  await page.locator('.pg-cap-desc').getByText('首次聚餐合影 · 历史团建照片迁入新专题。', {exact:true}).waitFor();
+  await desk('staff/photos/history-photo-activity-09/remove', 'POST', {});
 }
 
 async function verifyCommunityUsers({ community, endpoint, desk, owner, operator, admin, site }) {
@@ -237,12 +302,24 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
   const directory = await endpoint('player-directory?q=' + encodeURIComponent(email), { cookie });
   assert.deepEqual(directory.items.map(row => [row.id, row.identity, row.source]), [[id, 'head', 'community']]);
   await deskAsPlayer(path + '/level', { status: 400, body: { method: 'POST', path: path + '/level', data: { identity: 'player' } } });
+  const disposableStaff = (await endpoint('staff', { method: 'POST', auth: owner, status: 201,
+    body: { email: 'retired-' + randomUUID() + '@example.test', password: token(), role: 'owner' } })).doc;
+  const staffKey = 'staff:' + disposableStaff.id;
+  const remove = (keys, status = 200) => endpoint('player-directory/bulk-delete', {
+    method: 'POST', staff: true, cookie, body: { keys }, status,
+  });
+  await remove([id, staffKey], 400);
+  assert.equal((await endpoint('player-directory?q=' + encodeURIComponent(disposableStaff.email), { cookie })).total, 1);
+  assert.deepEqual(await remove([staffKey]), { deleted: 1 });
+  assert.equal((await endpoint('player-directory?q=' + encodeURIComponent(disposableStaff.email), { cookie })).total, 0);
+  assert.equal((await endpoint('staff/me', { cookie })).user.communityUserId, id);
 
   if (process.env.OPERATIONS_BROWSER === '1') {
     const { chromium } = await import('playwright-core');
     const browser = await chromium.launch({ channel: 'chrome', headless: true });
     try {
-      const page = await browser.newPage({ baseURL: previewOrigin });
+      const context = await browser.newContext({ baseURL: previewOrigin, hasTouch: true, colorScheme: 'dark' });
+      const page = await context.newPage();
       await page.goto('/admin/community-users');
       await page.waitForURL(url => url.pathname === '/admin/login');
       const form = page.locator('[data-staff-login] form');
@@ -254,8 +331,39 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
       await form.waitFor();
       assert.equal(await form.count(), 1);
       assert.equal(await page.getByRole('group', { name: '登录方式', exact: true }).count(), 0);
+      async function checkThemePosition(header, menuName, widths) {
+        const themeButton = header.getByRole('button', {name:/切换到[深浅]色背景/});
+        const menu = header.getByRole('button', {name:menuName, exact:true});
+        for (const width of widths) {
+          await page.setViewportSize({width, height:844});
+          await themeButton.waitFor();
+          const [button, nav] = await Promise.all([themeButton.boundingBox(), menu.boundingBox()]);
+          assert.ok(button && nav && button.width >= 44 && button.height >= 44);
+          assert.ok(button.x + button.width <= nav.x + 1 && nav.x + nav.width <= width + 1);
+          assert.ok(Math.abs(button.y + button.height / 2 - nav.y - nav.height / 2) < 2);
+        }
+        return themeButton;
+      }
+      const loginHeader = page.locator('[data-staff-login] header.staggered-menu-header');
+      const loginTheme = await checkThemePosition(loginHeader, '打开社区菜单', [1280, 320]);
+      await loginTheme.press('Enter');
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'light' && localStorage.getItem('01ai-theme') === 'light');
+      await page.reload();
+      await loginHeader.getByRole('button', {name:'切换到深色背景'}).waitFor();
       await logIn({ email, password });
-      await page.getByRole('link', { name: '新增零一账号', exact: true }).waitFor();
+      await page.getByRole('link', { name: '新增', exact: true }).waitFor();
+      const deskHeader = page.locator('.op-mobile-header');
+      const deskTheme = await checkThemePosition(deskHeader, '展开导航', [320, 375, 390]);
+      assert.equal(await deskTheme.getAttribute('aria-label'), '切换到深色背景');
+      const home = await context.newPage();
+      await home.goto(previewOrigin);
+      await home.getByRole('button', {name:'切换到深色背景'}).waitFor();
+      await page.bringToFront();
+      await deskTheme.tap();
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && localStorage.getItem('01ai-theme') === 'dark');
+      await home.getByRole('button', {name:'切换到浅色背景'}).waitFor();
+      await home.close();
+      await page.setViewportSize({width:1280, height:844});
       const expand = page.getByRole('button', { name: '展开导航', exact: true });
       if (await expand.isVisible()) await expand.click();
       const profile = page.locator('.op-nav__profile');
@@ -265,7 +373,7 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
       await setLevel('pioneer');
       await page.goto('/admin/community-users');
       await page.getByRole('heading', { name: '玩家管理', exact: true }).waitFor();
-      assert.equal(await page.getByRole('link', { name: '新增零一账号', exact: true }).count(), 0);
+      assert.equal(await page.getByRole('link', { name: '新增', exact: true }).count(), 0);
       if (await expand.isVisible()) await expand.click();
       await page.getByRole('button', { name: '登出', exact: true }).click();
       await page.waitForURL(url => url.pathname === '/admin/login');
@@ -281,7 +389,7 @@ async function verifyPromotedCommunityLogin({ community, endpoint, desk, owner, 
       await page.goto('/admin/community-users');
       await page.waitForURL(url => url.pathname === '/admin/login');
       await logIn(legacyLogin);
-      await page.getByRole('link', { name: '新增零一账号', exact: true }).waitFor();
+      await page.getByRole('link', { name: '新增', exact: true }).waitFor();
       const existing = (await (await page.request.get('/cms-api/staff/me')).json()).user;
       assert.equal(existing.email, legacyLogin.email);
       assert.ok(!existing.communityUserId);
@@ -335,6 +443,10 @@ async function run() {
     await cp(join(root, 'server', name), join(temp, 'server', name));
   await checked([payload, 'migrate'], cms, env);
   // Browser writes use HTTP on this loopback fixture; production terminates HTTPS at NGINX.
+  const legacyDb = new DatabaseSync(join(data, 'cms.sqlite'));
+  const legacy = legacyDb.prepare("INSERT INTO sections(title, section_key, rows, _status) VALUES ('零一商业','businesses','[]','published')").run();
+  legacyDb.prepare("INSERT INTO _sections_v(parent_id, version_section_key, version_rows, version__status, latest) VALUES (?, 'businesses', '[]', 'published', 1)").run(legacy.lastInsertRowid);
+  legacyDb.close();
   const server = command([join(root,'server/start.mjs')], root, {...env, NODE_ENV:'test', PORT:String(sitePort)});
   const cmsServer = command([next,'start','-H','127.0.0.1','-p',String(cmsPort)], cms, env);
   await Promise.all([awaitServer(site+'/api/community/health',server,r=>r.status===200), awaitServer(admin+'/cms-api/staff/me',cmsServer)]);
@@ -350,6 +462,16 @@ async function run() {
     console.log('核验登录、运营权限与只读运维看板…');
     const auth = (await endpoint('staff/login',{method:'POST',body:{email,password}})).token;
     assert.ok(auth);
+    assert.equal((await endpoint('sections?where[sectionKey][equals]=businesses',{auth})).totalDocs,0);
+    assert.equal((await endpoint('sections/versions?where[version.sectionKey][equals]=businesses',{auth})).totalDocs,0);
+    await endpoint('site-preview?key=businesses',{auth,status:404});
+    assert.ok(!Object.hasOwn((await published()).sections,'businesses'));
+    const oldSection = admin + '/cms-api/sections/' + legacy.lastInsertRowid;
+    for (const method of ['GET','PATCH']) {
+      const res = await fetch(oldSection,{method,headers:{Authorization:'JWT '+auth,'Content-Type':'application/json'},
+        ...(method === 'PATCH' && {body:JSON.stringify({rows:[]})})});
+      assert.ok([403,404].includes(res.status), method + ' retired business section: ' + res.status);
+    }
     const operatorEmail = 'operator-' + randomUUID() + '@example.test', operatorPassword = token();
     const temporaryPassword = token();
     const staffRecord = await endpoint('staff',{method:'POST',auth,body:{email:operatorEmail,password:temporaryPassword,role:'operator'},status:201});
@@ -364,6 +486,32 @@ async function run() {
     const dashboard = await request(admin + '/admin', { cookie: 'payload-token=' + operator });
     assert.match(dashboard.toString(), /class="op-chart-plot"/);
     assert.doesNotMatch(dashboard.toString(), /class="op-traffic-placeholder"/);
+    console.log('核验刷新首帧的手机返回图标、导航开关与当前页名…');
+    for (const [route, title] of [
+      ['/admin', '零一运营'], ['/admin/research', '零一科创'],
+      ['/admin/operations?tab=photos', '时光机'], ['/admin/guide', '生存攻略'],
+    ]) {
+      const html = route === '/admin' ? dashboard.toString()
+        : (await request(admin + route, { cookie: 'payload-token=' + operator })).toString();
+      const header = html.match(/<header class="op-mobile-header">([\s\S]*?)<\/header>/)?.[1];
+      assert.ok(header, route + ': mobile header must be server rendered');
+      const back = header.match(/<div class="op-mobile-return"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+      assert.match(back || '', /<svg\b/, route + ': first paint must contain the mobile return icon');
+      assert.doesNotMatch(back, />返回</, route + ': desktop return text must never flash in the mobile header');
+      assert.match(back, /width:44px/, route + ': return geometry must be fixed before hydration');
+      const refresh = header.match(/<div class="op-mobile-refresh"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+      assert.match(refresh || '', /<svg\b/, route + ': first paint must include the refresh icon');
+      assert.doesNotMatch(refresh, />刷新</, route + ': refresh is icon-only');
+      assert.match(refresh, /width:44px/, route + ': refresh geometry must be fixed before hydration');
+      assert.ok(header.indexOf('class="op-mobile-refresh"') < header.indexOf('class="op-mobile-return"'),
+        route + ': refresh must precede the return button');
+      assert.match(header, /class="op-mobile-nav-toggle/, route + ': navigation must exist before hydration');
+      const themePosition = header.indexOf('theme-toggle nav-control nav-control--icon');
+      assert.ok(themePosition > header.indexOf('class="op-mobile-return"') && themePosition < header.indexOf('class="op-mobile-nav-toggle'),
+        route + ': the theme button must appear between return and navigation on first paint');
+      assert.match(header, /aria-expanded="false"/, route + ': mobile navigation starts closed');
+      assert.ok(header.includes('>' + title + '</span>'), route + ': initial title must match the current route');
+    }
     await endpoint('staff',{method:'POST',auth:operator,body:{email:'denied@example.test',password:token(),role:'owner'},status:403});
     await endpoint('health-board',{status:403});
     const board = await endpoint('health-board',{auth});
@@ -510,6 +658,8 @@ async function run() {
         await featuredProject.getByRole('heading', { name: staffProject.name, exact: true }).waitFor();
         await featuredProject.getByText('置顶第 2 位', { exact: true }).waitFor();
         assert.equal(await page.locator('.plaza-popular .community-pin-badge').count(), 1);
+        console.log('核验时光机上传表单、照片归属与简介回显…');
+        await verifyAlbumUpload({page, site:previewOrigin, operator, eventId, img, desk, community});
       } finally {
         await browser.close();
       }
@@ -529,12 +679,20 @@ async function run() {
     console.log('核验专题照片的独立素材引用与归档…');
     mediaData.set('file',new Blob([img],{type:'image/png'}),'event-only-photo.png');
     const albumAsset=(await endpoint('media',{method:'POST',auth:operator,body:mediaData,status:201})).doc;
+    // This photo belongs only to a community album. Its display sizes must work before any CMS section references it.
+    assert.ok(!(await published()).images?.[albumAsset.url]);
+    const thumbResponse = await fetch(new URL(albumAsset.url + '?previewWidth=192', admin));
+    assert.equal(thumbResponse.status, 200);
+    assert.equal(new URL(thumbResponse.url).pathname, albumAsset.sizes.thumb.url);
+    assert.equal((await sharp(Buffer.from(await thumbResponse.arrayBuffer())).metadata()).width, 240);
+    assert.deepEqual(await request(new URL(albumAsset.url + '?previewWidth=640', admin)), img);
     await desk('staff/events/'+eventId,'POST',{status:'active'});
     await desk('staff/events/'+eventId+'/publish','POST',{});
     const photo=await desk('staff/photos','POST',{eventId,title:'活动合影',category:'activity',imageUrl:albumAsset.url,credit:'拍摄者'});
     const revised=await desk('staff/photos/'+photo.id,'POST',{title:'专题封面'});
     assert.equal(revised.title,'专题封面');
-    const photos=await desk('staff/photos','GET',undefined,{event:eventId});assert.equal(photos[0].image,albumAsset.url);
+    const photos = await desk('staff/photos','GET',undefined,{event:eventId});
+    assert.equal(photos.find(item => item.id === photo.id)?.image, albumAsset.url);
     const albums=await community('albums');assert.ok(albums.find(a=>a.eventId===eventId).photos.some(p=>p.id===photo.id));
     assert.ok((await endpoint('media-usage/'+albumAsset.id,{auth})).length);
     await endpoint('media/'+albumAsset.id,{method:'DELETE',auth,status:409});

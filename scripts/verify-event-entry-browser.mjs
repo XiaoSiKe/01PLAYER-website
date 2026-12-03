@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
+import { readDeskOptions, readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
 
 export async function verifyEventEntry({site,operator,desk}) {
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -20,21 +21,38 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('heading',{name:'新建玩家计划',exact:true}).waitFor();
     console.log('活动入口浏览器：编辑内外部报名设置…');
     const category=page.getByRole('combobox',{name:'活动类型',exact:true});
-    assert.deepEqual(await category.locator('option').allTextContents(),['赛事','沙龙','合作']);
-    await category.selectOption('activity');
+    assert.deepEqual(await readDeskOptions(category),['赛事','沙龙','合作']);
+    await selectDeskValue(category,'activity');
     const name='报名入口验收 '+randomUUID();
     await page.getByLabel('活动名称',{exact:true}).fill(name);
     await page.getByLabel('活动介绍',{exact:true}).fill(Array.from({length:70},(_,i)=>'第 '+i+' 段：一起探索并完成一个真实项目，记录各自的尝试和反馈。').join('\n\n'));
     await page.getByLabel('对外展示日期',{exact:true}).fill((new Date().getUTCFullYear()+1)+'.12.01');
     const entry=page.getByLabel('报名入口',{exact:true});
-    assert.equal(await entry.inputValue(),'website');
-    await page.getByLabel('报名确认方式',{exact:true}).selectOption('review');
-    await entry.selectOption('external');
+    assert.equal(await readDeskValue(entry),'website');
+    await selectDeskValue(page.getByLabel('报名确认方式',{exact:true}),'review');
+    await selectDeskValue(entry,'external');
     assert.equal(await page.getByRole('heading',{name:'报名问题',exact:true}).count(),0);
     const externalUrl='https://example.test/enroll?event=01';
     const detailUrl='https://example.test/event-details';
+    const reportUrl='https://mp.weixin.qq.com/s/example';
     await page.getByLabel('外部报名链接',{exact:true}).fill(externalUrl);
     await page.getByLabel('详情跳转链接（选填）',{exact:true}).fill(detailUrl);
+    await page.getByLabel('公众号报道链接（选填）',{exact:true}).fill(reportUrl);
+    const seriesField = page.getByRole('combobox', { name: '所属系列（选填）', exact: true });
+    await page.locator('option[value="name:AI 锐评会"]').waitFor({ state: 'attached' });
+    await selectDeskValue(seriesField, 'name:AI 锐评会');
+    await selectDeskValue(seriesField, 'new');
+    await page.getByLabel('新系列名称', { exact: true }).fill('浏览器验收系列');
+    await page.getByRole('button', { name: '保存草稿', exact: true }).click();
+    await page.getByText('草稿已保存。', { exact: true }).waitFor();
+    assert.equal(await readDeskValue(seriesField), 'name:浏览器验收系列');
+    const nextEvent = await context.newPage();
+    await nextEvent.goto(site + '/admin/operations?tab=events&new=1');
+    await nextEvent.locator('option[value="name:浏览器验收系列"]').waitFor({ state: 'attached' });
+    const nextSeries = nextEvent.getByRole('combobox', { name: '所属系列（选填）', exact: true });
+    await selectDeskValue(nextSeries, 'name:浏览器验收系列');
+    assert.equal((await readDeskOptions(nextSeries)).filter(name => name === '浏览器验收系列').length, 1);
+    await nextEvent.close();
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     const id=new URL(page.url()).searchParams.get('edit');assert.ok(id);
@@ -44,6 +62,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await page.getByRole('heading',{name:'外部报名',exact:true}).waitFor();
     await page.getByText(externalUrl,{exact:true}).waitFor();
     await page.locator('.event-preview').getByText(detailUrl).waitFor();
+    await page.locator('.event-preview').getByText(reportUrl).waitFor();
 
     console.log('活动入口浏览器：检查活动详情与固定布局…');
     await page.goto(site+'/players?event='+id);
@@ -54,6 +73,11 @@ export async function verifyEventEntry({site,operator,desk}) {
     assert.equal(await participation.locator('dt').innerText(),'参与方式');
     assert.equal(await participation.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).getAttribute('href'),externalUrl);
     const details = page.getByRole('link', { name: '详情', exact: true });
+    const report = page.getByRole('link', { name: '报道', exact: true });
+    assert.equal(await report.getAttribute('href'), reportUrl);
+    assert.match(await page.getByRole('link', { name: '影像', exact: true }).getAttribute('href'), new RegExp('[?&]event=' + id));
+    const series = await page.getByRole('link', { name: '系列', exact: true }).getAttribute('href');
+    assert.equal(new URL(series, site).searchParams.get('series'), '浏览器验收系列');
     await context.route(detailUrl, route => route.fulfill({ contentType: 'text/html', body: '<h1>Event details</h1>' }));
     const [detailsTab] = await Promise.all([page.waitForEvent('popup'), details.click()]);
     await detailsTab.getByRole('heading', { name: 'Event details' }).waitFor();
@@ -107,17 +131,21 @@ export async function verifyEventEntry({site,operator,desk}) {
     console.log('活动入口浏览器：切换官网报名并发布招募…');
     // Check both kinds of registration with the actual editor and business API.
     await page.goto(site+'/admin/operations?tab=events&edit='+id);
-    await entry.selectOption('website');
+    await selectDeskValue(entry,'website');
     const detailField = page.getByLabel('详情跳转链接（选填）', { exact: true });
     assert.equal(await detailField.inputValue(), detailUrl);
     await detailField.fill('');
-    assert.equal(await page.getByLabel('报名确认方式',{exact:true}).inputValue(),'review');
+    await page.getByLabel('公众号报道链接（选填）',{exact:true}).fill('');
+    assert.equal(await readDeskValue(page.getByLabel('报名确认方式',{exact:true})),'review');
     await page.getByRole('heading',{name:'报名问题',exact:true}).waitFor();
     await page.getByRole('button',{name:'发布活动',exact:true}).click();
     await page.getByText('已发布到官网。',{exact:true}).waitFor();
     await page.goto(site+'/players?event='+id);
+    const websiteEntry = page.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/});
+    await websiteEntry.waitFor();
     assert.equal(await details.count(), 0);
-    await page.getByRole('link',{name:/^参与(赛事|沙龙|合作)$/}).click();
+    assert.equal(await report.count(), 0);
+    await websiteEntry.click();
     await page.getByRole('button',{name:'提交报名',exact:true}).waitFor();
     await page.getByText('主办方审核后确认报名。',{exact:false}).waitFor();
 
@@ -161,7 +189,7 @@ export async function verifyEventEntry({site,operator,desk}) {
     await desk('staff/events/'+id,'POST',{status:'active',category:'competition',submissionsOpen:true});await desk('staff/events/'+id+'/publish','POST',{});
     await page.goto(site+'/players?event='+id);
     await page.getByRole('link',{name:'参与赛事',exact:true}).waitFor();
-    assert.equal(await page.getByRole('link',{name:'查看本场影像',exact:false}).count(),0);
+    await page.getByRole('link',{name:'影像',exact:true}).waitFor();
     await page.getByRole('link',{name:'参与赛事',exact:true}).click();
     await page.getByRole('button',{name:'提交报名',exact:true}).waitFor();
     for(let i=0;i<3;i++){

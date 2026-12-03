@@ -8,6 +8,7 @@ import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SiGithub, SiX } from 'react-icons/si';
 import MobileLineBreak from './components/MobileLineBreak';
+import { warmHomeListings } from './community/listing-navigation';
 import SiteBackground from './components/SiteBackground';
 import ViewportMount from './components/ViewportMount';
 import ResponsiveImage from './components/ResponsiveImage';
@@ -15,7 +16,7 @@ import ImageLightbox from './components/ImageLightbox';
 import renderDisplayedQr from './components/renderDisplayedQr';
 import { imageSource } from './components/imageSource';
 import { LoadingSlot } from './components/UniqueLoading';
-import EchoText from './EchoText';
+import EchoText from './components/EchoText/EchoText';
 import { BRAND_ECHO_PROPS } from './components/EchoText/brandEchoProps';
 import SpecularButton from './SpecularButton';
 import SiteNavigation from './components/SiteNavigation';
@@ -83,8 +84,9 @@ const FOOTER_LOGOS = [
     ...row, node: row.image ? <ResponsiveImage eager src={row.image} alt="" width={48} height={48} /> : footerMarks[row.id] || <span>{row.title}</span>,
   })),
 ];
-export default function App() {
+export default function App({ restorePosition = false }) {
   const { t, locale } = useLanguage();
+  useEffect(warmHomeListings, []);
   useEffect(() => { document.title = t('零一玩家｜01PLAYER'); }, [t]);
   useLayoutEffect(() => {
     const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
@@ -288,10 +290,11 @@ export default function App() {
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
     };
-    let fragmentFrame = requestAnimationFrame(() => {
-      fragmentFrame = requestAnimationFrame(restoreFragment);
-    });
-    window.addEventListener('load', restoreFragment, { once: true });
+    let fragmentFrame;
+    if (!restorePosition) {
+      fragmentFrame = requestAnimationFrame(() => { fragmentFrame = requestAnimationFrame(restoreFragment); });
+      window.addEventListener('load', restoreFragment, { once: true });
+    }
     window.addEventListener('hashchange', restoreFragment);
     const cancelScroll = () => scrollTweenRef.current?.kill();
     const onScrollKey = event => {
@@ -310,7 +313,7 @@ export default function App() {
       window.removeEventListener('keydown', onScrollKey);
       motion.revert();
     };
-  }, []);
+  }, [restorePosition]);
 
   return (
     <div ref={pageRef} className="homepage" id="top" onClickCapture={handleInternalLinkClick}>
@@ -351,6 +354,11 @@ export default function App() {
                     <SpecularButton className="hero-button" href={href} ariaLabel={id === 'shadow' ? t(title) : undefined}>{id === 'shadow' ? <ShadowWordmark className="hero-shadow-mark" aria-hidden="true" /> : t(title)}</SpecularButton>
                   </div>
                 ))}
+              </div>
+              <div className="hero-scroll-cue" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 5 6 6 6-6M6 12l6 6 6-6" />
+                </svg>
               </div>
             </div>
           </div>

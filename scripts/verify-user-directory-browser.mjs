@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { readDeskOptions, readDeskValue, selectDeskValue } from './desk-browser-select.mjs';
 
 // Called from the isolated operations integration run with disposable staff and player accounts.
 export async function verifyUserDirectory({ admin, site, owner, operator, email, password, id }) {
@@ -24,22 +25,22 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
       await page.goto('/admin/community-users');
       await page.getByRole('heading', { name: '玩家管理' }).waitFor();
       const identities = page.getByRole('combobox', { name: '身份', exact: true });
-      assert.deepEqual(await identities.locator('option').allTextContents(),
+      assert.deepEqual(await readDeskOptions(identities),
         ['全部身份', '头号玩家', '先锋玩家', '零一玩家']);
-      await identities.selectOption('pioneer');
+      await selectDeskValue(identities, 'pioneer');
       await page.getByText('共 1 个账号', { exact: true }).waitFor();
       assert.ok((await page.locator('.cu-role').allTextContents()).every(identity => identity === '先锋玩家'));
       if (role === 'owner') {
-        await identities.selectOption('all');
+        await selectDeskValue(identities, 'all');
         const administratorEmail = 'directory-' + crypto.randomUUID() + '@example.test';
         const initialPassword = crypto.randomUUID();
         const updatedPassword = crypto.randomUUID();
-        await page.getByRole('link', { name: '新增零一账号' }).click();
+        await page.getByRole('link', { name: '新增', exact: true }).click();
         await page.getByLabel('邮箱').fill(administratorEmail);
         await page.getByLabel('密码', { exact: false }).fill(initialPassword);
         const staffIdentity = page.getByRole('combobox', { name: '运营身份' });
-        assert.equal(await staffIdentity.inputValue(), 'operator');
-        await staffIdentity.selectOption('owner');
+        assert.equal(await readDeskValue(staffIdentity), 'operator');
+        await selectDeskValue(staffIdentity, 'owner');
         await page.getByRole('button', { name: '创建零一账号' }).click();
         await page.getByRole('heading', { name: administratorEmail }).waitFor();
         await page.getByRole('region', { name: '账号资料' }).getByText('头号玩家', { exact: true }).waitFor();
@@ -61,9 +62,52 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         });
         assert.equal(login.status, 200);
         await login.body?.cancel();
-        await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+        await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+        const staffRow = page.locator('.cu-row').filter({ hasText: administratorEmail });
+        await staffRow.locator('.cu-identity').waitFor();
+        assert.deepEqual(await staffRow.locator('.cu-identity > *').allTextContents(), ['头号玩家资料验收', administratorEmail]);
+        const disposableEmail = 'remove-' + crypto.randomUUID() + '@example.test';
+        const account = await fetch(site + '/api/community/register', {
+          method: 'POST', headers: { 'content-type': 'application/json', 'x-community-request': '1' },
+          body: JSON.stringify({ email: disposableEmail, name: '批量删除验收', password: initialPassword }),
+        });
+        assert.equal(account.status, 200);
+        const cookie = account.headers.getSetCookie()[0].split(';')[0];
+        await account.body?.cancel();
+        await page.reload();
+        await page.setViewportSize({ width: 390, height: 844 });
+        const current = (await (await page.request.get('/cms-api/staff/me')).json()).user;
+        const deleteEndpoint = '/cms-api/player-directory/bulk-delete';
+        assert.equal((await page.request.post(deleteEndpoint, {
+          headers: { 'x-01-desk': '1' }, data: { keys: ['staff:' + current.id] },
+        })).status(), 400);
+        await page.getByRole('button', { name: '删除', exact: true }).click();
+        const selectionFor = loginEmail => page.getByRole('checkbox', { name: '选择删除账号 ' + loginEmail, exact: true });
+        await selectionFor(current.email).waitFor();
+        assert.equal(await selectionFor(current.email).isDisabled(), true);
+        assert.ok(await selectionFor(administratorEmail).evaluate(input => {
+          const box = input.getBoundingClientRect();
+          const row = input.closest('label');
+          const padding = parseFloat(getComputedStyle(row).paddingRight);
+          return box.width === 14 && box.height === 14 && Math.abs(row.getBoundingClientRect().right - padding - box.right) < 1;
+        }));
+        await selectionFor(administratorEmail).check();
+        await selectionFor(disposableEmail).check();
+        await page.getByRole('button', { name: '删除所选（2）', exact: true }).click();
+        await page.getByText('已删除 2 个账号。', { exact: true }).waitFor();
+        await page.getByRole('link', { name: '新增', exact: true }).waitFor();
+        await page.locator('.cu-list').waitFor();
+        assert.equal(await page.locator('.cu-row').filter({ hasText: administratorEmail }).count(), 0);
+        assert.equal(await page.locator('.cu-row').filter({ hasText: disposableEmail }).count(), 0);
+        const session = await fetch(site + '/api/community/session', { headers: { cookie } });
+        assert.equal((await session.json()).user, null);
+        await page.setViewportSize({ width, height: 844 });
       } else {
-        assert.equal(await page.getByRole('link', { name: '新增零一账号' }).count(), 0);
+        assert.equal(await page.getByRole('link', { name: '新增', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: '删除', exact: true }).count(), 0);
+        assert.equal((await page.request.post('/cms-api/player-directory/bulk-delete', {
+          headers: { 'x-01-desk': '1' }, data: { keys: [id] },
+        })).status(), 403);
         await page.locator('.cu-list a').click();
         await page.getByRole('heading', { name: '先锋玩家自有资料', exact: true }).waitFor();
         const staffActions = page.getByRole('region', { name: '账号操作' });
@@ -73,8 +117,8 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await staffProfile.getByRole('textbox', { name: '大学' }).fill('福州大学');
         await staffProfile.getByRole('button', { name: '保存资料' }).click();
         await staffActions.getByText('玩家资料已保存。').waitFor();
-        await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
-        await identities.selectOption('all');
+        await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+        await selectDeskValue(identities, 'all');
       }
       await page.getByLabel('搜索账号').fill(email);
       await page.getByRole('button', { name: '搜索', exact: true }).click();
@@ -107,7 +151,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await accountButton.click();
         await account.getByText('先锋玩家可查看用户资料。账号状态与登录设备由头号玩家管理。').waitFor();
       } else {
-        await account.getByRole('combobox', { name: '玩家级别', exact: true }).selectOption('pioneer');
+        await selectDeskValue(account.getByRole('combobox', { name: '玩家级别', exact: true }), 'pioneer');
         await account.getByRole('button', { name: '保存级别', exact: true }).click();
         await actions.getByText('玩家级别已保存。', { exact: true }).waitFor();
         await activity.getByRole('button', { name: '报名记录 1' }).click();
@@ -191,7 +235,7 @@ export async function verifyUserDirectory({ admin, site, owner, operator, email,
         await page.getByRole('button', { name: '停用账号', exact: true }).waitFor();
         await player.close();
       }
-      await page.locator('.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
+      await page.locator(width <= 760 ? '.op-mobile-return' : '.op-head').first().getByRole('link', { name: '返回', exact: true }).click();
       await page.getByText('共 1 个账号').waitFor();
       assert.equal(await page.getByLabel('搜索账号').inputValue(), email);
       assert.deepEqual(errors, []);

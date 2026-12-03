@@ -13,7 +13,7 @@ import { events } from '../server/community-seed.mjs';
 import { leadership } from '../src/data/leadership.js';
 import { matchesFilter } from '../cms/src/ops/workflow.mjs';
 import { featuredInSlots } from '../src/community/featured.js';
-import { historicalArchivePhotos } from '../src/time-machine/photos.js';
+import { combineArchiveAlbums, historicalArchivePhotos, historicalTimeMachineAlbums } from '../src/time-machine/photos.js';
 
 // The demo calendar deliberately contains November and December 2026 activities.
 test.beforeEach(t => t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-22T12:00:00Z') }));
@@ -200,15 +200,24 @@ test('活动结束后保留已提交作品的退回修改通道，但禁止新�
  const resubmitted=await player('edit/campus-agent',{...submission,description:'根据审核建议完善的详细说明'});assert.equal(resubmitted.status,'pending');
 });
 
-test('活动开始自动建专题、历史回填幂等、改名结束保留照片且不能跨活动串库',async t=>{
+test('活动发布即有专题、历史回填幂等、改名结束保留照片且不能跨活动串库',async t=>{
  const {client,dataFile}=await fixture(t),admin=client(),player=client(),visitor=client();
- const initial=await visitor('albums');assert.equal(initial.length,2);assert.ok(!initial.some(a=>a.eventId==='weekend-lab'));
+ const initial=await visitor('albums');assert.equal(initial.length, events.length + historicalTimeMachineAlbums.length);
+ const linked = combineArchiveAlbums(initial);
+ for (const archive of historicalTimeMachineAlbums) {
+   const event = await visitor('events/' + archive.playerEventId);
+   assert.equal(event.status, 'ended'); assert.equal(event.hasAlbum, true); assert.equal(event.example, false);
+   assert.equal(event.registrationOpen, false); assert.equal(event.submissionsOpen, false);
+   const album = linked.find(row => row.eventId === event.id);
+   assert.equal(album.historicalEventId, archive.eventId);
+   assert.deepEqual(album.photos.map(p => p.id), archive.photos.map(p => p.id));
+ }
+ const album=initial.find(a=>a.eventId==='weekend-lab');assert.equal(album.id,'weekend-lab');assert.equal(album.photos.length,0);
  await player('login',playerLogin);await admin('login',adminLogin);
  await player('event-status/weekend-lab',{status:'active'},403);
- await admin('photos',{eventId:'weekend-lab',title:'未开始的活动',imageUrl:'https://example.test/image.jpg',category:'activity'},409);
  await admin('event-status/weekend-lab',{status:'active',submissionsOpen:true});
- const album=(await visitor('albums')).find(a=>a.eventId==='weekend-lab');assert.equal(album.id,'weekend-lab');assert.equal(album.photos.length,0);
- await admin('event-status/weekend-lab',{status:'active',submissionsOpen:true});assert.equal((await visitor('albums')).length,3);
+ assert.equal((await visitor('albums')).find(a=>a.eventId==='weekend-lab').createdAt,album.createdAt);
+ await admin('event-status/weekend-lab',{status:'active',submissionsOpen:true});assert.equal((await visitor('albums')).length,initial.length);
  const photo={eventId:'weekend-lab',title:'本场合照',imageUrl:'https://example.test/photo.jpg',category:'activity',credit:'示例摄影'};
  await player('photos',photo,403);const added=await admin('photos',photo);assert.equal(added.eventId,'weekend-lab');
  await admin('photos',photo,409);await admin('photos',{...photo,imageUrl:'javascript:alert(1)'},400);
@@ -216,7 +225,7 @@ test('活动开始自动建专题、历史回填幂等、改名结束保留照�
  await admin('event-status/weekend-lab',{status:'ended'});albums=await visitor('albums');assert.equal(albums.find(a=>a.eventId==='weekend-lab').photos[0].id,added.id);
  const persisted=JSON.parse(readFileSync(dataFile,'utf8'));persisted.events.find(e=>e.id==='weekend-lab').name='新的活动名称';writeFileSync(dataFile,JSON.stringify(persisted));
  const restart=fixtureServer(createCommunityApi({dataFile,demo:true}));await new Promise(r=>restart.listen(0,'127.0.0.1',r));
- try { const restored=await fetch(`http://127.0.0.1:${restart.address().port}/api/community/albums`).then(r=>r.json());assert.equal(restored.length,3);const same=restored.find(a=>a.id===album.id);assert.equal(same.name,'新的活动名称');assert.equal(same.createdAt,album.createdAt);assert.equal(same.photos[0].id,added.id); } finally {await new Promise(r=>restart.close(r));}
+ try { const restored=await fetch(`http://127.0.0.1:${restart.address().port}/api/community/albums`).then(r=>r.json());assert.equal(restored.length,initial.length);const same=restored.find(a=>a.id===album.id);assert.equal(same.name,'新的活动名称');assert.equal(same.createdAt,album.createdAt);assert.equal(same.photos[0].id,added.id); } finally {await new Promise(r=>restart.close(r));}
 });
 
 test('活动作品与广场自动共享审核状态和唯一项目 ID',async t=>{
@@ -285,14 +294,16 @@ test('报名时保存投稿开关，活动开始才兑现，并在结束时停�
   const before = (await api.send('events/' + id)).data;
   assert.equal(before.status, 'open');
   assert.equal(before.registrationOpen, false);
-  assert.equal(before.hasAlbum, false);
+  assert.equal(before.hasAlbum, true);
+  const archive = (await api.send('albums')).data.find(album => album.eventId === id);
+  assert.equal(archive.id, id);
   assert.equal((await submit(id)).status, 409);
 
   t.mock.timers.setTime(Date.parse(startsAt));
   const current = (await api.send('events/' + id)).data;
   assert.equal(current.status, 'active');
   assert.equal(current.hasAlbum, true);
-  assert.equal((await api.send('albums')).data.find(album => album.eventId === id).createdAt, startsAt);
+  assert.equal((await api.send('albums')).data.find(album => album.eventId === id).createdAt, archive.createdAt);
   assert.equal((await submit(id)).data.status, 'pending');
   assert.equal((await submit(unchecked)).status, 409);
 
@@ -566,6 +577,12 @@ test('活动与作品各有三个官网置顶位，支持改位、清除和下�
 
   const projects = ['study-map', 'tiny-garden', 'campus-agent'];
   assert.deepEqual((await api.staff(projectPins, { slots: projects, expected: empty })).data.slots, projects);
+  const listingEvents = (await api.send('events?view=listing')).data;
+  assert.ok(listingEvents.some(event => event.description));
+  assert.ok(listingEvents.every(event => !Object.hasOwn(event, 'formFields')));
+  const projectCards = (await api.send('projects?view=listing')).data;
+  assert.deepEqual(featuredInSlots(projectCards, 3).map(row => row.id), projects);
+  assert.ok(projectCards.every(row => !Object.hasOwn(row, 'description') && typeof row.recruitment === 'boolean'));
   const publicProjects = (await api.send('projects')).data;
   assert.deepEqual(featuredInSlots(publicProjects, 3).map(row => row.id), projects);
   assert.equal((await api.staff('staff/projects')).data.find(row => row.id === 'tiny-garden').homePinPosition, 2);
@@ -636,18 +653,25 @@ test('同一网络上查看已持有的回执，不会耗尽其他玩家提交�
 });
 
 
-test('运营人员管理已开始的专题照片，公开更新归档和图片引用', async t => {
+test('活动发布后即可上传专题照片，公开更新归档和图片引用', async t => {
   const api = await businessFixture(t);
-  const body = { eventId:'ai-build-sprint', title:'活动合照', credit:'示例', category:'activity', imageUrl:'/cms-api/media/file/workshop-photo.webp' };
+  const body = { eventId:'ai-build-sprint', title:'活动合照', description:'分享会结束后的合影', credit:'示例', category:'activity', imageUrl:'/cms-api/media/file/workshop-photo.webp' };
   assert.equal((await api.send('staff/photos')).status,401);
-  assert.equal((await api.staff('staff/photos',{...body,eventId:'weekend-lab'})).status,409);
+  assert.equal((await api.staff('staff/photos',{...body,eventId:'weekend-lab'})).status,200);
   const photo=(await api.staff('staff/photos',body)).data;
   assert.ok(photo.id); assert.equal(photo.image,body.imageUrl);
+  assert.equal(photo.description, body.description);
+  assert.equal((await api.staff('staff/photos/'+photo.id,{description:'字'.repeat(1001)})).status,400);
   assert.equal((await api.staff('staff/photos',body)).status,409);
-  assert.equal((await api.staff('staff/photos/'+photo.id,{eventId:'autumn-hack'})).status,400);
+  assert.equal((await api.staff('staff/photos/'+photo.id,{eventId:'weekend-lab'})).status,409);
+  assert.equal((await api.staff('staff/photos/'+photo.id,{eventId:'autumn-hack'})).data.eventId,'autumn-hack');
+  assert.deepEqual((await api.staff('staff/photos?event=ai-build-sprint')).data,[]);
+  assert.equal((await api.staff('staff/photos/'+photo.id,{eventId:body.eventId})).data.eventId,body.eventId);
   assert.equal((await api.staff('staff/photos/'+photo.id,{imageUrl:'/cms-api/media/file/%2e%2e/private'})).status,400);
   const updated=(await api.staff('staff/photos/'+photo.id,{credit:'新署名',category:'competition'})).data;
   assert.equal(updated.credit,'新署名');
+  assert.equal(updated.description,body.description);
+  assert.equal((await api.send('albums')).data.find(a=>a.eventId===body.eventId).photos[0].description,body.description);
   assert.equal((await api.send('albums')).data.find(a=>a.eventId===body.eventId).photos[0].category,'competition');
   assert.equal((await api.staff('staff/photos/'+photo.id,{category:'team-building'})).status,200);
   assert.equal((await api.send('albums')).data.find(a=>a.eventId===body.eventId).photos[0].category,'team-building');
@@ -659,13 +683,48 @@ test('运营人员管理已开始的专题照片，公开更新归档和图片�
   assert.deepEqual((await api.staff('staff/photos?event=ai-build-sprint')).data,[]);
 });
 
+test('移动团建历史照片、新增独立历史专题照片并重读公开相册', async t => {
+  const publicRoot = mkdtempSync(join(tmpdir(), '01player-empty-assets-'));
+  t.after(() => rmSync(publicRoot, { recursive: true, force: true }));
+  const api = await businessFixture(t, { publicRoot });
+  const original = historicalArchivePhotos.find(photo => photo.eventId === 'history:first-team-dinner');
+  const duplicate = { category: 'team-building', title: '已有历史合照', imageUrl: original.image };
+  for (const eventId of [original.eventId, 'archive-first-team-dinner']) {
+    assert.equal((await api.staff('staff/photos', { ...duplicate, eventId })).status, 409);
+  }
+  const archiveId = 'history:other:competition';
+  const changes = { eventId: archiveId, category: 'competition', title: '换到历史赛场', description: '团建旧相片的介绍' };
+  const added = (await api.staff('staff/photos', { ...changes, title: '独立历史专题新图', imageUrl: '/cms-api/media/file/standalone.webp' })).data;
+  assert.ok(added.id);
+  const path = 'staff/photos/' + original.id;
+  assert.equal((await api.staff(path, { title: '仅改团建图标题' })).status, 200);
+  assert.equal((await api.staff(path, { imageUrl: '/images/unknown-team-photo.jpg' })).status, 400);
+  assert.equal((await api.staff(path, changes)).data.eventId,archiveId);
+  assert.equal((await api.staff('staff/photos', { ...duplicate, eventId: archiveId })).status, 409);
+  await api.restart();
+  async function wall() {
+    const { albums, historicalPhotos } = (await api.send('albums?historical=1')).data;
+    return combineArchiveAlbums(albums, undefined, historicalPhotos);
+  }
+  const albums = await wall();
+  const destination = albums.find(album => album.eventId === archiveId);
+  assert.equal(destination.photos.find(photo => photo.id === added.id).title, '独立历史专题新图');
+  assert.equal(destination.photos.find(photo => photo.title === changes.title).description, changes.description);
+  assert.equal(albums.flatMap(album => album.photos).filter(photo => photo.title === changes.title).length, 1);
+  const movedAgain = await api.staff(path, { eventId: 'ai-build-sprint' });
+  assert.equal(movedAgain.data.eventId, 'ai-build-sprint');
+  assert.equal((await wall()).find(album => album.eventId === 'ai-build-sprint').photos.filter(photo => photo.title === changes.title).length, 1);
+  assert.equal((await api.staff('staff/events/ai-build-sprint/archive',{})).status, 200);
+  assert.ok(!(await wall()).some(album => album.photos.some(photo => 'history-photo-' + photo.id === original.id)));
+});
+
 test('运营人员可以修改既有历史照片，保留原图并同步到公开时光机', async t => {
   const api = await businessFixture(t);
   const original = historicalArchivePhotos.find(photo => photo.fullImage !== photo.image);
   const path = 'staff/photos/' + original.id;
-  const changes = { title: '新的现场照片说明', credit: '新的署名' };
+  const changes = { title: '新的现场照片标题', description: '新的现场照片简介', credit: '新的署名' };
   assert.equal((await api.send(path, changes, { 'x-community-request': '1' })).status, 401);
-  assert.equal((await api.staff(path, { eventId: 'ai-build-sprint', ...changes })).status, 400);
+  assert.equal((await api.staff(path, { eventId: 'missing-event', ...changes })).status, 404);
   assert.equal((await api.staff('staff/photos/history-photo-missing', changes)).status, 404);
   assert.equal((await api.staff(path, changes)).status, 200);
   await api.restart();
@@ -674,6 +733,7 @@ test('运营人员可以修改既有历史照片，保留原图并同步到公�
   assert.deepEqual(albums, (await api.send('albums')).data);
   const stored = (await api.staff('staff/photos?event=' + original.eventId)).data;
   assert.equal(stored[0].title, changes.title);
+  assert.equal(stored[0].description, changes.description);
   const replacement = '/cms-api/media/file/history-replacement.webp';
   assert.equal((await api.staff(path, { imageUrl: replacement })).data.fullImage, replacement);
   assert.equal((await api.send('albums?historical=1')).data.historicalPhotos[0].image, replacement);
@@ -1398,6 +1458,56 @@ test('活动详情链接跟随草稿发布，可独立编辑和清空', async t 
   await admin(path + '/publish', { draftRevision: cleared.draftRevision });
   assert.equal((await visitor(publicPath)).detailUrl, '');
   assert.equal((await visitor(publicPath)).registrationDestination, 'website');
+});
+
+test('活动系列从历史、草稿中收录，同名复用且更换或重启后仍然可选', async t => {
+  const api = await businessFixture(t);
+  const list = async () => (await api.staff('staff/events?view=editor')).data.series;
+  assert.equal((await list()).filter(name => name === 'AI 锐评会').length, 1);
+  const create = (id, series) => api.staff('staff/events', { ...staffEvent, id, series });
+  const first = await create('series-first', ' ＡＩ   读书会 ');
+  assert.equal(first.data.series, 'AI 读书会');
+  assert.ok((await list()).includes('AI 读书会'));
+  const second = await create('series-second', 'ai 读书会');
+  assert.equal(second.data.series, first.data.series);
+  assert.equal((await api.staff('staff/events/series-first/publish', {})).status, 200);
+  assert.equal((await api.staff('staff/events/series-first', { series: '草稿新系列' })).status, 200);
+  assert.equal((await api.send('events/series-first')).data.series, 'AI 读书会');
+  assert.ok((await list()).includes('草稿新系列'));
+  assert.equal((await api.staff('staff/events/series-first', { series: '' })).status, 200);
+  await api.restart();
+  const names = await list();
+  assert.deepEqual(names.filter(name => name.toLowerCase() === 'ai 读书会'), ['AI 读书会']);
+  assert.ok(names.includes('草稿新系列'));
+  assert.ok(!names.includes(''));
+});
+
+test('报道与系列随活动发布，同一场次始终使用同一时光机专题', async t => {
+  const api = await businessFixture(t);
+  const eventId = 'review-series-archive';
+  const path = 'staff/events/' + eventId;
+  const reportUrl = 'https://mp.weixin.qq.com/s/example';
+  const draft = await api.staff('staff/events', {
+    ...staffEvent, id: eventId, category: 'salon', status: 'open', series: 'AI 锐评会', reportUrl,
+  });
+  assert.equal(draft.status, 200);
+  assert.equal((await api.send('albums')).data.some(album => album.eventId === eventId), false);
+  assert.equal((await api.staff(path + '/publish', { draftRevision: draft.data.draftRevision })).status, 200);
+  const album = (await api.send('albums')).data.find(item => item.eventId === eventId);
+  assert.equal(album.id, eventId);
+  assert.equal(album.reportUrl, reportUrl);
+  assert.equal(album.series, 'AI 锐评会');
+  assert.equal((await api.send('events/' + eventId)).data.reportUrl, reportUrl);
+  assert.equal((await api.staff(path, { reportUrl: 'javascript:void(0)' })).status, 400);
+  const edit = await api.staff(path, { reportUrl: '', series: '' });
+  assert.equal((await api.send('albums')).data.find(item => item.eventId === eventId).reportUrl, reportUrl);
+  assert.equal((await api.staff(path + '/publish', { draftRevision: edit.data.draftRevision })).status, 200);
+  await api.restart();
+  const albums = (await api.send('albums')).data.filter(item => item.eventId === eventId);
+  assert.equal(albums.length, 1);
+  assert.equal(albums[0].createdAt, album.createdAt);
+  assert.equal(albums[0].reportUrl, '');
+  assert.equal(albums[0].series, '');
 });
 
 test('报名中及进行中均可组队招募，结束和下架后禁止新增招募',async t=>{

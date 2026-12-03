@@ -7,8 +7,6 @@ export const socialChannels = siteRows('socialChannels', [
   { id: 'channels', title: '视频号', href: '' },
 ]);
 
-export const telegramChannel = { id: 'telegram', title: 'Telegram', href: 'https://t.me/AI01YangAI' };
-
 export const extraFooterLinks = siteRows('extraFooterLinks', [
   {
     "id": "telegram",

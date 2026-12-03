@@ -1,8 +1,10 @@
 'use client';
+import DeskSelect from './DeskSelect';
 import { useDeskLanguage } from './DeskLanguage';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FiChevronRight, FiFileText, FiFolder, FiPlus } from 'react-icons/fi';
-import { Action, DeskTitle } from './OfficialUI';
+import { Action, DeskRefresh, DeskTitle } from './OfficialUI';
+import { readDeskJson } from './desk';
 import './guide-editor.scss';
 
 const makeId = prefix => prefix + crypto.randomUUID();
@@ -40,9 +42,7 @@ export default function GuideEditor() {
     if (dirty && !window.confirm(t('重新加载会放弃当前未保存的更改，是否继续？'))) return;
     pending.current = true; setBusy(true); setError('');
     try {
-      const response = await fetch('/cms-api/guide', { cache: 'no-store' });
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error || '读取攻略失败。');
+      const data = await readDeskJson('/cms-api/guide', { cache: 'no-store' });
       setSaved(data); setRows(data.rows);
       setSelected(current => data.rows.some(group => group.id === current || group.chapters.some(article => article.id === current))
         ? current : data.rows[0]?.chapters[0]?.id ?? data.rows[0]?.id ?? null);
@@ -57,10 +57,8 @@ export default function GuideEditor() {
     if (tab) tab.opener = null;
     pending.current = true; setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch('/cms-api/guide', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-01-desk': '1' },
+      const data = await readDeskJson('/cms-api/guide', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-01-desk': '1' },
         body: JSON.stringify({ rows, revision: saved.revision, status }) });
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error || '保存失败，请重试。');
       setSaved(data); setRows(data.rows);
       setMessage(status === 'published' ? '攻略已发布，官网内容已更新。' : '草稿已保存。');
       if (tab) tab.location = '/earth?editPreview=earthGuide' + (selected ? '#' + selected : '');
@@ -83,14 +81,7 @@ export default function GuideEditor() {
     changeGroup({ chapters: [...group.chapters, next] }); setSelected(next.id);
   }
   return <main className="community-page op-shell guide-editor">
-    <DeskTitle title="地球生存攻略">
-      <div className="op-line guide-editor-actions">
-        <Action disabled={busy || !saved} onClick={() => save('draft')}>{t('保存草稿')}</Action>
-        <Action disabled={busy} onClick={load}>{t('重新加载')}</Action>
-        <Action disabled={busy || !saved} onClick={() => save('draft', true)}>{t('预览草稿')}</Action>
-        <Action className="guide-publish" disabled={busy || !saved} onClick={() => save('published')}>{t('发布攻略')}</Action>
-      </div>
-    </DeskTitle>
+    <DeskTitle title="地球生存攻略" />
     {error ? <p className="guide-editor-feedback" role="alert">{t(error)}</p>
       : (busy || dirty || message) && <p className="guide-editor-feedback" role="status">
         {t(busy ? '处理中…' : dirty ? '有未保存的更改' : message)}
@@ -146,7 +137,7 @@ export default function GuideEditor() {
               <label className="op-field community-field">{t("作者")}<input value={article.author} onChange={e => changeArticle({ author: e.target.value })} /></label>
               <label className="op-field community-field">{t("作者大学")}<input value={article.university} onChange={e => changeArticle({ university: e.target.value })} /></label>
               <label className="op-field community-field">{t("上传日期")}<input type="date" value={article.uploadedAt} onChange={e => changeArticle({ uploadedAt: e.target.value })} /></label>
-              <label className="op-field community-field">{t("所属目录")}<select value={group.id} onChange={e => setRows(rows.map(item => item.id === group.id ? { ...item, chapters: item.chapters.filter(entry => entry.id !== article.id) } : item.id === e.target.value ? { ...item, chapters: [...item.chapters, article] } : item))}>{rows.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+              <label className="op-field community-field">{t("所属目录")}<DeskSelect aria-label={t('所属目录')} value={group.id} onChange={e => setRows(rows.map(item => item.id === group.id ? { ...item, chapters: item.chapters.filter(entry => entry.id !== article.id) } : item.id === e.target.value ? { ...item, chapters: [...item.chapters, article] } : item))}>{rows.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</DeskSelect></label>
               </div>
             </details>
             <label className="op-field community-field">{t("Markdown 正文")}<textarea spellCheck={false} rows={22} value={article.body} onChange={e => changeArticle({ body: e.target.value })} placeholder={'## 二级标题\n\n在这里编写文章…'} /></label>
@@ -159,5 +150,11 @@ export default function GuideEditor() {
         </>}
       </div>
     </fieldset>}
+    <div className="op-line guide-editor-actions">
+      <DeskRefresh label="重新加载" disabled={busy} onClick={load} />
+      <Action disabled={busy || !saved} onClick={() => save('draft')}>{t('保存草稿')}</Action>
+      <Action disabled={busy || !saved} onClick={() => save('draft', true)}>{t('预览草稿')}</Action>
+      <Action className="guide-publish" disabled={busy || !saved} onClick={() => save('published')}>{t('发布攻略')}</Action>
+    </div>
   </main>;
 }

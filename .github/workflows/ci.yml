@@ -42,6 +42,7 @@ jobs:
           npm run test:release:browser
           npm run test:registration:browser
           npm run test:accounts:browser
+          npm run test:resilience:browser
           node scripts/check-project-images.mjs
 
   operations:

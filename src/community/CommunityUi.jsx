@@ -118,7 +118,6 @@ export function DetailSections({ label, sections, children }) {
 }
 
 export function Empty({ children }) { return <div className="community-empty">{children}</div>; }
-export function Heading({ eyebrow, title, description, children }) { return <header className="community-heading"><div>{eyebrow && <p className="community-eyebrow">{eyebrow}</p>}<h1>{title}</h1>{description && <p className="community-lead">{description}</p>}</div>{children}</header>; }
 export function Field({ label, name, multiline, ...props }) { return <label className="community-field"><span>{label}{props.required ? ' *' : ''}</span>{multiline ? <textarea name={name} rows={5} maxLength={12000} {...props} /> : <input name={name} maxLength={2000} {...props} />}</label>; }
 export function Form({ children, onSubmit, submit = '提交', draftKey, secondaryAction, actionNote }) {
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -138,7 +137,10 @@ export function Form({ children, onSubmit, submit = '提交', draftKey, secondar
   }, [draftKey]);
   return <form ref={form} className="community-form" onChange={() => { if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(new FormData(form.current)))); } catch { /* Submission still works. */ } }} onSubmit={async e => {
     e.preventDefault(); if (busy) return; setError(''); setBusy(true);
-    try { await onSubmit(Object.fromEntries(new FormData(e.currentTarget))); if (draftKey) sessionStorage.removeItem(draftKey); } catch (err) { setError(err.message); } finally { setBusy(false); }
+    try {
+      await onSubmit(Object.fromEntries(new FormData(e.currentTarget)));
+      if (draftKey) try { sessionStorage.removeItem(draftKey); } catch { /* The submission already succeeded; draft storage is optional. */ }
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
   }}>
     {secondaryAction && <div className="community-page-return">{secondaryAction}</div>}
     {children}
@@ -188,10 +190,10 @@ export function HomePinBadge({ position }) {
   </span>;
 }
 
-function ProjectCard({ project, events, listContext, isReactionPending, onReaction, showHomePins }) {
+function ProjectCard({ project, events, listContext, reactionsLoading, isReactionPending, onReaction, showHomePins }) {
   const likes = project.likes || 0;
   const saves = project.saves || 0;
-  const actions = onReaction && <div className="community-card-actions">
+  const actions = onReaction && <div className="community-card-actions" style={reactionsLoading ? { visibility: 'hidden' } : undefined}>
     <button type="button" className="community-card-reaction" data-reaction="like" aria-busy={isReactionPending?.(project.id, 'like') || undefined} aria-disabled={isReactionPending?.(project.id, 'like') || undefined} aria-pressed={Boolean(project.liked)}
       aria-label={project.liked ? '取消点赞' : '点赞'} title={project.liked ? '取消点赞' : '点赞'}
       onClick={() => onReaction(project, 'like')}>
@@ -221,9 +223,9 @@ function ProjectCard({ project, events, listContext, isReactionPending, onReacti
     </div>
   </ListingCard>;
 }
-export function ProjectGrid({ projects, events, listContext, isReactionPending, onReaction, showHomePins = false, empty = "这里还没有公开作品。" }) {
+export function ProjectGrid({ projects, events, listContext, reactionsLoading, isReactionPending, onReaction, showHomePins = false, empty = "这里还没有公开作品。" }) {
   return projects.length ? <div className="community-grid">
     {projects.map(project => <ProjectCard key={project.id} project={project} events={events}
-      listContext={listContext} isReactionPending={isReactionPending} onReaction={onReaction} showHomePins={showHomePins} />)}
+      listContext={listContext} reactionsLoading={reactionsLoading} isReactionPending={isReactionPending} onReaction={onReaction} showHomePins={showHomePins} />)}
   </div> : <Empty>{empty}</Empty>;
 }

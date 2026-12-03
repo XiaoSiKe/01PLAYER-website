@@ -1,4 +1,5 @@
 'use client';
+import DeskSelect from './DeskSelect';
 
 import { useEffect, useRef, useState } from 'react';
 import { Field } from '../../../src/community/CommunityUi';
@@ -17,10 +18,10 @@ function RegistrationQuestion({ field, value, t }) {
   </fieldset>;
   if (field.type === 'select') return <label className="community-field">
     <span>{field.label}</span>
-    <select name={name} defaultValue={value || ''} required={field.required}>
+    <DeskSelect aria-label={field.label} name={name} defaultValue={value || ''} required={field.required}>
       <option value="">{t('请选择')}</option>
       {field.options.map(option => <option key={option}>{option}</option>)}
-    </select>
+    </DeskSelect>
   </label>;
   return <Field name={name} label={field.label} defaultValue={value} required={field.required}
     multiline={field.type === 'textarea'} maxLength={field.type === 'textarea' ? 3000 : 300} />;

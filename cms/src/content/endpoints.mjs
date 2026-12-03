@@ -1,7 +1,7 @@
 import { guideEndpoints, researchEndpoints } from './section-editor.mjs';
 import { business, allowedRoute, isUserActivityRoute, ownerAction } from '../bridge.mjs';
 import { manifest, mergeSection } from './model.mjs';
-import { readPlayerDirectory, staffPlayerProfile } from './player-directory.mjs';
+import { deletePlayerAccounts, readPlayerDirectory, staffPlayerProfile } from './player-directory.mjs';
 import { readSiteTraffic } from '../ops/site-traffic.mjs';
 import { generateExpiredPayloadCookie } from 'payload';
 import { communityStaffUser, isOperationsUser, operationsActorId, verifyCommunitySession } from '../community-session.mjs';
@@ -81,6 +81,16 @@ export const endpoints = [
       } catch {
         return json({ error: '暂时无法读取玩家名单，请重试。' }, 503);
       }
+    },
+  },
+  {
+    path: '/player-directory/bulk-delete',
+    method: 'post',
+    handler: async (req) => {
+      if (!staff(req) || req.user.role !== 'owner') return json({ error: '仅头号玩家可以删除账号。' }, 403);
+      if (req.headers.get('x-01-desk') !== '1') return json({ error: '请求来源无效' }, 403);
+      const { status, data } = await deletePlayerAccounts(req);
+      return json(data, status);
     },
   },
   {

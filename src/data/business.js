@@ -1,8 +1,7 @@
 import { sharedPortrait } from './member-portraits.js';
-import { siteRows } from '../editorial/content.js';
-import { ezcutBusinessMembers, exdrinkBusinessMembers, smartbotBusinessMembers, timetableBusinessMembers, physicsosBusinessMembers, architectureBusinessMembers } from './business-members.js';
+import { ezcutBusinessMembers, exdrinkBusinessMembers, smartbotBusinessMembers, timetableBusinessMembers, physicsosBusinessMembers, huoyeBusinessMembers, architectureBusinessMembers } from './business-members.js';
 
-export const businesses = siteRows('businesses', [
+export const businesses = [
   {
     id: 'ezcut',
     cutout: true,
@@ -62,6 +61,18 @@ export const businesses = siteRows('businesses', [
     membersExample: false,
   },
   {
+    id: 'huoye',
+    cutout: true,
+    src: '/images/business-huoye.png',
+    alt: '零一活页双扣 Logo',
+    title: '零一活页',
+    imageScale: 0.76,
+    subtitle: '每一页，都有改写的余地。',
+    href: 'https://print.01aiedu.com/',
+    members: huoyeBusinessMembers,
+    membersExample: false,
+  },
+  {
     id: 'architecture-atlas',
     cutout: true,
     src: '/images/business-architecture-atlas.png',
@@ -73,7 +84,7 @@ export const businesses = siteRows('businesses', [
     members: architectureBusinessMembers,
     membersExample: false,
   },
-]).map(business => ({
+].map(business => ({
   ...business,
   members: (business.members || []).map(member => ({
     ...member,
