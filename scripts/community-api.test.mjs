@@ -472,6 +472,25 @@ test('后台活动草稿、发布快照、归档、旧日期、问卷校验与�
   assert.ok(!(await api.send('events')).data.some(e => e.id === 'public-workshop'));
   assert.equal((await api.staff('staff/events/public-workshop')).data.publicationStatus, 'archived');
 });
+test('玩家计划发布展示区域，替换海报后清除旧构图与预览', async t => {
+  const api = await businessFixture(t);
+  const coverPosition = { x: 8, y: 92, zoom: 1.5 };
+  const coverPreview = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
+  const path = 'staff/events/' + staffEvent.id;
+  assert.equal((await api.staff('staff/events', { ...staffEvent, coverPosition: { ...coverPosition, x: -1 } })).status, 400);
+  assert.equal((await api.staff('staff/events', { ...staffEvent, coverPosition, coverPreview })).status, 200);
+  await api.staff(path + '/publish', {});
+  const poster = (await api.send('events?view=listing')).data.find(row => row.id === staffEvent.id);
+  assert.deepEqual(poster.coverPosition, coverPosition);
+  assert.equal(poster.coverPreview, coverPreview);
+  await api.staff(path, { coverUrl: '/images/activity-photos/activity-05.jpg' });
+  assert.equal((await api.staff(path)).data.coverPosition, null);
+  assert.equal((await api.send('events/' + staffEvent.id)).data.coverPreview, coverPreview);
+  await api.staff(path + '/publish', {});
+  const replaced = (await api.send('events/' + staffEvent.id)).data;
+  assert.equal(replaced.coverPosition, null);
+  assert.equal(replaced.coverPreview, '');
+});
 test('赛事投稿仅接受已公布且开放投稿的场次，包括社区管理员投稿', async t => {
   const api = await businessFixture(t);
   const event = { ...staffEvent, type: '比赛', status: 'active', submissionsOpen: true };

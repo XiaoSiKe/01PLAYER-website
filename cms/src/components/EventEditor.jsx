@@ -1,4 +1,6 @@
 'use client';
+import { posterFrameStyle } from '../../../src/community/players/poster-frame.js';
+import PosterFraming, { posterPreviewUrl } from './PosterFraming';
 import DeskSelect from './DeskSelect';
 import { useDeskLanguage } from './DeskLanguage';
 import { Action } from './OfficialUI';
@@ -83,10 +85,29 @@ function Question({ item, number, update, remove }) {
   );
 }
 
+async function preparePoster(file) {
+  try {
+    const worker = new Worker(new URL('./poster.worker.js', import.meta.url));
+    try {
+      return await new Promise((resolve, reject) => {
+        worker.onmessage = event => resolve(event.data);
+        worker.onerror = reject;
+        worker.onmessageerror = reject;
+        worker.postMessage(file);
+      });
+    } finally {
+      worker.terminate();
+    }
+  } catch {
+    return { file, preview: '' };
+  }
+}
+
 export default function EventEditor({ item, seriesNames, guard, onSaved }) {
   const { t } = useDeskLanguage();
   const [v, setV] = useState(() => ({ ...blank, ...item }));
   const [baseline, setBaseline] = useState(v);
+  const [uploadPreview, setUploadPreview] = useState('');
   const [preview, setPreview] = useState(false);
   const [creatingSeries, setCreatingSeries] = useState(false);
   const [action, setAction] = useState(''),
@@ -127,7 +148,11 @@ export default function EventEditor({ item, seriesNames, guard, onSaved }) {
   }, [dirty, guard, t]);
   function change(k, value) {
     setNotice(null);
-    setV((old) => ({ ...old, [k]: value, ...(k === 'category' && { type: eventCategories[value] }) }));
+    setV(old => ({
+      ...old, [k]: value,
+      ...(k === 'coverUrl' && { coverPosition: null, coverPreview: '' }),
+      ...(k === 'category' && { type: eventCategories[value] }),
+    }));
   }
   async function uploadImage(event, field) {
     const file = event.target.files?.[0];
@@ -139,12 +164,15 @@ export default function EventEditor({ item, seriesNames, guard, onSaved }) {
     setNotice(null);
     try {
       const label = groupQr ? '票根进群二维码' : '活动海报';
-      const doc = await uploadDeskImage(file, [v.name.trim(), label].filter(Boolean).join(' · '));
-      change(field, groupQr ? doc.url : doc.sizes?.wide?.url || doc.url);
+      const prepared = groupQr ? { file } : await preparePoster(file);
+      if (!groupQr) setUploadPreview(prepared.preview);
+      const doc = await uploadDeskImage(prepared.file, [v.name.trim(), label].filter(Boolean).join(' · '));
+      setV(old => ({ ...old, [field]: doc.url, ...(!groupQr && { coverPosition: null, coverPreview: prepared.preview }) }));
       setNotice({ text: groupQr ? '二维码已上传。' : '海报已上传。' });
     } catch (error) {
       setNotice({ error: true, text: error.message });
     } finally {
+      setUploadPreview('');
       pending.current = false;
       setAction('');
     }
@@ -261,7 +289,7 @@ export default function EventEditor({ item, seriesNames, guard, onSaved }) {
       </div>
       {preview ? (
         <article className="event-preview">
-          {v.coverUrl && <img src={v.coverUrl} alt={t("活动海报")} />}
+          {v.coverUrl && <div className="op-poster-frame"><img src={posterPreviewUrl(v.coverUrl, 640)} style={posterFrameStyle(v.coverPosition)} alt={t("活动海报")} /></div>}
           <small>
             {t(eventCategories[v.category])} · {t(statuses[v.status])}
           </small>
@@ -293,7 +321,7 @@ export default function EventEditor({ item, seriesNames, guard, onSaved }) {
           <p>{v.registrationMode === 'review' ? t("提交后由运营审核") : t("提交后直接确认报名")}</p></>}
         </article>
       ) : (
-        <fieldset className="op-editor-fields" disabled={Boolean(action)} aria-label={t("活动设置")}>
+        <fieldset className="op-editor-fields" disabled={Boolean(action) && !action.startsWith('upload')} aria-label={t("活动设置")}>
           <section className="op-form-section" aria-labelledby="event-info">
             <h2 id="event-info">{t("活动信息")}</h2>
             <div className="op-form-grid op-event-info-fields">
@@ -321,13 +349,15 @@ export default function EventEditor({ item, seriesNames, guard, onSaved }) {
               <div className="op-cover-field">
                 <label className="community-field">
                   {t('活动海报')}
-                  <input value={v.coverUrl || ''} onChange={event => change('coverUrl', event.target.value)} />
+                  <input disabled={Boolean(action)} value={v.coverUrl || ''} onChange={event => change('coverUrl', event.target.value)} />
                 </label>
-                <Action onClick={() => coverInput.current?.click()}>{t('上传图片')}</Action>
-                {v.coverUrl && <img className="op-cover-thumb" src={v.coverUrl} alt={t("当前活动海报")} />}
+                <Action disabled={Boolean(action)} onClick={() => coverInput.current?.click()}>{t(action === 'upload' ? '处理中…' : '上传图片')}</Action>
+                {(uploadPreview || v.coverUrl) && <img className="op-cover-thumb" src={uploadPreview || posterPreviewUrl(v.coverUrl, 240)} alt={t("当前活动海报")} />}
                 <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                   hidden aria-label={t('上传活动海报')} onChange={event => uploadImage(event, 'coverUrl')} />
               </div>
+              {v.coverUrl && <div className="op-wide"><PosterFraming key={v.coverUrl} url={v.coverUrl} position={v.coverPosition}
+                onApply={value => change('coverPosition', value)} /></div>}
               <label className="op-wide community-field">
                 {t('活动介绍')}
                 <textarea rows={3} maxLength={12000} value={v.description}
@@ -400,8 +430,8 @@ export default function EventEditor({ item, seriesNames, guard, onSaved }) {
                   <span>{t('票根进群二维码（选填）')}</span>
                   {v.ticketGroupQrUrl && <img src={v.ticketGroupQrUrl} alt={t('票根进群二维码')} />}
                   <div className="op-ticket-group-qr-actions">
-                    <Action onClick={() => ticketGroupQrInput.current?.click()}>{t('上传二维码')}</Action>
-                    {v.ticketGroupQrUrl && <Action onClick={() => change('ticketGroupQrUrl', '')}>{t('移除二维码')}</Action>}
+                    <Action disabled={Boolean(action)} onClick={() => ticketGroupQrInput.current?.click()}>{t('上传二维码')}</Action>
+                    {v.ticketGroupQrUrl && <Action disabled={Boolean(action)} onClick={() => change('ticketGroupQrUrl', '')}>{t('移除二维码')}</Action>}
                   </div>
                   <input ref={ticketGroupQrInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                     hidden aria-label={t('上传二维码')} onChange={event => uploadImage(event, 'ticketGroupQrUrl')} />

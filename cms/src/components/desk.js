@@ -1,9 +1,9 @@
-export async function readDeskJson(url, options, signal) {
+export async function readDeskJson(url, options, signal, timeoutMs = 20000) {
   const request = new AbortController();
   const cancel = () => request.abort();
   if (signal?.aborted) cancel();
   else signal?.addEventListener('abort', cancel, { once: true });
-  const timeout = setTimeout(cancel, 20000);
+  const timeout = setTimeout(cancel, timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: request.signal })
       .catch(() => { throw Error('连接中断，请检查网络后重试。'); });
@@ -46,7 +46,7 @@ export async function uploadDeskImage(file, alt) {
   const body = new FormData();
   body.set('file', file);
   body.set('_payload', JSON.stringify({ alt }));
-  const { doc } = await readDeskJson('/cms-api/media', { method: 'POST', body });
+  const { doc } = await readDeskJson('/cms-api/media', { method: 'POST', body }, undefined, 120000);
   if (!doc?.url) throw Error('上传后未取得图片地址。');
   return doc;
 }

@@ -1001,6 +1001,23 @@ html[data-theme] .specular-button.op-action {
   max-width: 100%;
   object-fit: contain;
 }
+.op-poster-framing { display: grid; gap: 10px; max-width: 640px; }
+.op-poster-framing label, .op-poster-framing > div { display: flex; gap: 10px; align-items: center; }
+.op-poster-framing input { flex: 1; }
+.op-poster-frame {
+  overflow: hidden;
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 2.9;
+}
+.op-poster-frame img, .event-preview .op-poster-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
 .asset-picker {
   padding: 10px;
 }

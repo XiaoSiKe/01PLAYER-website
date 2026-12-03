@@ -2,6 +2,7 @@ import ProjectImageFields from './plaza/ProjectImageFields';
 import { useEffect, useRef, useState } from 'react';
 import { FiArrowUpRight, FiCheck } from 'react-icons/fi';
 import PublicPlayer from './account/PublicPlayer';
+import { imageSource } from '../components/imageSource';
 import SiteBackground from '../components/SiteBackground';
 import SiteNavigation, { SiteReturn } from '../components/SiteNavigation';
 import useMediaQuery from '../components/useMediaQuery';
@@ -22,10 +23,20 @@ import './gallery-detail.css';
 const reviewStatuses = { pending: '待审核', approved: '已公开', returned: '退回修改' };
 const registrationStatuses = { pending: '待审核', approved: '报名成功', rejected: '未通过' };
 
-async function loadEvent(id) {
+async function loadEvent(id, preparePoster = false) {
   if (!id) return null;
   try {
-    return await api('events/' + encodeURIComponent(id));
+    const event = await api('events/' + encodeURIComponent(id));
+    // Start the full-width hero while registration, projects and teams are still loading.
+    if (preparePoster && !document.hidden && event?.coverUrl?.startsWith('/cms-api/media/file/')) {
+      const width = document.documentElement.clientWidth;
+      const height = window.innerHeight <= 540 ? Math.min(178, Math.max(120, window.innerHeight * 0.31))
+        : Math.min(320, Math.max(220, width * 0.36));
+      const poster = new Image();
+      poster.fetchPriority = 'high';
+      poster.src = imageSource(event.coverUrl, width, height, window.devicePixelRatio, 'cover');
+    }
+    return event;
   } catch (error) {
     if (error.status === 404) return null;
     throw error;
@@ -272,7 +283,7 @@ export default function CommunityPage({ section, Listing, Detail }) {
     const singleEvent = section === 'players' && eventDetail;
     const [session, eventData, projects, recruitments] = await Promise.all([
       loadSession(knownSession, singleEvent ? eventId : null),
-      singleEvent ? loadEvent(eventId) : api('events'),
+      singleEvent ? loadEvent(eventId, activityDetail) : api('events'),
       eventDetail ? api(projectList) : [],
       eventDetail ? api('recruitments?event=' + encodeURIComponent(eventId)) : [],
     ]);
