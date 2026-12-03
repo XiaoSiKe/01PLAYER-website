@@ -11,17 +11,16 @@ import ResponsiveImage from '../../components/ResponsiveImage';
 import { accountLink, pageLocation, linkWithSource, returnDestination } from '../account/navigation';
 import { localReceipts } from './registration-store';
 import SignupGuide from './SignupGuide';
-import { eventCategories, eventCategory, eventDisplayCategory, eventParticipationLabels } from '../../../server/event-categories.mjs';
+import { eventCategories, eventCategory, eventParticipationLabels } from '../../../server/event-categories.mjs';
 import { acceptsProjectSubmissions, acceptsRecruitment, usesExternalRegistration } from '../../../server/event-state.mjs';
 import { sampleEventPosters, acceptsSignup, eventDate, eventLocationLabel, eventStatuses, eventStatus, sortCalendarEvents } from './events';
 import { listFilters, matchesSearch, selectedOption, updateFilters } from '../filters';
 import { featuredInSlots } from '../featured';
 import { timeMachineHref } from '../../time-machine/archive-navigation';
 
-const planCategories = { ...eventCategories, 'team-building': '团建' };
 const allCategories = [
   { id: 'all', label: '全部' },
-  ...Object.entries(planCategories).map(([id, label]) => ({ id, label })),
+  ...Object.entries(eventCategories).map(([id, label]) => ({ id, label })),
 ];
 const statusOptions = [{ id: 'all', label: '全部状态' }, ...Object.entries(eventStatuses).map(([id, label]) => ({ id, label }))];
 
@@ -48,10 +47,10 @@ function EventFacts({ event }) {
 
 function EventLabels({ event, now, showHomePin = false }) {
   const status = eventStatus(event, now);
-  const category = eventDisplayCategory(event);
+  const category = eventCategory(event);
   return <div className="calendar-labels">
     <span data-event-status={status}>{eventStatuses[status]}</span>
-    <span>{planCategories[category]}</span>
+    <span>{eventCategories[category]}</span>
     {showHomePin && <HomePinBadge position={event.homePinPosition} />}
   </div>;
 }
@@ -71,7 +70,7 @@ function EventCard({ event, filters, now }) {
 function PlayersListing({ data }) {
   const mobile = useMediaQuery('(max-width: 760px)');
   const initial = new URLSearchParams(window.location.search);
-  const hasTeamEvents = data.events.some(event => eventDisplayCategory(event) === 'team-building');
+  const hasTeamEvents = data.events.some(event => eventCategory(event) === 'team-building');
   const categoryOptions = hasTeamEvents ? allCategories : allCategories.filter(item => item.id !== 'team-building');
   const [status, setStatus] = useState(selectedOption(statusOptions, initial.get('filter')));
   const [category, setCategory] = useState(selectedOption(categoryOptions, initial.get('category')));
@@ -85,8 +84,8 @@ function PlayersListing({ data }) {
   const featuredIds = new Set(featured.map(event => event.id));
   const findEvents = (query, includeFeatured = false) => events.filter(event => (includeFeatured || filtering || !featuredIds.has(event.id))
     && (status === 'all' || eventStatus(event, now) === status)
-    && (category === 'all' || eventDisplayCategory(event) === category)
-    && matchesSearch([event.name, event.subtitle, event.type, planCategories[eventDisplayCategory(event)],
+    && (category === 'all' || eventCategory(event) === category)
+    && matchesSearch([event.name, event.subtitle, event.type, eventCategories[eventCategory(event)],
       event.location, eventLocationLabel(event.location), event.description], query));
   const matches = findEvents(search);
   const resultHref = event => linkWithSource(link('players', { event: event.id, ...filters }), link('players', filters));

@@ -1,10 +1,11 @@
-export const eventCategories = { competition: '赛事', salon: '沙龙', activity: '合作' };
+export const eventCategories = { competition: '赛事', salon: '沙龙', activity: '合作', 'team-building': '团建' };
 
 export const eventParticipationLabels = Object.fromEntries(
   Object.entries(eventCategories).map(([id, label]) => [id, '参与' + label]),
 );
 
 export function eventCategory({ category, type }) {
+  if (category === 'team-building' || ((!category || category === 'activity') && type === '团建')) return 'team-building';
   // Older catalogs used 活动 for salons because they had only two categories.
   if (category !== 'competition' && /沙[龙龍]/.test(type)) return 'salon';
   if (Object.hasOwn(eventCategories, category)) return category;
@@ -14,9 +15,4 @@ export function eventCategory({ category, type }) {
 export function eventType(event) {
   return eventCategory(event) === 'activity' && /^(?:共创|共創)(?:活动|活動)?$/.test(event.type || '')
     ? eventCategories.activity : event.type;
-}
-
-// Archived team gatherings retain their own label within the public calendar.
-export function eventDisplayCategory(event) {
-  return event.type === '团建' || event.category === 'team-building' ? 'team-building' : eventCategory(event);
 }

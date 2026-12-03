@@ -331,7 +331,7 @@ try {
     ['测试活动 59', '测试活动 30', '另一个相册', '另一位运营的新标题', '测试活动 0']);
   await page.getByRole('button', { name: '设置置顶', exact: true }).click();
   const categories = page.getByRole('group', { name: '活动类型' });
-  assert.deepEqual(await categories.getByRole('button').allTextContents(), ['全部', '赛事', '沙龙', '合作']);
+  assert.deepEqual(await categories.getByRole('button').allTextContents(), ['全部', '赛事', '沙龙', '合作', '团建']);
   assert.equal(await categories.getByRole('button', { name: '全部' }).getAttribute('aria-pressed'), 'true');
   await categories.getByRole('button', { name: '沙龙' }).click();
   await page.getByText('共 1 场活动').waitFor();

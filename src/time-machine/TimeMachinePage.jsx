@@ -18,6 +18,8 @@ import './time-machine.css';
 
 const archiveCategories = { ...categories, ...archiveModules };
 
+const planArchiveTypes = Object.keys(eventCategories).filter(type => !Object.hasOwn(archiveModules, type));
+
 function ArchiveDirectory({ activeCategory, series, seriesByCategory, onSelect, animated = false }) {
   const label = text => animated ? <span className="sm-panel-itemLabel">{text}</span> : text;
   const seriesList = type => seriesByCategory[type]?.length > 0 && <ul className="tm-directory-series" aria-label={archiveCategories[type] + '系列'}>
@@ -31,7 +33,7 @@ function ArchiveDirectory({ activeCategory, series, seriesByCategory, onSelect, 
       <button type="button" aria-current={activeCategory === id && !series ? 'true' : undefined}
         onClick={() => onSelect(id)}>{label(name)}</button>
       {id === 'plan' && <ul className="tm-directory-types" aria-label="玩家计划分类">
-        {Object.keys(eventCategories).map(type => <li key={type}>
+        {planArchiveTypes.map(type => <li key={type}>
           <button type="button" aria-current={activeCategory === type && !series ? 'true' : undefined}
             onClick={() => onSelect(type)}>{label(archiveCategories[type])}</button>
           {seriesList(type)}
@@ -75,7 +77,7 @@ export default function TimeMachinePage() {
   const seriesByCategory = useMemo(() => Object.fromEntries(Object.keys(categories).map(type => [
     type, [...new Set(allAlbums.filter(album => archivePhotoCategory(album) === type && album.series).map(album => album.series))],
   ])), [allAlbums]);
-  const sessionAllLabel = !series && mobile && Object.hasOwn(eventCategories, activeCategory)
+  const sessionAllLabel = !series && mobile && planArchiveTypes.includes(activeCategory)
     ? '全部' + eventCategories[activeCategory] : '全部场次';
   const sessionOptions = useMemo(() => [{ id: '', label: sessionAllLabel }, ...categoryAlbums.map(album => ({
     id: album.eventId,
@@ -89,7 +91,7 @@ export default function TimeMachinePage() {
     archive.current.style.width = `${width}px`;
     archive.current.style.left = `${left}px`;
     const seriesCount = Object.values(seriesByCategory).reduce((total, names) => total + names.length, 0);
-    const rows = Object.keys(archiveModules).length + Object.keys(eventCategories).length + seriesCount;
+    const rows = Object.keys(archiveModules).length + planArchiveTypes.length + seriesCount;
     archive.current.style.top = `${Math.min(bounds.bottom + 6, Math.max(8, window.innerHeight - (rows * 46 + 28)))}px`;
   }
 

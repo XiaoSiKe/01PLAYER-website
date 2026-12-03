@@ -194,7 +194,7 @@ async function checkDeadline(shortcut, field, width, touch, phase = 'open') {
   });
   await page.goto(origin + '/players?event=weekend-lab' + (shortcut ? '&view=register' : ''));
   if (shortcut) await page.getByRole('button', { name: '提交报名', exact: true }).waitFor();
-  else await page.getByRole('link', { name: /^参与(赛事|沙龙|合作)$/ }).waitFor();
+  else await page.getByRole('link', { name: /^参与(赛事|沙龙|合作|团建)$/ }).waitFor();
   await page.clock.fastForward(62000);
   if (shortcut) {
     await page.getByText('本场活动已停止接受报名。', { exact: true }).waitFor();
@@ -202,8 +202,8 @@ async function checkDeadline(shortcut, field, width, touch, phase = 'open') {
   } else {
     if (phase === 'open') await page.locator('.event-entry [data-event-status="closed"]').waitFor();
     else await page.getByText('报名已截止',{exact:true}).waitFor();
-    assert.equal(await page.getByRole('link', { name: /^参与(赛事|沙龙|合作)$/ }).count(), 0);
-    assert.equal(await page.getByRole('button', {name:/^参与(赛事|沙龙|合作)$/}).count(),0);
+    assert.equal(await page.getByRole('link', { name: /^参与(赛事|沙龙|合作|团建)$/ }).count(), 0);
+    assert.equal(await page.getByRole('button', {name:/^参与(赛事|沙龙|合作|团建)$/}).count(),0);
   }
   await page.close();
   console.log('通过 官网报名截止状态', shortcut ? '报名表' : '活动详情', width);

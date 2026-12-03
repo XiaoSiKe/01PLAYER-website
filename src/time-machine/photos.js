@@ -1,7 +1,7 @@
 import { activityPhotos } from '../data/activity-photos.js';
 import { competitionItems } from '../data/competition.js';
 import { sharedBusinessPhotos } from './shared-business-photos.js';
-import { eventDisplayCategory } from '../../server/event-categories.mjs';
+import { eventCategory } from '../../server/event-categories.mjs';
 // Reuse verified local assets and captions; do not invent event dates.
 const archiveActivities = [...new Map([...activityPhotos, ...sharedBusinessPhotos].map(photo => [photo.id, photo])).values()];
 const siteActivityPhotos = archiveActivities.map(item => ({ ...item, category: 'activity', image: item.src, fullImage: item.fullImage || item.src, aspectRatio: item.width / item.height }));
@@ -54,7 +54,7 @@ export function matchingArchiveEvents(archive, events) {
     (archive.playerEventId && (event.eventId || event.id) === archive.playerEventId));
   if (identified.length) return identified;
   const names = [archive.name, archive.originalName].filter(Boolean).map(titleKey);
-  return events.filter(event => eventDisplayCategory(event) === archive.category
+  return events.filter(event => eventCategory(event) === archive.category
     && names.includes(titleKey(event.name)));
 }
 
