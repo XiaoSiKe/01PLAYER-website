@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { addHuoyeProject } from '../cms/src/content/huoye-project.mjs';
+import { updateBusinessOrder } from '../cms/src/content/business-order.mjs';
 import { businesses } from '../src/data/business.js';
 
 const row = businesses.find(business => business.id === 'huoye');
@@ -30,4 +32,35 @@ test('re-running the content upgrade retains an already edited Huoye entry', asy
   const existing = { id: 5, _status: 'published', rows: [{ ...row, subtitle: '运营更新的标语' }] };
   const payload = { find: async () => ({docs:[existing]}), update: async () => assert.fail('should not overwrite operator content') };
   await addHuoyeProject(payload, row);
+});
+
+test('the order update moves only QuickCut and Huoye and restores the saved draft', async () => {
+  const first = { id: 'ezcut', title: '快剪' };
+  const leaf = { id: 'huoye', title: '活页' };
+  const atlas = { id: 'architecture-atlas' };
+  const other = { id: 'other' };
+  const published = { id: 5, _status: 'published', rows: [leaf, other, first, atlas] };
+  const draft = { ...published, _status: 'draft', rows: [first, { ...leaf, title: '草稿' }] };
+  const writes = [];
+  const payload = {
+    find: async ({ draft: useDraft }) => ({ docs: [useDraft ? draft : published] }),
+    update: async value => writes.push(value),
+  };
+  await updateBusinessOrder(payload);
+  assert.deepEqual(writes.map(x => x.data), [
+    { _status: 'published', rows: [first, other, leaf, atlas] },
+    { _status: 'draft', rows: draft.rows },
+  ]);
+  assert.equal(writes[1].draft, true);
+});
+
+test('the published order and default catalog agree without extra writes on replay', async () => {
+  const ids = businesses.map(entry => entry.id);
+  assert.equal(ids[0], 'ezcut');
+  assert.equal(ids[ids.indexOf('architecture-atlas') - 1], 'huoye');
+  const catalog = JSON.parse(readFileSync(new URL('../cms/src/content/catalog.json', import.meta.url), 'utf8'));
+  assert.deepEqual(catalog.find(entry => entry.key === 'businesses').rows.map(entry => entry.id), ids);
+  const existing = { id: 5, _status: 'published', rows: businesses };
+  const payload = { find: async () => ({ docs: [existing] }), update: async () => assert.fail('already sorted') };
+  await updateBusinessOrder(payload);
 });

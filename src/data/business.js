@@ -4,18 +4,6 @@ import { ezcutBusinessMembers, exdrinkBusinessMembers, smartbotBusinessMembers, 
 
 export const businesses = siteRows('businesses', [
   {
-    id: 'huoye',
-    cutout: true,
-    src: '/images/business-huoye.png',
-    alt: '零一活页双扣 Logo',
-    title: '零一活页',
-    imageScale: 0.76,
-    subtitle: '每一页，都有改写的余地。',
-    href: 'https://print.01aiedu.com/',
-    members: huoyeBusinessMembers,
-    membersExample: false,
-  },
-  {
     id: 'ezcut',
     cutout: true,
     src: '/images/business-ezcut.png',
@@ -71,6 +59,18 @@ export const businesses = siteRows('businesses', [
     subtitle: '让物理看得见，让思考有过程！',
     href: 'https://physics.dongsiwei.com/',
     members: physicsosBusinessMembers,
+    membersExample: false,
+  },
+  {
+    id: 'huoye',
+    cutout: true,
+    src: '/images/business-huoye.png',
+    alt: '零一活页双扣 Logo',
+    title: '零一活页',
+    imageScale: 0.76,
+    subtitle: '每一页，都有改写的余地。',
+    href: 'https://print.01aiedu.com/',
+    members: huoyeBusinessMembers,
     membersExample: false,
   },
   {
