@@ -448,7 +448,36 @@ async function run() {
   await mkdir(join(temp,'server'), { recursive:true });
   for (const name of ['guide-content.mjs', 'account-avatar.mjs', 'community-input.mjs'])
     await cp(join(root, 'server', name), join(temp, 'server', name));
+  // Recreate the previous release's partner data and a separately saved draft.
+  const previousPartners = JSON.parse(await readFile(join(cms, 'src/content/catalog.json'), 'utf8'))
+    .find(section => section.key === 'partners').rows.filter(row => row.id !== 'yuanfang-zhigu')
+    .map((row, index) => index ? row : { ...row, name: '运营已维护的伙伴' });
+  const partnerDraft = previousPartners.slice(1).map((row, index) => index ? row : { ...row, name: '尚未发布的伙伴修改' });
+  const upgradeDb = new DatabaseSync(join(data, 'cms.sqlite'));
+  const existingPartner = upgradeDb.prepare("SELECT id FROM sections WHERE section_key='partners'").get();
+  const partnerId = existingPartner?.id ?? Number(upgradeDb.prepare(
+    "INSERT INTO sections(title, section_key, rows, _status) VALUES ('合作品牌','partners','[]','published')").run().lastInsertRowid);
+  upgradeDb.prepare("UPDATE sections SET rows=?,_status='published' WHERE id=?").run(JSON.stringify(previousPartners), partnerId);
+  const partnerHistory = upgradeDb.prepare('SELECT id,version_rows FROM _sections_v WHERE parent_id=?').all(partnerId);
+  upgradeDb.prepare('UPDATE _sections_v SET latest=0 WHERE parent_id=?').run(partnerId);
+  const partnerSection = upgradeDb.prepare('SELECT * FROM sections WHERE id=?').get(partnerId);
+  upgradeDb.prepare("INSERT INTO _sections_v(parent_id,version_title,version_section_key,version_preview_path,version_rows,version_created_at,version_updated_at,version__status,latest) VALUES (?,?,?,?,?,?,?,'draft',1)")
+    .run(partnerId, partnerSection.title, 'partners', partnerSection.preview_path, JSON.stringify(partnerDraft), partnerSection.created_at, partnerSection.updated_at);
+  upgradeDb.prepare("DELETE FROM payload_migrations WHERE name='20261203_110000_yuanfang_partner'").run();
+  upgradeDb.close();
   await checked([payload, 'migrate'], cms, env);
+  const migratedDb = new DatabaseSync(join(data, 'cms.sqlite'));
+  const migratedPartners = JSON.parse(migratedDb.prepare('SELECT rows FROM sections WHERE id=?').get(partnerId).rows);
+  assert.deepEqual(migratedPartners.slice(0, -1), previousPartners);
+  assert.equal(migratedPartners.at(-1).id, 'yuanfang-zhigu');
+  const migratedDraft = migratedDb.prepare('SELECT version_rows,version__status FROM _sections_v WHERE parent_id=? AND latest=1').get(partnerId);
+  assert.equal(migratedDraft.version__status, 'draft');
+  assert.deepEqual(JSON.parse(migratedDraft.version_rows).slice(0, -1), partnerDraft);
+  assert.equal(JSON.parse(migratedDraft.version_rows).at(-1).id, 'yuanfang-zhigu');
+  for (const version of partnerHistory)
+    assert.equal(migratedDb.prepare('SELECT version_rows FROM _sections_v WHERE id=?').get(version.id).version_rows, version.version_rows);
+  migratedDb.close();
+  console.log('通过：伙伴内容迁移保留已发布修改、独立草稿、顺序和历史版本。');
   // Browser writes use HTTP on this loopback fixture; production terminates HTTPS at NGINX.
   const legacyDb = new DatabaseSync(join(data, 'cms.sqlite'));
   const legacy = legacyDb.prepare("INSERT INTO sections(title, section_key, rows, _status) VALUES ('零一商业','businesses','[]','published')").run();
@@ -469,6 +498,9 @@ async function run() {
     console.log('核验登录、运营权限与只读运维看板…');
     const auth = (await endpoint('staff/login',{method:'POST',body:{email,password}})).token;
     assert.ok(auth);
+    const livePartners = (await published()).sections.partners;
+    assert.equal(livePartners[0].name, '运营已维护的伙伴');
+    assert.equal(livePartners.filter(row => row.id === 'yuanfang-zhigu').length, 1);
     assert.equal((await endpoint('sections?where[sectionKey][equals]=businesses',{auth})).totalDocs,0);
     assert.equal((await endpoint('sections/versions?where[version.sectionKey][equals]=businesses',{auth})).totalDocs,0);
     await endpoint('site-preview?key=businesses',{auth,status:404});

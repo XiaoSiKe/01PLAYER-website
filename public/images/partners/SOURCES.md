@@ -260,3 +260,23 @@ https://im.qq.com/index , whose logo asset is
 https://static-res.qq.com/static-res/imqq/qq-logo.png . The asset is stored
 locally as `public/images/qq-logo.png` without alteration. The closing club
 emblem retains its existing fragment interaction without an opaque tile.
+
+## 圆方智谷（2026-12-03）
+
+User-supplied `圆方智谷_Logo规范包(1).zip`, retained byte-for-byte at
+`deliverables/原始素材/partner-logos/yuanfang-zhigu/原始上传.zip`.
+`yuanfang-zhigu.svg` and `yuanfang-zhigu-dark.svg` are the original transparent
+horizontal lockups without English, in the supplied monochrome black and white.
+Their vector paths, strokes, colors and `-1 -7.7 535.4 129.4` viewBox are unchanged.
+Displayed in the community partner group at 180 × 43.503922px before the shared
+responsive scale. The supplied guideline permits the no-English lockup at small
+sizes where the English line would be illegible. No destination was supplied,
+so the logo remains display-only.
+
+The central `圆方智谷【Logo】.zip` contains only the 15 original transparent SVGs;
+the PDF, PNGs and versions with backgrounds remain in the original archive.
+
+The one-time `20261203_110000_yuanfang_partner` content migration appends this
+partner to an existing published CMS roster and its saved draft without
+reordering or replacing existing entries. Later restarts do not reinsert a
+partner that an operator has removed; fresh installations use the catalog seed.

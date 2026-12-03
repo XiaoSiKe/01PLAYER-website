@@ -35,7 +35,7 @@
     "cms:dev": "npm --prefix cms run dev",
     "cms:build": "npm --prefix cms run build",
     "cms:start": "npm --prefix cms start",
-    "test:operations": "node --test cms/src/ops/*.test.mjs scripts/editorial-content.test.mjs scripts/player-bio.test.mjs && node scripts/operations-integration.mjs",
+    "test:operations": "node --test cms/src/ops/*.test.mjs scripts/editorial-content.test.mjs scripts/player-bio.test.mjs scripts/partner-logo-migration.test.mjs && node scripts/operations-integration.mjs",
     "dev:all": "node scripts/dev-operations.mjs",
     "test": "node --test scripts/*.test.mjs"
   },
