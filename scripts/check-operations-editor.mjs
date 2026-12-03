@@ -40,6 +40,10 @@ try {
     conflict = false;
   let extraEvents = [];
   let project;
+  const projectUsers = Array.from({ length: 101 }, (_, index) => ({
+    id: 'project-user-' + (index + 1), name: index === 100 ? '测试创作团队' : '同名玩家',
+    email: 'project-user-' + (index + 1) + '@example.test', status: index === 100 ? 'disabled' : 'active',
+  }));
   const approvedProjects = [
     { id: 'ordinary-project', name: '普通作品', status: 'approved' },
     { id: 'third-project', name: '第三位作品', status: 'approved', homePinPosition: 3 },
@@ -67,6 +71,12 @@ try {
       return route.fulfill({ json: { slots: eventPins } });
     }
     if (request.method === 'GET') {
+      if (request.path === 'staff/users') {
+        assert.equal(request.query.status, 'all');
+        assert.equal(request.query.pageSize, '100');
+        const page = Number(request.query.page);
+        return route.fulfill({ json: { items: projectUsers.slice((page - 1) * 100, page * 100), page, total: 101, totalPages: 2 } });
+      }
       if (request.path === 'staff/projects') return route.fulfill({ json: project ? [project, ...approvedProjects] : approvedProjects });
       if (request.path === 'staff/registrations') {
         assert.equal(request.query.summary, '1');
@@ -97,7 +107,9 @@ try {
     }
     if (request.path === 'staff/projects') {
       assert.match(request.data.id, /^[0-9a-f-]{36}$/i);
-      project = { ...request.data, status: 'pending' };
+      assert.equal(request.data.ownerId, 'project-user-101');
+      assert.ok(!Object.hasOwn(request.data, 'author'));
+      project = { ...request.data, author: '测试创作团队', accountId: request.data.ownerId, status: 'pending' };
       return route.fulfill({ json: project });
     }
     if (/^staff\/photos(?:\/[\w-]+)?$/.test(request.path)) {
@@ -371,7 +383,16 @@ try {
   assert.match(projectActions[1], /新建共创广场/);
   await page.getByRole('button', { name: '新建共创广场' }).click();
   await page.getByLabel('项目名称').fill('共创广场预览作品');
-  await page.getByLabel('公开署名').fill('测试创作团队');
+  const projectUser = page.getByRole('combobox', { name: '用户', exact: true });
+  await projectUser.waitFor();
+  await page.waitForFunction(() => document.querySelector('select[name="ownerId"]')?.options.length === 102);
+  assert.equal(await readDeskValue(projectUser), '');
+  await projectUser.fill('project-user-101@example.test');
+  await page.getByRole('option', { name: /测试创作团队/ }).waitFor();
+  assert.equal(await page.getByRole('option').count(), 1);
+  await projectUser.press('ArrowDown');
+  await projectUser.press('Enter');
+  assert.equal(await readDeskValue(projectUser), 'project-user-101');
   await page.getByLabel('项目简介').fill('验证后台录入作品');
   await page.getByLabel('项目介绍').fill('这是浏览器回归中的作品介绍。');
   await page.getByLabel('项目链接（选填）').fill('https://example.test/work');
@@ -384,6 +405,7 @@ try {
   await page.getByRole('button', { name: '提交审核' }).click();
   await page.getByText('作品已提交审核。').waitFor();
   await page.getByText('共创广场预览作品', { exact: true }).waitFor();
+  assert.equal(project.ownerId, 'project-user-101');
   assert.equal(project.author, '测试创作团队');
   const sources = page.getByRole('group', { name: '投稿来源' });
   await sources.getByRole('button', { name: '零一赛事' }).click();

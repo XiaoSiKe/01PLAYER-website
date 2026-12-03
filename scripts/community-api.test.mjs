@@ -1586,13 +1586,64 @@ test('项目收藏数随不同玩家的收藏和取消更新，重复收藏不�
  assert.equal((await player(path,{kind:'save',active:false})).saves,1);
 });
 
-test('后台录入作品的署名可打开公开作者页，无需暴露后台账号',async t=>{
- const {client}=await fixture(t),admin=client(),visitor=client();await admin('login',adminLogin);
- const project=await admin('staff/projects',{...submission,id:crypto.randomUUID(),name:'后台录入作品',author:'公开署名作者'});
- await admin('review/'+project.id,{status:'approved'});
- const profile=await visitor('profiles/project-'+project.id);
- assert.equal(profile.name,'公开署名作者');assert.equal(profile.projects[0].id,project.id);
- assert.ok(!JSON.stringify(profile).includes(adminLogin.email));assert.ok(!Object.hasOwn(profile,'email'));
+test('后台作品必须关联真实用户，署名与玩家项目归属一致，退回可重新选择', async t => {
+ const api = await businessFixture(t);
+ const player = await api.send('login', playerLogin, { 'x-community-request': '1' });
+ const browser = { cookie: player.cookie, 'x-community-request': '1' };
+ const body = { ...submission, id: crypto.randomUUID(), name: '后台录入作品', author: '伪造署名' };
+ for (const ownerId of [undefined, '', null, [], 'missing-player']) {
+   assert.equal((await api.staff('staff/projects', { ...body, ownerId })).status, 400);
+ }
+ const created = (await api.staff('staff/projects', { ...body, ownerId: 'demo-player' })).data;
+ assert.equal(created.ownerId, 'demo-player');
+ assert.equal(created.author, player.data.user.name);
+ assert.equal(created.status, 'pending');
+ assert.deepEqual((await api.staff('staff/projects', { ...body, ownerId: 'demo-player' })).data, created);
+ assert.ok((await api.send('mine', undefined, browser)).data.projects.some(p => p.id === created.id));
+ assert.ok((await api.staff('staff/users/demo-player/activity?kind=projects')).data.items.some(p => p.id === created.id));
+ assert.equal((await api.staff('staff/projects')).data.find(p => p.id === created.id).accountId, 'demo-player');
+ assert.equal((await api.staff('staff/projects/' + created.id + '/review', { status: 'approved' })).status, 200);
+ const profile = (await api.send('profiles/demo-player')).data;
+ assert.ok(profile.projects.some(p => p.id === created.id));
+ assert.ok(!JSON.stringify(profile).includes(playerLogin.email));
+ assert.equal((await api.send('profiles/project-' + created.id)).status, 404);
+ assert.equal((await api.staff('staff/projects/' + created.id, { ...body, ownerId: 'admin' })).status, 409);
+ // The account owner can edit this project through the same path as their own submissions.
+ const edited = await api.send('edit/' + created.id, { ...submission, name: '玩家自行修改' }, browser);
+ assert.equal(edited.status, 200);
+ assert.ok(!Object.hasOwn(edited.data, 'createdByStaff'));
+ await api.staff('staff/projects/' + created.id + '/review', { status: 'returned', note: '重新指定用户。' });
+ const other = await api.send('register', { email: 'other-owner@example.test', password: 'Other-owner-2026!', name: '另一位玩家' }, { 'x-community-request': '1' });
+ await api.staff('staff/users/' + other.data.user.id + '/disable', {}, 'owner');
+ const reassigned = (await api.staff('staff/projects/' + created.id, { ...body, ownerId: other.data.user.id })).data;
+ assert.equal(reassigned.ownerId, other.data.user.id);
+ assert.equal(reassigned.author, '另一位玩家');
+ assert.ok(!(await api.send('mine', undefined, browser)).data.projects.some(p => p.id === created.id));
+ assert.equal((await api.send('edit/' + created.id, submission, browser)).status, 404);
+ await api.restart();
+ assert.equal((await api.staff('staff/projects')).data.find(p => p.id === created.id).ownerId, other.data.user.id);
+});
+
+test('历史后台作品保留公开主页，未关联或已删除的用户不能再次发布', async t => {
+ const api = await businessFixture(t);
+ const state = JSON.parse(readFileSync(api.dataFile, 'utf8'));
+ const legacy = { ...submission, id: crypto.randomUUID(), ownerId: null, author: '历史作者', createdByStaff: 'old-operator', status: 'approved' };
+ state.projects.push(legacy);
+ writeFileSync(api.dataFile, JSON.stringify(state));
+ await api.restart();
+ assert.equal((await api.send('profiles/project-' + legacy.id)).data.name, '历史作者');
+ state.projects.find(p => p.id === legacy.id).status = 'pending';
+ writeFileSync(api.dataFile, JSON.stringify(state));
+ await api.restart();
+ assert.equal((await api.staff('staff/projects/' + legacy.id + '/review', { status: 'approved' })).status, 400);
+ const admin = await api.send('login', adminLogin, { 'x-community-request': '1' });
+ assert.equal((await api.send('review/' + legacy.id, { status: 'approved' }, { cookie: admin.cookie, 'x-community-request': '1' })).status, 400);
+ await api.staff('staff/projects/' + legacy.id + '/review', { status: 'returned', note: '请关联用户。' });
+ assert.equal((await api.staff('staff/projects/' + legacy.id, { ...submission, ownerId: 'demo-player' })).status, 200);
+ assert.equal((await api.staff('staff/projects/' + legacy.id + '/review', { status: 'approved' })).status, 200);
+ const orphan = (await api.staff('staff/projects', { ...submission, id: crypto.randomUUID(), ownerId: 'demo-player' })).data;
+ await api.staff('staff/users/bulk-delete', { ids: ['demo-player'] }, 'owner');
+ assert.equal((await api.staff('staff/projects/' + orphan.id + '/review', { status: 'approved' })).status, 400);
 });
 
 test('合作活动可通过后台发布，公开卡片、报名、投稿和相册保留合作分类',async t=>{

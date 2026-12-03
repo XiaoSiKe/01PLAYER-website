@@ -227,16 +227,23 @@ async function verifyCommunityUsers({ community, endpoint, desk, owner, operator
   await endpoint(ownerProfilePath, { method: 'PATCH', auth: operator, staff: true, body: {}, status: 403 });
   const candidateEmail = 'level-' + randomUUID() + '@example.test', candidatePassword = token();
   const candidate = (await endpoint('staff', {
-    method: 'POST', auth: owner, status: 201, body: { email: candidateEmail, password: candidatePassword, role: 'operator' },
+    method: 'POST', auth: owner, status: 201, body: { email: candidateEmail, password: candidatePassword },
   })).doc;
   const candidatePath = 'player-directory/staff/' + candidate.id;
   const candidateLogin = () => ({ method: 'POST', body: { email: candidateEmail, password: candidatePassword } });
-  const candidateToken = (await endpoint('staff/login', candidateLogin())).token;
   const changeLevel = (identity, auth, expectedProfileRevision, status = 200) => endpoint(candidatePath + '/level',
     { method: 'PATCH', auth, staff: true, body: { identity, expectedProfileRevision }, status });
   const candidateProfile = await endpoint(candidatePath, { auth: owner });
-  await changeLevel('head', candidateToken, candidateProfile.profileRevision, 403);
-  const demoted = await changeLevel('player', owner, candidateProfile.profileRevision);
+  assert.equal(candidate.role, 'player');
+  assert.equal(candidateProfile.identity, 'player');
+  await endpoint('staff/login', { ...candidateLogin(), status: 403 });
+  const ordinaryPlayers = await endpoint('player-directory?role=player&q=' + encodeURIComponent(candidateEmail), { auth: owner });
+  assert.deepEqual(ordinaryPlayers.items.map(account => account.id), [String(candidate.id)]);
+  const promoted = await changeLevel('pioneer', owner, candidateProfile.profileRevision);
+  assert.equal(promoted.identity, 'pioneer');
+  const candidateToken = (await endpoint('staff/login', candidateLogin())).token;
+  await changeLevel('head', candidateToken, promoted.profileRevision, 403);
+  const demoted = await changeLevel('player', owner, promoted.profileRevision);
   assert.equal(demoted.identity, 'player');
   await endpoint('player-directory', { auth: candidateToken, status: 403 });
   await endpoint('staff/login', { ...candidateLogin(), status: 403 });
@@ -561,8 +568,10 @@ async function run() {
     const sharp = createRequire(join(source, 'package.json'))('sharp');
     const projectJpeg = await sharp({create:{width:160,height:160,channels:3,background:'#555'}}).jpeg().toBuffer();
     const projectImage = 'data:image/jpeg;base64,'+projectJpeg.toString('base64');
+    const projectOwner = (await desk('staff/users', 'GET', undefined, { pageSize: '100' })).items[0];
+    assert.ok(projectOwner);
     const staffProject = {
-      id: randomUUID(), name: '后台共创作品', author: '测试创作团队', summary: '运营后台录入的作品',
+      id: randomUUID(), name: '后台共创作品', ownerId: projectOwner.id, summary: '运营后台录入的作品',
       description: '审核通过后在共创广场展示。', demoUrl: 'https://example.test/work',
       imageUrl:projectImage,bannerUrl:projectImage,showcaseImages:[projectImage,projectImage],
     };
@@ -584,7 +593,9 @@ async function run() {
     assert.equal(updated.status, 'pending');
     await desk(staffProjectPath + '/review', 'POST', { status: 'approved' });
     const publicProject = await community('projects/' + added.id);
-    assert.equal(publicProject.author, staffProject.author);
+    assert.equal(publicProject.author, projectOwner.name);
+    assert.equal(publicProject.ownerId, projectOwner.id);
+    assert.ok((await community('profiles/' + projectOwner.id)).projects.some(project => project.id === added.id));
     assert.equal(publicProject.description, updated.description);
     assert.ok(!Object.hasOwn(publicProject, 'createdByStaff'));
 
@@ -644,6 +655,8 @@ async function run() {
     assert.equal((await community('events?view=card')).find(item => item.id === eventId).homePinPosition, 2);
     assert.equal((await community('projects')).find(item => item.id === added.id).homePinPosition, 2);
     if (process.env.OPERATIONS_BROWSER === '1') {
+      const { verifyProjectUserPicker } = await import('./check-project-user-browser.mjs');
+      await verifyProjectUserPicker({ url: previewOrigin, ownerToken: auth });
       const { chromium } = await import('playwright-core');
       const browser = await chromium.launch({ channel: 'chrome' });
       try {

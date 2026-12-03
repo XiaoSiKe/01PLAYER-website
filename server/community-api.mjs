@@ -364,11 +364,12 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
             if (!isPublished(event)) fail(404, '活动不存在。');
             if (!acceptsProjectSubmissions(event)) fail(409, '本场活动暂未开放作品提交。');
           }
-          const project = { id: existing?.id || randomUUID(), ownerId: user.id, author: user.name, ...projectFields(body, eventId, imageDirectory), status: 'pending', reviewNote: '', example: demo, createdAt: existing?.createdAt || new Date().toISOString() };
+          const project = { id: existing?.id || randomUUID(), ownerId: user.id, author: user.name, ...projectFields(body, eventId, imageDirectory), status: 'pending', reviewNote: '', example: demo, createdAt: existing?.createdAt || new Date().toISOString(),
+            ...(existing?.createdByStaff && { createdByStaff: existing.createdByStaff }) };
           const index = existing ? db.projects.indexOf(existing) : -1;
           db = { ...state, projects: state.projects.slice() };
           if (index >= 0) db.projects[index] = project; else db.projects.unshift(project);
-          result = project;
+          result = project.createdByStaff ? serializeProject(project, user, db) : project;
         } else if (route === 'recruitments') {
           const event = getEvent(body.eventId); if (!acceptsRecruitment(event)) fail(409, '本场活动暂不接受组队招募。');
           const project = getProject(body.projectId); if (project.ownerId !== user.id) fail(403, '请选择自己的项目。');
@@ -391,7 +392,7 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
         } else if (route.startsWith('review/')) {
           if (user.role !== 'admin') fail(403, '仅管理员可以审核。');
           beginWrite('projects');
-          result = reviewProject(getProject(route.slice(7)), body, user.id);
+          result = reviewProject(getProject(route.slice(7)), body, user.id, db);
         } else if (route.startsWith('reaction/')) {
           const project = getProject(route.slice(9)); if (project.status !== 'approved') fail(409, '项目公开后才能点赞或收藏。');
           if (!['like', 'save'].includes(body.kind) || typeof body.active !== 'boolean') fail(400, '无效操作。');
