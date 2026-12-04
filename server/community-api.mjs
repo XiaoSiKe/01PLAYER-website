@@ -271,10 +271,24 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
         }
         if (route.startsWith('project-media/')) {
           const filename = route.slice('project-media/'.length);
-          if (!/^[a-f0-9]{64}\.jpg$/.test(filename) || !db.projects.some(project => (canRead(project,user) || trustedStaffRequest(req,staffSecret)) && projectImages(project).includes('/api/community/'+route))) fail(404, '图片不存在。');
-          const path = resolve(imageDirectory,filename);
+          if (!/^[a-f0-9]{64}\.jpg$/.test(filename)) fail(404, '图片不存在。');
+          const staffPreview = trustedStaffRequest(req, staffSecret);
+          const owner = db.projects.find(project => (canRead(project, user) || staffPreview)
+            && projectImages(project).includes('/api/community/' + route));
+          if (!owner) fail(404, '图片不存在。');
+          const path = resolve(imageDirectory, filename);
           if (!existsSync(path)) fail(404, '图片不存在。');
-          res.setHeader('Content-Type','image/jpeg');
+          res.setHeader('Content-Type', 'image/jpeg');
+          if (owner.status === 'approved') {
+            // Recheck publication before reusing the file already in this browser's cache.
+            const etag = '"' + filename + '"';
+            res.setHeader('Cache-Control', 'private, no-cache');
+            res.setHeader('ETag', etag);
+            if (req.headers['if-none-match'] === etag) {
+              res.statusCode = 304;
+              return res.end();
+            }
+          }
           return res.end(readFileSync(path));
         }
         if (/^profiles\/[^/]+\/avatar$/.test(route)) {
@@ -304,7 +318,11 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
             ? { albums, historicalPhotos: publicArchiveChanges(db) }
             : albums);
         }
-        if (route.startsWith('projects/')) return send(serializeProject(getProject(route.slice(9)), user, db));
+        if (route.startsWith('projects/')) {
+          const project = getProject(route.slice(9));
+          const event = project.eventId && rowsById(db.events).get(project.eventId);
+          return send({ ...serializeProject(project, user, db), eventName: event && isPublished(event) ? event.name : null });
+        }
         if (route === 'mine') {
           requireUser();
           const events = rowsById(db.events);

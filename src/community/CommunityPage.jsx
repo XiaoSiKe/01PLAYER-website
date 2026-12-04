@@ -278,16 +278,34 @@ export default function CommunityPage({ section, Listing, Detail }) {
       commit({ ...account, events: event ? [event] : catalog, projects: [], recruitments: [] });
       return;
     }
-    const eventDetail = Boolean(eventId) && !view;
-    const projectList = eventDetail ? 'projects?event=' + encodeURIComponent(eventId) : 'projects';
-    const singleEvent = section === 'players' && eventDetail;
-    const [session, eventData, projects, recruitments] = await Promise.all([
-      loadSession(knownSession, singleEvent ? eventId : null),
-      singleEvent ? loadEvent(eventId, activityDetail) : api('events'),
-      eventDetail ? api(projectList) : [],
-      eventDetail ? api('recruitments?event=' + encodeURIComponent(eventId)) : [],
-    ]);
-    const events = singleEvent ? [eventData].filter(Boolean) : eventData;
+    if (projectDetail && projectId) {
+      const [session, project] = await Promise.all([
+        loadSession(knownSession),
+        api('projects/' + encodeURIComponent(projectId)).catch(err => ({ unavailable: err.message })),
+      ]);
+      // Older community services omit the published event name from project details.
+      const source = project.eventId && !Object.hasOwn(project, 'eventName')
+        ? await loadEvent(project.eventId)
+        : project.eventName && { id: project.eventId, name: project.eventName };
+      commit({ ...session, project, events: source ? [source] : [], projects: [], recruitments: [] });
+      return;
+    }
+    if (section === 'players' && galleryDetail && eventId) {
+      const key = encodeURIComponent(eventId);
+      const related = Promise.all([
+        activityDetail ? api('projects?event=' + key) : [],
+        api('recruitments?event=' + key),
+      ]).then(([projects, recruitments]) => ({ projects, recruitments }),
+        error => ({ relatedError: error.message }));
+      const [session, event] = await Promise.all([loadSession(knownSession, eventId), loadEvent(eventId, activityDetail)]);
+      const primary = { ...session, events: event ? [event] : [], projects: [], recruitments: [] };
+      if (activityDetail && event) commit({ ...primary, relatedPending: true });
+      const extra = await related;
+      if (recruitmentDetail && extra.relatedError) throw Error(extra.relatedError);
+      commit({ ...primary, ...extra });
+      return;
+    }
+    const [session, events] = await Promise.all([loadSession(knownSession), api('events')]);
     const needsMine = session.user && ['publish', 'team'].includes(view);
     const reviewing = session.user?.role === 'admin' && view === 'review';
     const [mine, review, project] = await Promise.all([
@@ -295,7 +313,7 @@ export default function CommunityPage({ section, Listing, Detail }) {
       reviewing ? api('review') : [],
       projectId ? api(`projects/${encodeURIComponent(projectId)}`).catch(err => ({ unavailable: err.message })) : null,
     ]);
-    commit({ ...session, events, projects, recruitments, mine, review, project });
+    commit({ ...session, events, projects: [], recruitments: [], mine, review, project });
   };
   const reload = (session, warmed) => {
     const response = load(session, warmed);

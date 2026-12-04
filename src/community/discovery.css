@@ -55,7 +55,7 @@
   grid-template-columns: repeat(var(--listing-columns), minmax(0, 1fr));
 }
 :is(.plaza-popular, .plaza-results, .calendar-cards) .community-list-card-cover { max-height: 196px; }
-.community-page .community-art { color: #a8c7ff; background: #202f53; }
+.community-page .community-art--grid { color: #a8c7ff; background: #202f53; }
 .community-page .community-art--map { background: #b9ded1; color: #185b49; }
 .community-page .community-art--echo { background: #432c50; color: #f3b4e4; }
 .community-page .community-art--orbit { background: #c1daf0; color: #214c83; }
@@ -71,7 +71,6 @@
 .project-detail-main .community-prose p { max-width: 64ch; margin: 0; }
 .project-detail-main .community-prose p + p { margin-top: 6px; }
 .project-detail-media .community-art { aspect-ratio: 16 / 10; max-height: 520px; }
-.project-detail-media .community-art:has(img[src]) svg { visibility: hidden; }
 .project-detail-media .community-art img { object-fit: contain; background: var(--site-background); }
 .project-image-action {
   position: absolute;

@@ -62,8 +62,8 @@ export function UsersView(props) {
     viewerCommunityId={staff.communityUserId} /></DeskLayout>;
 }
 export function OperationsView(props) {
-  requireStaff(props, 'operations', ['tab', 'event', 'filter', 'category', 'source', 'author', 'page', 'edit', 'new']);
-  return <DeskLayout view={props}><Operations initialTab={props.searchParams?.tab} /></DeskLayout>;
+  const staff = requireStaff(props, 'operations', ['tab', 'event', 'filter', 'category', 'source', 'author', 'page', 'edit', 'new']);
+  return <DeskLayout view={props}><Operations isOwner={staff.role === 'owner'} initialTab={props.searchParams?.tab} /></DeskLayout>;
 }
 export function PreviewView(props) {
   requireStaff(props, 'content-preview', ['key']);

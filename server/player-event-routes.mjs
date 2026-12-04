@@ -107,6 +107,18 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
       return true;
     }
 
+    if (!get && id === 'projects' && action && subAction === 'remove') {
+      const project = rowsById(db.projects).get(action);
+      if (!project) fail(404, '作品不存在。');
+      if (!project.createdByStaff && staff.role !== 'owner') fail(403, '仅头号玩家可以修改玩家记录。');
+      checkProjectRevision(project, body);
+      persist({ ...db, projects: db.projects.filter(row => row.id !== action),
+        reactions: db.reactions.filter(row => row.projectId !== action),
+        recruitments: db.recruitments.filter(row => row.projectId !== action) });
+      send({ id: action });
+      return true;
+    }
+
     if (action && subAction === 'edit' && (id === 'registrations' || id === 'projects')) {
       if (staff.role !== 'owner') fail(403, '仅头号玩家可以修改玩家记录。');
       const revision = row => digest(JSON.stringify(row));
@@ -251,8 +263,8 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
       result = removePhoto(db, action);
     } else if (id === 'projects' && !subAction) {
       const { project, changed } = saveStaffProject(db, body, action, staff.id, imageDirectory);
-      if (!changed) { send(project); return true; }
-      result = project;
+      result = { ...project, reviewRevision: digest(JSON.stringify(project)) };
+      if (!changed) { send(result); return true; }
     } else if (id === 'projects' && action && subAction === 'review') {
       const project = db.projects.find(item => item.id === action);
       if (!project) fail(404, '项目不存在。');
@@ -264,11 +276,16 @@ export function createEventRoutes({ staffSecret, secure, publicRoot, imageDirect
   };
 }
 
+function checkProjectRevision(project, body) {
+  if (body.expectedRevision !== digest(JSON.stringify(project))) fail(409, '记录已更新，请重新打开后再保存。');
+}
+
 function saveStaffProject(db, body, existingId, staffId, imageDirectory) {
   const id = existingId || body.id;
-  if (typeof id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) fail(400, '作品编号无效。');
+  if (!existingId && (typeof id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) fail(400, '作品编号无效。');
   const project = db.projects.find(item => item.id === id);
   if (existingId && !project?.createdByStaff) fail(404, '找不到这条后台创建的作品。');
+  if (existingId) checkProjectRevision(project, body);
   const eventId = body.eventId || null;
   if (eventId && eventId !== project?.eventId && !db.events.some(event => event.id === eventId && isPublished(event))) {
     fail(404, '关联的活动不存在或尚未发布。');
@@ -276,17 +293,21 @@ function saveStaffProject(db, body, existingId, staffId, imageDirectory) {
   const ownerId = text(body.ownerId, '用户', 120);
   const owner = db.users.find(user => user.id === ownerId);
   if (!owner) fail(400, '所选用户不存在，请重新选择用户。');
-  const data = { ...projectFields(body, eventId, imageDirectory), ownerId: owner.id, author: owner.name };
+  const data = { ...projectFields({ ...body, recruitment: existingId ? project.recruitment : body.recruitment }, eventId, imageDirectory, existingId ? project : undefined), ownerId: owner.id, author: owner.name };
   if (project) {
-    if ((existingId || project.createdByStaff === staffId) &&
-        Object.entries(data).every(([key, value]) => isDeepStrictEqual(project[key], value)) &&
-        (!existingId || project.status === 'pending')) return { project, changed: false };
-    if (!existingId || project.status !== 'returned') fail(409, '作品已有更新，请重新打开列表。');
-    Object.assign(project, data, { status: 'pending', reviewNote: '', reviewedAt: null, reviewedBy: null });
+    const unchanged = Object.entries(data).every(([key, value]) => isDeepStrictEqual(project[key], value));
+    if (!existingId) {
+      if (project.createdByStaff === staffId && unchanged) return { project, changed: false };
+      fail(409, '作品已有更新，请重新打开列表。');
+    }
+    if (project.status === 'returned') {
+      Object.assign(project, { status: 'approved', reviewNote: '', reviewedAt: new Date().toISOString(), reviewedBy: staffId });
+    } else if (unchanged) return { project, changed: false };
+    Object.assign(project, data);
     return { project, changed: true };
   }
   const created = {
-    ...data, id, createdByStaff: staffId, status: 'pending', reviewNote: '',
+    ...data, id, createdByStaff: staffId, status: 'approved', reviewNote: '',
     example: db.demo, createdAt: new Date().toISOString(),
   };
   db.projects.unshift(created);

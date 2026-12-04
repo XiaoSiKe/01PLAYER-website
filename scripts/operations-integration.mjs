@@ -610,25 +610,23 @@ async function run() {
     await endpoint('desk', { method: 'POST', staff: true, status: 403,
       body: { path: 'staff/projects', method: 'POST', data: staffProject } });
     const added = await desk('staff/projects', 'POST', staffProject);
-    assert.equal(added.status, 'pending');
+    assert.equal(added.status, 'approved');
     const filename=added.imageUrl.split('/').pop();
     await endpoint('project-media/'+filename,{status:403});
     assert.deepEqual(await endpoint('project-media/'+filename,{auth:operator}),projectJpeg);
-    await request(site+added.imageUrl,{status:404});
+    assert.deepEqual(await request(site+added.imageUrl), projectJpeg);
     assert.equal(added.showcaseImages.length,2);
     assert.deepEqual(await desk('staff/projects', 'POST', staffProject), added);
     assert.equal((await desk('staff/projects')).filter(project => project.id === added.id).length, 1);
-    await community('projects/' + added.id, { status: 404 });
     const staffProjectPath = 'staff/projects/' + added.id;
-    await desk(staffProjectPath + '/review', 'POST', { status: 'returned', note: '请补充作品介绍。' });
-    const updated = await desk(staffProjectPath, 'POST', { ...staffProject, description: '已补充作品介绍。' });
-    assert.equal(updated.status, 'pending');
-    await desk(staffProjectPath + '/review', 'POST', { status: 'approved' });
+    const updated = await desk(staffProjectPath, 'POST', { ...staffProject, description: '已补充作品介绍。', expectedRevision: added.reviewRevision });
+    const revisedProject = await desk(staffProjectPath, 'POST', { ...staffProject, description: '再次保存的介绍。', expectedRevision: updated.reviewRevision });
+    assert.equal(revisedProject.status, 'approved');
     const publicProject = await community('projects/' + added.id);
     assert.equal(publicProject.author, projectOwner.name);
     assert.equal(publicProject.ownerId, projectOwner.id);
     assert.ok((await community('profiles/' + projectOwner.id)).projects.some(project => project.id === added.id));
-    assert.equal(publicProject.description, updated.description);
+    assert.equal(publicProject.description, revisedProject.description);
     assert.ok(!Object.hasOwn(publicProject, 'createdByStaff'));
 
     console.log('核验实际上传、草稿预览、发布、引用保护与旧版本…');
@@ -709,6 +707,9 @@ async function run() {
         await browser.close();
       }
     }
+    await desk(staffProjectPath + '/remove', 'POST', { expectedRevision: revisedProject.reviewRevision });
+    await community('projects/' + added.id, { status: 404 });
+    assert.deepEqual((await desk('staff/home-pins/projects')).slots, emptyPins);
     const signup={name:'集成玩家',phone:'13800000009',wechat:'ops_player',answers:{interest:'交互设计'},idempotencyKey:token()};
     const receipt=await community('events/'+eventId+'/registrations',{method:'POST',body:signup});
     const rosterEvent = (await desk('staff/events', 'GET', undefined, { view: 'roster' })).find(row => row.id === eventId);

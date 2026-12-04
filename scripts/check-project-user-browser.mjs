@@ -42,8 +42,18 @@ export async function verifyProjectUserPicker({ url, ownerToken } = {}) {
         submissions++;
         assert.equal(request.data.ownerId, 'project-user-101');
         assert.ok(!Object.hasOwn(request.data, 'author'));
-        saved = { ...request.data, author: '目标玩家', accountId: request.data.ownerId, status: 'pending' };
+        saved = { ...request.data, author: '目标玩家', accountId: request.data.ownerId, status: 'approved', createdByStaff: 'operator', reviewRevision: 'v1' };
         return route.fulfill({ json: saved });
+      }
+      if (saved && request.path === 'staff/projects/' + saved.id) {
+        assert.equal(request.data.expectedRevision, saved.reviewRevision);
+        saved = { ...saved, ...request.data, reviewRevision: saved.reviewRevision + 'x' };
+        return route.fulfill({ json: saved });
+      }
+      if (saved && request.path === 'staff/projects/' + saved.id + '/remove') {
+        assert.equal(request.data.expectedRevision, saved.reviewRevision);
+        saved = null;
+        return route.fulfill({ json: { id: request.path.split('/')[2] } });
       }
       if (request.path === 'staff/projects') return route.fulfill({ json: saved ? [saved] : [] });
       if (request.path === 'staff/events') return route.fulfill({ json: [] });
@@ -51,7 +61,7 @@ export async function verifyProjectUserPicker({ url, ownerToken } = {}) {
     });
     await page.goto('/admin/operations?tab=projects&new=1');
     await page.getByRole('heading', { name: '新建共创广场', exact: true }).waitFor();
-    const submit = page.getByRole('button', { name: '提交审核', exact: true });
+    const submit = page.getByRole('button', { name: '直接发布', exact: true });
     await page.getByRole('alert').getByText('测试用户列表读取失败').waitFor();
     assert.ok(await submit.isDisabled());
     failUserRead = false;
@@ -108,11 +118,34 @@ export async function verifyProjectUserPicker({ url, ownerToken } = {}) {
       }
     }
     await submit.click();
-    await page.getByText('作品已提交审核。', { exact: true }).waitFor();
+    await page.getByText('项目已发布。', { exact: true }).waitFor();
+    const id = saved.id;
+    for (const title of ['第一次保存', '再次保存']) {
+      await page.getByLabel('项目名称').fill(title);
+      await Promise.all([
+        page.waitForResponse(res => res.url().endsWith('/cms-api/desk') && res.request().postDataJSON()?.path === 'staff/projects/' + id),
+        page.getByRole('button', { name: '保存作品', exact: true }).click(),
+      ]);
+      await page.getByText('作品修改已保存。', { exact: true }).waitFor();
+      assert.equal(saved.name, title);
+      assert.equal(new URL(page.url()).searchParams.get('edit'), id);
+      await page.reload();
+      await page.getByRole('button', { name: '保存作品', exact: true }).waitFor();
+      assert.equal(await page.getByLabel('项目名称').inputValue(), title);
+    }
+    await page.getByRole('button', { name: '返回', exact: true }).click();
     assert.equal(submissions, 1);
     const card = page.locator('.op-review-card').filter({ hasText: saved.name });
     await card.locator('summary').click();
     assert.match(await card.getByRole('link', { name: /目标玩家/ }).getAttribute('href'), /community-users\?user=project-user-101$/);
+    const remove = card.getByRole('button', { name: '删除项目', exact: true });
+    page.once('dialog', dialog => dialog.dismiss());
+    await remove.click();
+    assert.equal(saved.id, id);
+    page.once('dialog', dialog => dialog.accept());
+    await remove.click();
+    await page.getByText('项目已删除。', { exact: true }).waitFor();
+    assert.equal(saved, null);
     assert.deepEqual(errors, []);
     console.log('通过：用户列表失败重试、101 个用户完整分页、必填拦截、昵称/邮箱/ID 搜索、键盘选择、手机电脑深浅主题和保存账号关联。');
   } finally {
