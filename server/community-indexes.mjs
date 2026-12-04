@@ -68,7 +68,7 @@ const reactionsByProject = indexCollection(reactions => {
   return projects;
 });
 
-const listingFields = ['id', 'name', 'summary', 'art', 'imageUrl', 'author', 'ownerId',
+const listingFields = ['id', 'name', 'summary', 'art', 'imageUrl', 'bannerUrl', 'author', 'ownerId',
   'eventId', 'externalSource', 'createdAt', 'reviewedAt', 'example'];
 
 export function serializeProject(project, user, db, listing = false) {

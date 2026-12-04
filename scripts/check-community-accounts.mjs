@@ -395,7 +395,7 @@ try {
   await page.locator('textarea[name=description]').fill('草稿正文');
   await page.locator('[name=demoUrl]').fill('https://example.test/demo');
   const coverData=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');x.fillStyle='#555';x.fillRect(0,0,160,160);return c.toDataURL('image/png').split(',')[1];});
-  for(const label of ['卡片封面','项目横幅']) {
+  for(const label of ['项目头像','横幅封面']) {
     await page.getByLabel(label,{exact:true}).setInputFiles({name:'draft.png',mimeType:'image/png',buffer:Buffer.from(coverData,'base64')});
     await page.getByAltText(label+'预览',{exact:true}).waitFor();
   }

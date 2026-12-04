@@ -1,3 +1,4 @@
+import { projectCover } from './plaza/project-cover.js';
 // This one-document handoff holds only anonymous, public list responses.
 // Account details and each signed-in player's reactions are read at navigation.
 import { communityMutationRevision } from './api.js';
@@ -28,7 +29,7 @@ function prepareCovers(path, rows) {
   const height = Math.min(196, width / 2.9);
   const images = [];
   for (const row of featured.slice(0, 2)) {
-    const src = events ? row.coverUrl || (row.example && sampleEventPosters[row.id]?.src) : row.imageUrl;
+    const src = events ? row.coverUrl || (row.example && sampleEventPosters[row.id]?.src) : projectCover(row);
     if (!src || new URL(src, location.origin).origin !== location.origin) continue;
     const image = new Image();
     image.fetchPriority = 'low';

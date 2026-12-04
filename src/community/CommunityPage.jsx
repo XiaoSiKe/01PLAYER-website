@@ -1,3 +1,4 @@
+import { projectCover } from './plaza/project-cover';
 import ProjectImageFields from './plaza/ProjectImageFields';
 import { useEffect, useRef, useState } from 'react';
 import { FiArrowUpRight, FiCheck } from 'react-icons/fi';
@@ -634,8 +635,9 @@ function ReviewRegistrations({ events }) {
   </section>;
 }
 function ReviewCard({ project, user, events, onReviewed }) {
+  const cover = projectCover(project);
   const [note, setNote] = useState(''), [error,setError]=useState(''), [busy,setBusy]=useState(false);
   const review = async status => { setBusy(true); setError(''); try { await api(`review/${project.id}`,{status,note},user.id); await onReviewed(); } catch(err) {setError(err.message);} finally {setBusy(false);} };
-  return <Frame><h2><a href={link('plaza',{project:project.id})}>{project.name}<FiArrowUpRight /></a></h2><p>{project.summary}</p><p className="community-muted">作者：{project.author} · <Source project={project} events={events} /></p><p className="community-prose">{project.description}</p>{project.imageUrl&&<a href={project.imageUrl} target="_blank" rel="noopener noreferrer">查看封面图片</a>}{project.demoUrl&&<p><a href={project.demoUrl} target="_blank" rel="noopener noreferrer">打开演示链接<FiArrowUpRight /></a></p>}{project.recruitment&&<RecruitmentInfo value={project.recruitment} />}<Field label="退回修改建议（退回时必填）" name="reviewNote" value={note} onChange={e=>setNote(e.target.value)} maxLength={1500} />{error&&<p role="alert">{error}</p>}<div className="community-inline"><Button disabled={busy} onClick={()=>review('approved')}>审核通过<FiCheck /></Button><Button disabled={busy} onClick={()=>review('returned')}>退回修改</Button></div></Frame>;
+  return <Frame><h2><a href={link('plaza',{project:project.id})}>{project.name}<FiArrowUpRight /></a></h2><p>{project.summary}</p><p className="community-muted">作者：{project.author} · <Source project={project} events={events} /></p><p className="community-prose">{project.description}</p>{cover&&<a href={cover} target="_blank" rel="noopener noreferrer">查看封面图片</a>}{project.demoUrl&&<p><a href={project.demoUrl} target="_blank" rel="noopener noreferrer">打开演示链接<FiArrowUpRight /></a></p>}{project.recruitment&&<RecruitmentInfo value={project.recruitment} />}<Field label="退回修改建议（退回时必填）" name="reviewNote" value={note} onChange={e=>setNote(e.target.value)} maxLength={1500} />{error&&<p role="alert">{error}</p>}<div className="community-inline"><Button disabled={busy} onClick={()=>review('approved')}>审核通过<FiCheck /></Button><Button disabled={busy} onClick={()=>review('returned')}>退回修改</Button></div></Frame>;
 }
 

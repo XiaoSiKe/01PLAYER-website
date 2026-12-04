@@ -78,7 +78,7 @@ export async function verifyProjectUserPicker({ url, ownerToken } = {}) {
       canvas.getContext('2d').fillRect(0, 0, 160, 160);
       return canvas.toDataURL('image/png').split(',')[1];
     });
-    for (const label of ['卡片封面', '项目横幅']) {
+    for (const label of ['项目头像', '横幅封面']) {
       await page.getByLabel(label, { exact: true }).setInputFiles({ name: 'project.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
       await page.getByAltText(label + '预览', { exact: true }).waitFor();
     }

@@ -8,6 +8,7 @@ import AlbumEditor from './AlbumEditor';
 import EventEditor from './EventEditor';
 import OpsMonitor from './OpsMonitor';
 import ProjectEditor from './ProjectEditor';
+import { projectCover } from '../../../src/community/plaza/project-cover';
 import HomePinEditor, { HomePinLabel } from './HomePinEditor';
 import { matchesFilter, queueFilters } from '../ops/workflow.mjs';
 import { eventCategories, eventCategory } from '../../../server/event-categories.mjs';
@@ -45,6 +46,7 @@ function Review({ row, events, tab, reload, onEdit, canManageProject, onDeleted 
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const project = tab === 'projects';
+  const cover = project ? projectCover(row) : row.imageUrl;
   const event = events.find((e) => e.id === row.eventId);
   const Icon = statusIcons[row.status];
   const timestamp = Date.parse(row.createdAt);
@@ -100,7 +102,7 @@ function Review({ row, events, tab, reload, onEdit, canManageProject, onDeleted 
           {t('查看报名账号')} ↗
         </a></p>}
         {(row.description || row.note) && <p className="op-prose">{row.description || row.note}</p>}
-        {row.imageUrl && <img className="op-thumb" src={row.imageUrl} alt={t('作品封面')} loading="lazy" />}
+        {cover && <img className="op-thumb" src={cover.replace(/^\/api\/community\/project-media\//, '/cms-api/project-media/')} alt={t('作品封面')} loading="lazy" />}
         {row.demoUrl && (
           <a href={row.demoUrl} target="_blank" rel="noreferrer">
             {t('查看项目演示')} ↗

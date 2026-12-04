@@ -26,8 +26,8 @@ export function projectFields(input, eventId, imageDirectory, previous) {
   };
   return {
     ...fields,
-    imageUrl: requiredImage('imageUrl', '卡片封面'),
-    bannerUrl: requiredImage('bannerUrl', '项目横幅'),
+    imageUrl: requiredImage('imageUrl', '项目头像'),
+    bannerUrl: requiredImage('bannerUrl', '横幅封面'),
     showcaseImages: images.map(value => projectImage(value, '作品展示图', imageDirectory)),
   };
 }

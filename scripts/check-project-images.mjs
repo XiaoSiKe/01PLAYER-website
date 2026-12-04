@@ -32,12 +32,12 @@ try {
  const intro=page.getByLabel('项目简介',{exact:false});assert.equal(await intro.getAttribute('maxlength'),'20');await intro.fill('完整的项目图片与简介');
  await page.getByLabel('完整介绍').fill('介绍应该排在作品展示之前。');
  await page.getByLabel('项目链接（选填）').fill('');
- assert.equal(await page.getByLabel('卡片封面',{exact:true}).getAttribute('required'),'');
- assert.equal(await page.getByLabel('项目横幅',{exact:true}).getAttribute('required'),'');
+ assert.equal(await page.getByLabel('项目头像',{exact:true}).getAttribute('required'),'');
+ assert.equal(await page.getByLabel('横幅封面',{exact:true}).getAttribute('required'),'');
  assert.equal(await page.getByLabel('作品展示图 1',{exact:true}).getAttribute('required'),null);
  assert.deepEqual(await page.locator('.project-image-label small').allTextContents(),['必选','必选','选填','选填']);
  for(const copy of ['作品展示图（选填，最多 2 张），展示在项目介绍下方。','卡片封面和项目链接至少填一项。','提交后显示「待审核」，通过后才会公开。'])assert.equal(await page.getByText(copy,{exact:true}).count(),0);
- const labels=['卡片封面','项目横幅','作品展示图 1','作品展示图 2'];
+ const labels=['项目头像','横幅封面','作品展示图 1','作品展示图 2'];
  for(const [index,label] of labels.entries()) {
   const image=await page.evaluate(index=>{const c=document.createElement('canvas');c.width=index?960:600;c.height=index?540:600;const x=c.getContext('2d');x.fillStyle=['#111','#555','#999','#ddd'][index];x.fillRect(0,0,c.width,c.height);x.fillStyle='#f00';x.fillRect(30,30,100,100);return c.toDataURL('image/png').split(',')[1];},index);
   await page.getByLabel(label,{exact:true}).setInputFiles({name:label+'.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
@@ -69,6 +69,8 @@ try {
  await page.goBack();
  const uploadedLink = page.getByRole('link', { name: '四图上传验收', exact: true });
  await uploadedLink.waitFor();
+ const cardImage = page.locator('.community-list-card').filter({has: uploadedLink}).locator('.community-list-card-cover img');
+ assert.equal(await cardImage.getAttribute('src'), project.bannerUrl);
  const imagePaths = [project.imageUrl, project.bannerUrl];
  const heldImages = url => imagePaths.includes(url.pathname);
  const { promise: release, resolve: releaseImages } = Promise.withResolvers();
@@ -79,7 +81,7 @@ try {
      document.querySelector('.detail-hero-thumbnail img')?.getAttribute('src') === cover &&
      document.querySelector('.detail-hero-media img')?.getAttribute('src') === banner, imagePaths);
    assert.equal(await page.locator('.detail-hero .community-art svg:visible').count(), 0,
-     '等待上传的封面和横幅时，不应显示默认海报');
+     '等待上传的头像和横幅时，不应显示默认海报');
  } finally {
    releaseImages();
    await page.unrouteAll({ behavior: 'wait' });
@@ -109,7 +111,9 @@ try {
   assert.equal(await page.getByText('查看原图',{exact:true}).count(),0);
   assert.equal(await page.locator('.detail-section-actions').getByRole('link',{name:'项目',exact:true}).count(),0);
   await page.waitForFunction(src=>document.querySelector('.detail-hero-media img')?.getAttribute('src')===src,project.bannerUrl);
-  if(width>760) await page.waitForFunction(src=>document.querySelector('.detail-hero-thumbnail img')?.getAttribute('src')===src,project.imageUrl);
+  const avatarBox = await page.locator('.detail-hero-thumbnail').boundingBox();
+  assert.ok(avatarBox && avatarBox.width >= 44 && avatarBox.width === avatarBox.height);
+  await page.waitForFunction(src=>document.querySelector('.detail-hero-thumbnail img')?.getAttribute('src')===src,project.imageUrl);
   await page.goto(origin+'/plaza?view=player&user='+user.id);
   await page.getByText('示例大学',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('.public-player-avatar img')?.naturalWidth===160);
@@ -137,7 +141,7 @@ try {
  await page.goto(origin+'/plaza?project='+id);
  await page.locator('.detail-section-actions').getByRole('link',{name:'项目',exact:true}).waitFor();
  assert.equal(await page.getByRole('alert').count(),0);assert.deepEqual(errors,[]);
- console.log('通过 上传封面、横幅和两张展示图；审核前后权限及重启持久化；公开头像和大学；1440/390/320 布局与返回位置；编辑保留图片。');
+ console.log('通过 上传项目头像、横幅封面和两张展示图；审核前后权限及重启持久化；公开头像和大学；1440/390/320 布局与返回位置；编辑保留图片。');
 } finally {
  await browser?.close();vite.kill('SIGTERM');await new Promise(done=>server.close(done));api.close();await rm(directory,{recursive:true,force:true});
 }

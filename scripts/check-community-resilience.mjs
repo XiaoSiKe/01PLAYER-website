@@ -109,7 +109,7 @@ try {
   console.log('通过：异常图片字段不会阻断后台预览，多余旧图片不会滞留在不可见字段中');
 
   await mount('images'); await pauseDecoder();
-  const input = page.getByLabel('卡片封面', { exact: true });
+  const input = page.getByLabel('项目头像', { exact: true });
   await input.setInputFiles(file('red'));
   await page.waitForFunction(() => window.fixtureDecoders.length === 1);
   await input.setInputFiles(file('blue'));

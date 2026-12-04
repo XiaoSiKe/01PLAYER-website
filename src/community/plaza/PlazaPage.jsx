@@ -121,7 +121,7 @@ function ProjectDetail({ data, user, isReactionPending, reactToProject }) {
   </div>;
   return <div className="discovery-detail discovery-detail--project">
     <DetailHero title={p.name} subtitle={p.summary}
-      thumbnail={<ProjectArtwork project={p} />} attribution={<>
+      thumbnail={<ProjectArtwork project={p} avatar />} attribution={<>
         <a className="project-author-link" href={authorLink}>{p.author}</a>
         <Source project={p} events={data.events} />
         <a href={statusLink}>{reviewStatuses[p.status]}</a>
