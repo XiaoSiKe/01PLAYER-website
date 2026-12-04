@@ -109,7 +109,7 @@ try {
       assert.match(request.data.id, /^[0-9a-f-]{36}$/i);
       assert.equal(request.data.ownerId, 'project-user-101');
       assert.ok(!Object.hasOwn(request.data, 'author'));
-      project = { ...request.data, author: '测试创作团队', accountId: request.data.ownerId, status: 'pending' };
+      project = { ...request.data, author: '测试创作团队', accountId: request.data.ownerId, status: 'approved', createdByStaff: 'operator', reviewRevision: 'v1' };
       return route.fulfill({ json: project });
     }
     if (/^staff\/photos(?:\/[\w-]+)?$/.test(request.path)) {
@@ -402,14 +402,15 @@ try {
     await page.getByAltText(label+'预览',{exact:true}).waitFor();
   }
 
-  await page.getByRole('button', { name: '提交审核' }).click();
-  await page.getByText('作品已提交审核。').waitFor();
+  await page.getByRole('button', { name: '直接发布' }).click();
+  await page.getByText('项目已发布。').waitFor();
+  await page.getByRole('button', { name: '返回', exact: true }).click();
   await page.getByText('共创广场预览作品', { exact: true }).waitFor();
   assert.equal(project.ownerId, 'project-user-101');
   assert.equal(project.author, '测试创作团队');
   const sources = page.getByRole('group', { name: '投稿来源' });
   await sources.getByRole('button', { name: '零一赛事' }).click();
-  await page.getByText('当前没有待审核的记录。').waitFor();
+  await page.getByText('当前没有符合条件的记录。').waitFor();
   await sources.getByRole('button', { name: '自主投稿' }).click();
   const projectCard = page.locator('.op-review-card').filter({ hasText: project.name });
   await projectCard.locator('summary').click();

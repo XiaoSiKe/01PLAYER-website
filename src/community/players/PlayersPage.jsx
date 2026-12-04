@@ -238,7 +238,7 @@ function EventDetail({ data, event, query, user, load }) {
           <section className="community-prose detail-section" id="event-overview"><h2>活动介绍</h2><p>{event.description}</p></section>
           {hasRules && <section className="community-prose detail-section" id="event-rules"><h2>参与规则</h2><ol>{event.rules.map((rule, index) => <li key={index}>{rule}</li>)}</ol></section>}
           {query.get('posted') && <p className="community-feedback" role="status">招募已发布。</p>}
-          {recruiting && <section className="event-linked detail-section" id="event-teams"><h2>组队招募 <small>{teams.length}</small></h2>
+          {recruiting && <section className="event-linked detail-section" id="event-teams"><h2>组队招募 {(!data.relatedPending && !data.relatedError) && <small>{teams.length}</small>}</h2>
             {teams.length ? <div className="event-team-grid">
                 {teams.map(team => <Frame as="a" className="community-team-link" key={team.id} radius={10} flush
                   href={linkWithSource(link('players', { ...eventContext, recruit: team.id }))}>
@@ -247,6 +247,7 @@ function EventDetail({ data, event, query, user, load }) {
                 </Frame>)}
               </div> : null}
           </section>}
+          {data.relatedError && <p role="alert">{data.relatedError} <Button onClick={() => load()}>重试</Button></p>}
           {hasWorks && <section className="event-linked detail-section event-works-grid" id="event-works"><h2>本场作品 <small>{works.length}</small></h2><ProjectGrid projects={works} events={data.events} /></section>}
         </div>
       </div>

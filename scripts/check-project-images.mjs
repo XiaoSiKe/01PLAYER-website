@@ -52,6 +52,7 @@ try {
  assert.equal(project.showcaseImages.length,2);assert.equal(new Set([project.imageUrl,project.bannerUrl,...project.showcaseImages]).size,4);
  assert.ok((await context.request.get(origin+project.imageUrl)).ok());
  assert.equal((await fetch(origin+project.imageUrl)).status,404,'未审核图片不向访客公开');
+ assert.equal((await context.request.get(origin+project.imageUrl)).headers()['cache-control'], 'no-store');
  const admin=await browser.newContext();
  assert.ok((await admin.request.post(origin+'/api/community/login',{headers:{'x-community-request':'1'},data:{email:'admin@example.test',password:'Admin-2026!'}})).ok());
  assert.ok((await admin.request.post(origin+'/api/community/review/'+id,{headers:{'x-community-request':'1'},data:{status:'approved'}})).ok());
@@ -61,6 +62,43 @@ try {
  assert.equal((await fetch(origin+'/api/community/account/avatar?v='+profile.avatar.split('v=')[1])).status,401);
  api.close();api=createCommunityApi(options);
  assert.equal((await fetch(origin+project.bannerUrl)).headers.get('content-type'),'image/jpeg','重启后图片仍可读取');
+ // Enter a project with no artwork, then open the uploaded project with both image requests held.
+ await page.goto(origin + '/plaza');
+ await page.locator('a.community-card-link[href*="project=campus-agent"]').first().click();
+ await page.locator('.detail-hero-media .community-art svg').waitFor();
+ await page.goBack();
+ const uploadedLink = page.getByRole('link', { name: '四图上传验收', exact: true });
+ await uploadedLink.waitFor();
+ const imagePaths = [project.imageUrl, project.bannerUrl];
+ const heldImages = url => imagePaths.includes(url.pathname);
+ const { promise: release, resolve: releaseImages } = Promise.withResolvers();
+ await page.route(heldImages, async route => { await release; await route.continue(); });
+ try {
+   await uploadedLink.click();
+   await page.waitForFunction(([cover, banner]) =>
+     document.querySelector('.detail-hero-thumbnail img')?.getAttribute('src') === cover &&
+     document.querySelector('.detail-hero-media img')?.getAttribute('src') === banner, imagePaths);
+   assert.equal(await page.locator('.detail-hero .community-art svg:visible').count(), 0,
+     '等待上传的封面和横幅时，不应显示默认海报');
+ } finally {
+   releaseImages();
+   await page.unrouteAll({ behavior: 'wait' });
+ }
+ await page.waitForFunction(() => [...document.querySelectorAll('.detail-hero .community-art img')]
+   .every(image => image.complete && image.naturalWidth > 0));
+ await page.route(origin + project.bannerUrl, route => route.abort());
+ await page.reload();
+ await page.locator('.detail-hero-media .community-art svg').waitFor();
+ assert.equal(await page.locator('.detail-hero-thumbnail .community-art svg').count(), 0);
+ await page.unroute(origin + project.bannerUrl);
+ const publicImage = await fetch(origin + project.bannerUrl);
+ const etag = publicImage.headers.get('etag');
+ assert.ok(etag);
+ assert.equal(publicImage.headers.get('cache-control'), 'private, no-cache');
+ const revalidate = () => fetch(origin + project.bannerUrl, { headers: { 'If-None-Match': etag } });
+ const unchanged = await revalidate();
+ assert.equal(unchanged.status, 304);
+ assert.equal((await unchanged.arrayBuffer()).byteLength, 0);
  for(const width of [1440,390,320]) {
   await page.setViewportSize({width,height:950});
   await page.goto(origin+'/plaza?project='+id);
@@ -91,6 +129,7 @@ try {
  await page.getByLabel('项目简介',{exact:false}).fill('修改后仍保留四张图');
  await page.getByRole('button',{name:'提交审核',exact:true}).click();await page.waitForURL(/submitted=/);
  project=await context.request.get(origin+'/api/community/projects/'+id).then(res=>res.json());assert.equal(project.showcaseImages.length,2);
+ assert.equal((await revalidate()).status, 404, '项目重新待审后，旧缓存也需通过可见性检查');
  await page.goto(origin+'/plaza?view=publish&edit='+id);
  await page.getByLabel('项目链接（选填）').fill('https://example.test/demo');
  await page.getByRole('button',{name:'提交审核',exact:true}).click();await page.waitForURL(/submitted=/);

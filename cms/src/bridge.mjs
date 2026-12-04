@@ -16,7 +16,7 @@ export function allowedRoute(path, method = 'GET') {
   if (/^staff\/home-pins\/(events|projects)$/.test(path)) return method === 'GET' || method === 'POST';
   if (/^project-media\/[a-f0-9]{64}\.jpg$/.test(path)) return method === 'GET';
   if (path === 'staff/projects') return method === 'GET' || method === 'POST';
-  if (/^staff\/projects\/[A-Za-z0-9_-]+(?:\/review)?$/.test(path)) return method === 'POST';
+  if (/^staff\/projects\/[A-Za-z0-9_-]+(?:\/(?:review|remove))?$/.test(path)) return method === 'POST';
   if (['staff/work-queue', 'staff/traffic'].includes(path) || userRead.test(path) || isUserActivityRoute(path)) return method === 'GET';
   if (userAction.test(path)) return method === 'POST';
   return patterns.some((re) => re.test(path));
@@ -40,7 +40,7 @@ export async function business(path, { method = 'GET', body, query, actorId = 'o
       'Content-Type': 'application/json',
       'x-community-request': '1',
       'x-01-staff-role':
-        role === 'owner' && (userRead.test(path) || ownerAction(path)) ? 'owner' : 'operator',
+        role === 'owner' && (userRead.test(path) || ownerAction(path) || /^staff\/projects\/[A-Za-z0-9_-]+\/remove$/.test(path)) ? 'owner' : 'operator',
       'x-01-staff-id': String(actorId),
       'x-01-staff-secret': localSecret('bridge.key', 'COMMUNITY_STAFF_BRIDGE_SECRET'),
     },

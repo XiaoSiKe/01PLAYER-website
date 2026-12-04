@@ -39,7 +39,7 @@ function ReviewFilters({ tab, filter, counts, onChange }) {
   </div>;
 }
 
-function Review({ row, events, tab, reload, onEdit }) {
+function Review({ row, events, tab, reload, onEdit, canManageProject, onDeleted }) {
   const { t } = useDeskLanguage();
   const [note, setNote] = useState(''),
     [error, setError] = useState(''),
@@ -55,8 +55,21 @@ function Review({ row, events, tab, reload, onEdit }) {
   async function review(status) {
     setBusy(true);
     try {
-      await desk('staff/' + tab + '/' + row.id + '/review', { status, note });
+      await desk('staff/' + tab + '/' + row.id + '/review', { status, note, reviewRevision: row.reviewRevision });
       await reload();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeProject() {
+    if (!window.confirm(t('确认删除「{0}」？相关招募、喜欢和收藏也会移除。', [row.name]))) return;
+    setBusy(true);
+    setError('');
+    try {
+      await desk('staff/projects/' + row.id + '/remove', { expectedRevision: row.reviewRevision });
+      onDeleted();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -124,7 +137,10 @@ function Review({ row, events, tab, reload, onEdit }) {
           </>
         )}
         {row.reviewNote && <p><strong>{t('审核备注')}</strong><br />{row.reviewNote}</p>}
-        {row.status === 'returned' && row.createdByStaff && <Action onClick={() => onEdit(row)}>{t('修改并重新提交')}</Action>}
+        {canManageProject && <div className="op-line">
+          <Action disabled={busy} onClick={() => onEdit(row)}>{t('编辑项目')}</Action>
+          <Action disabled={busy} onClick={removeProject}>{t('删除项目')}</Action>
+        </div>}
         {error && (
           <div role="alert">
             <p>{t(error)}</p>
@@ -143,7 +159,7 @@ function Review({ row, events, tab, reload, onEdit }) {
     </details>
   );
 }
-export default function Operations({ initialTab }) {
+export default function Operations({ initialTab, isOwner }) {
   const { t } = useDeskLanguage();
   const [tab, setTab] = useState(Object.hasOwn(deskTabs, initialTab) ? initialTab : 'events'),
     [rows, setRows] = useState([]),
@@ -240,7 +256,7 @@ export default function Operations({ initialTab }) {
         }
         if (initialEdit.current) {
           const target = result.find((r) => r.id === initialEdit.current
-            && (tab === 'events' || (r.createdByStaff && r.status === 'returned')));
+            && (tab === 'events' || isOwner || r.createdByStaff));
           initialEdit.current = null;
           if (target) setSelected(target);
           else syncAddress({ edit: null });
@@ -253,7 +269,7 @@ export default function Operations({ initialTab }) {
     }
     void read();
     return () => request.abort();
-  }, [addressReady, tab, event, rosterStatus, revision]);
+  }, [addressReady, tab, event, rosterStatus, revision, isOwner]);
   function refresh() {
     setRevision(value => value + 1);
   }
@@ -289,7 +305,7 @@ export default function Operations({ initialTab }) {
     if (editGuard.current && !editGuard.current()) return;
     setSelected(null);
     syncAddress({ edit: null, new: null });
-    if (tab === 'events') refresh();
+    if (tab === 'events' || tab === 'projects') refresh();
   }
   const sourceRows = tab === 'projects' ? rows.filter(row =>
     (source === 'all' || Boolean(row.eventId) === (source === 'event')) && (!author || row.author === author)) : rows;
@@ -374,21 +390,22 @@ export default function Operations({ initialTab }) {
           }}
         />
       ) : selected && tab === 'projects' ? (
-        <ProjectEditor
-          key={selected.id || 'new'}
-          item={selected}
-          events={events}
-          guard={editGuard}
-          onBack={creatingProject ? returnToList : undefined}
-          onSaved={() => {
-            setSelected(null);
-            setFilter('pending');
-            setListPage(1);
-            setNotice('作品已提交审核。');
-            syncAddress({ edit: null, new: null, filter: 'pending' });
-            refresh();
-          }}
-        />
+        <>
+          <ProjectEditor
+            key={selected.reviewRevision || selected.revision || selected.id || 'new'}
+            item={selected}
+            events={events}
+            guard={editGuard}
+            correcting={Boolean(selected.id && !selected.createdByStaff)}
+            onBack={creatingProject ? returnToList : undefined}
+            onSaved={saved => {
+              setSelected(saved);
+              setNotice(creatingProject || (selected.createdByStaff && selected.status === 'returned') ? '项目已发布。' : '作品修改已保存。');
+              syncAddress({ edit: saved.id, new: null });
+            }}
+          />
+          {notice && <p role="status">{t(notice)}</p>}
+        </>
       ) : (
         <>
           {tab === 'projects' && <div className="op-tabs op-category-tabs" role="group" aria-label={t('投稿来源')}>
@@ -475,7 +492,9 @@ export default function Operations({ initialTab }) {
                     <Action onClick={() => go('registrations', r.id)}>{t('报名名单')} ↗</Action>
                   </div>
                 ) : (
-                  <Review key={r.id} row={r} events={events} tab={tab} reload={refresh} onEdit={edit} />
+                  <Review key={r.id} row={r} events={events} tab={tab} reload={refresh} onEdit={edit}
+                    canManageProject={tab === 'projects' && (isOwner || Boolean(r.createdByStaff))}
+                    onDeleted={() => { setNotice('项目已删除。'); refresh(); }} />
                 ),
               )}
               {!visibleRows.length && (

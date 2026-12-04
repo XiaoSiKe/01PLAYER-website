@@ -19,7 +19,8 @@ export default function ProjectEditor({ item, events, guard, onBack, onSaved, co
   const [users, setUsers] = useState(null);
   const [usersError, setUsersError] = useState('');
   const [usersRevision, setUsersRevision] = useState(0);
-  const title = correcting ? '修改作品' : item.id ? '修改退回作品' : deskCreateLabels.projects;
+  const sourceName = item.eventName || events.find(event => event.id === item.eventId)?.name || item.externalSource;
+  const title = correcting ? '修改作品' : item.id ? '编辑项目' : deskCreateLabels.projects;
 
   useEffect(() => {
     if (correcting) return;
@@ -63,7 +64,7 @@ export default function ProjectEditor({ item, events, guard, onBack, onSaved, co
       submissionId.current ??= crypto.randomUUID();
       const path = item.id ? 'staff/projects/' + item.id + (correcting ? '/edit' : '') : 'staff/projects';
       const saved = await desk(path, { ...values, showcaseImages: JSON.parse(values.showcaseImages || '[]'), id: submissionId.current,
-        ...(correcting && { expectedRevision: item.revision }) });
+        ...(item.id && { expectedRevision: item.revision || item.reviewRevision }) });
       setDirty(false);
       onSaved(saved);
     } catch (error) {
@@ -102,11 +103,11 @@ export default function ProjectEditor({ item, events, guard, onBack, onSaved, co
         </div>}
         <Field label={t("项目简介")} name="summary" defaultValue={item.summary} required maxLength={20} />
         <Field label={t("项目介绍")} name="description" defaultValue={item.description} required multiline />
-        <ProjectImageFields value={item} staffPreview allowMissingExisting={correcting} t={t} onDirty={() => setDirty(true)} />
+        <ProjectImageFields value={item} staffPreview allowMissingExisting={Boolean(item.id)} t={t} onDirty={() => setDirty(true)} />
         <div className="op-form-grid">
           
           <Field label={t("项目链接（选填）")} name="demoUrl" type="url" defaultValue={item.demoUrl} />
-          {correcting ? (item.eventName || item.externalSource) && <p>{item.eventName || item.externalSource}</p> : <><label className="community-field">
+          {correcting ? sourceName && <p>{sourceName}</p> : <><label className="community-field">
             <span>{t("关联玩家计划（选填）")}</span>
             <DeskSelect aria-label={t('关联活动')} name="eventId" value={eventId} onChange={event => setEventId(event.target.value)}>
               <option value="">{t("自主投稿")}</option>
@@ -120,7 +121,7 @@ export default function ProjectEditor({ item, events, guard, onBack, onSaved, co
         </div>
         {error && <p role="alert">{t(error)}</p>}
         <div className="op-line">
-          <Action type="submit" disabled={!correcting && !users?.length}>{busy ? t("正在提交…") : t(correcting ? '保存作品' : '提交审核')}</Action>
+          <Action type="submit" disabled={!correcting && !users?.length}>{busy ? t("正在提交…") : t(!item.id || (!correcting && item.status === 'returned') ? '直接发布' : '保存作品')}</Action>
         </div>
       </fieldset>
     </form>
