@@ -184,6 +184,7 @@
   .gallery-detail-inner { padding-inline: 16px; }
   .community-page--detail .detail-hero-caption { margin-top: -6px; padding-bottom: 22px; gap: 10px; }
   .detail-hero-thumbnail { display: none; }
+  .discovery-detail--project .detail-hero-thumbnail { display: block; flex-basis: 52px; height: 52px; }
   .community-page--detail .detail-hero-copy h1 { font-size: clamp(30px, 6vw, 38px); }
   .discovery-detail .detail-section-actions { gap: 6px; }
   .community-page .discovery-detail .detail-section-actions :is(.gallery-demo-link, .project-detail-edit, .detail-action-link, .detail-share-button) {

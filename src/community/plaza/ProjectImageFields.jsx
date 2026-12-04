@@ -62,7 +62,7 @@ function ImageSlot({ label, value, onChange, wide = false, staffPreview = false,
 
 export default function ProjectImageFields({ value, staffPreview = false, allowMissingExisting = false, onDirty, t = identity }) {
   const initial = value || {};
-  const [cover,setCover] = useState(typeof initial.imageUrl === 'string' ? initial.imageUrl : '');
+  const [avatar,setAvatar] = useState(typeof initial.imageUrl === 'string' ? initial.imageUrl : '');
   const [banner,setBanner] = useState(typeof initial.bannerUrl === 'string' ? initial.bannerUrl : '');
   const [showcase,setShowcase] = useState(() => {
     try {
@@ -73,11 +73,13 @@ export default function ProjectImageFields({ value, staffPreview = false, allowM
   });
   return <fieldset className="project-image-fields">
     <legend>{t('项目图片')}</legend>
-    <input type="hidden" name="imageUrl" value={cover} />
+    <input type="hidden" name="imageUrl" value={avatar} />
     <input type="hidden" name="bannerUrl" value={banner} />
     <input type="hidden" name="showcaseImages" value={JSON.stringify(showcase.filter(Boolean))} />
-    <div className="project-image-pair"><ImageSlot t={t} staffPreview={staffPreview} label="卡片封面" required={!allowMissingExisting || Boolean(initial.imageUrl)} value={cover} onChange={value => {setCover(value);onDirty?.();}} />
-      <ImageSlot t={t} staffPreview={staffPreview} label="项目横幅" required={!allowMissingExisting || Boolean(initial.bannerUrl)} value={banner} onChange={value => {setBanner(value);onDirty?.();}} wide /></div>
+    <div className="project-image-pair">
+      <ImageSlot t={t} staffPreview={staffPreview} label="横幅封面" required={!allowMissingExisting || Boolean(initial.bannerUrl)} value={banner} onChange={value => {setBanner(value);onDirty?.();}} wide />
+      <ImageSlot t={t} staffPreview={staffPreview} label="项目头像" required={!allowMissingExisting || Boolean(initial.imageUrl)} value={avatar} onChange={value => {setAvatar(value);onDirty?.();}} />
+    </div>
     <div className="project-image-pair">{[0,1].map(index => <ImageSlot key={index} t={t} staffPreview={staffPreview} label={'作品展示图 '+(index+1)} value={showcase[index]} wide onChange={value => {onDirty?.();setShowcase(current => {
       const next=[...current];next[index]=value;return next;
     });}} />)}</div>

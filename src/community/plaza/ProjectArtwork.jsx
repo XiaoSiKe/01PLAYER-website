@@ -1,3 +1,4 @@
+import { projectCover } from './project-cover';
 import { useState } from 'react';
 import ResponsiveImage from '../../components/ResponsiveImage';
 
@@ -21,14 +22,14 @@ function PosterGraphic({ art }) {
   return <g stroke="currentColor" fill="none" strokeWidth="1.3" transform="translate(160 100) rotate(-16)">{circles.slice(0, 18).map(i => <rect key={i} x={-88+i*4.8} y={-65+i*3.5} width={176-i*9.6} height={130-i*7} />)}</g>;
 }
 
-export default function ProjectArtwork({ project, large = false, fit = 'cover' }) {
-  const imageUrl = large ? project.bannerUrl || project.imageUrl : project.imageUrl;
+export default function ProjectArtwork({ project, large = false, avatar = false, fit = 'cover' }) {
+  const imageUrl = avatar ? project.imageUrl : projectCover(project);
   const [failed, setFailed] = useState('');
   const art = ['map','echo','orbit','lens','garden'].includes(project.art) ? project.art : 'grid';
   const showImage = imageUrl && failed !== imageUrl;
   return <div className={`community-art${showImage ? '' : ' community-art--' + art}${large ? ' community-art--large' : ''}`}>
     {showImage
-      ? <ResponsiveImage key={imageUrl} src={imageUrl} alt={`${project.name}项目封面`} fit={fit} eager={large} fetchPriority={large ? 'high' : 'auto'} referrerPolicy="no-referrer" onError={() => setFailed(imageUrl)} />
+      ? <ResponsiveImage key={imageUrl} src={imageUrl} alt={`${project.name}${avatar ? '项目头像' : '项目封面'}`} fit={fit} eager={large} fetchPriority={large ? 'high' : 'auto'} referrerPolicy="no-referrer" onError={() => setFailed(imageUrl)} />
       : <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><PosterGraphic art={art} /></svg>}
   </div>;
 }

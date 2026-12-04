@@ -397,7 +397,7 @@ try {
   await page.getByLabel('项目介绍').fill('这是浏览器回归中的作品介绍。');
   await page.getByLabel('项目链接（选填）').fill('https://example.test/work');
   const projectImage=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');x.fillStyle='#555';x.fillRect(0,0,160,160);return c.toDataURL('image/png').split(',')[1];});
-  for(const label of ['卡片封面','项目横幅']) {
+  for(const label of ['项目头像','横幅封面']) {
     await page.getByLabel(label,{exact:true}).setInputFiles({name:'project.png',mimeType:'image/png',buffer:Buffer.from(projectImage,'base64')});
     await page.getByAltText(label+'预览',{exact:true}).waitFor();
   }
