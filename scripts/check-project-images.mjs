@@ -111,7 +111,8 @@ try {
   assert.equal(await page.getByText('查看原图',{exact:true}).count(),0);
   assert.equal(await page.locator('.detail-section-actions').getByRole('link',{name:'项目',exact:true}).count(),0);
   await page.waitForFunction(src=>document.querySelector('.detail-hero-media img')?.getAttribute('src')===src,project.bannerUrl);
-  assert.ok(await page.locator('.detail-hero-thumbnail').isVisible());
+  const avatarBox = await page.locator('.detail-hero-thumbnail').boundingBox();
+  assert.ok(avatarBox && avatarBox.width >= 44 && avatarBox.width === avatarBox.height);
   await page.waitForFunction(src=>document.querySelector('.detail-hero-thumbnail img')?.getAttribute('src')===src,project.imageUrl);
   await page.goto(origin+'/plaza?view=player&user='+user.id);
   await page.getByText('示例大学',{exact:true}).waitFor();
