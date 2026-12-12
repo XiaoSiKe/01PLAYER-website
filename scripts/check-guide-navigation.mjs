@@ -179,7 +179,10 @@ try {
     await project.waitForTimeout(650);assert.equal(await nav.getByRole('link',{name:'项目介绍',exact:true}).getAttribute('aria-current'),'location');
     // Simulate a browser that has accepted the click but has not started moving yet.
     // Keep the real navigation checks above, including the immediate aria-current assertion.
-    await project.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
+    // Start the delayed navigation on a fresh document. Native history and
+    // any scrollend events from the preceding real clicks must not interfere.
+    await project.goto(origin+'/plaza?project=campus-agent');
+    await recruitment.waitFor();
     await recruitment.evaluate(link => {
       link.addEventListener('click', event => event.preventDefault(), { once: true });
       link.click();
@@ -187,9 +190,17 @@ try {
     await project.waitForTimeout(300);
     assert.equal(await project.evaluate(() => scrollY), 0);
     assert.equal(await recruitment.getAttribute('aria-current'), 'location', '滚动首帧延迟时应保持目标高亮');
-    await project.evaluate(() => document.getElementById('project-recruitment').scrollIntoView({behavior:'instant'}));
+    // Let the browser finish scrolling before issuing a second scroll command.
+    await project.evaluate(() => {
+      document.addEventListener('scrollend', () => { document.body.dataset.arrived = 'yes'; }, {once:true});
+      document.getElementById('project-recruitment').scrollIntoView({behavior:'instant'});
+    });
+    await project.waitForFunction(() => document.body.dataset.arrived === 'yes');
+    assert.ok(await project.evaluate(() => scrollY > 0));
+    assert.equal(await recruitment.getAttribute('aria-current'), 'location');
     await project.keyboard.press('Home');
-    await project.waitForFunction(() => scrollY === 0 && document.querySelector('.detail-section-links [aria-current]')?.hash === '#project-overview');
+    await project.waitForFunction(() => scrollY === 0);
+    await project.waitForFunction(() => document.querySelector('.detail-section-links [aria-current]')?.hash === '#project-overview');
     await project.close();
   }
   assert.deepEqual(errors,[]);
