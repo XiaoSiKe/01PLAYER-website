@@ -64,3 +64,17 @@ test('event and album lookups follow published snapshots, new projects, photos a
   assert.deepEqual(eventAlbums(db), []);
   assert.deepEqual(publicRecruitments(db), []);
 });
+
+test('作品详情与公开主页不返回审核人员、内部建议，作者仍可读退回说明', () => {
+  const p = { id: 'work', ownerId: 'author', createdByStaff:'editor', status:'approved',
+    reviewedBy:'moderator', reviewNote:'internal', reviewedAt:'2026-12-01' };
+  const db = { reactions:[] };
+  for (const user of [null, {id:'other'}, {id:'author'}]) {
+    const view = serializeProject(p, user, db);
+    assert.equal(view.reviewedAt, p.reviewedAt);
+    for(const key of ['createdByStaff','reviewedBy','reviewNote']) assert.ok(!Object.hasOwn(view,key),key);
+  }
+  const returned = {...p, status:'returned'};
+  assert.equal(serializeProject(returned,{id:p.ownerId},db).reviewNote, p.reviewNote);
+  assert.equal(serializeProject(returned,null,db).reviewNote, undefined);
+});

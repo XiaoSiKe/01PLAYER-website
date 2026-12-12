@@ -482,6 +482,11 @@ async function run() {
   const legacyDb = new DatabaseSync(join(data, 'cms.sqlite'));
   const legacy = legacyDb.prepare("INSERT INTO sections(title, section_key, rows, _status) VALUES ('零一商业','businesses','[]','published')").run();
   legacyDb.prepare("INSERT INTO _sections_v(parent_id, version_section_key, version_rows, version__status, latest) VALUES (?, 'businesses', '[]', 'published', 1)").run(legacy.lastInsertRowid);
+  const oldHome = [
+    {source:'战略、架构与发展', zh:'', hant:'', en:'Edited strategy'},
+    {source:'旧版标题', zh:'旧版自定义文字', hant:'', en:''},
+  ];
+  legacyDb.prepare("INSERT INTO sections(title, section_key, rows, _status) VALUES ('首页文案','copy-home',?,'published') ON CONFLICT(section_key) DO UPDATE SET rows=excluded.rows").run(JSON.stringify(oldHome));
   legacyDb.close();
   const server = command([join(root,'server/start.mjs')], root, {...env, NODE_ENV:'test', PORT:String(sitePort)});
   const cmsServer = command([next,'start','-H','127.0.0.1','-p',String(cmsPort)], cms, env);
@@ -498,6 +503,15 @@ async function run() {
     console.log('核验登录、运营权限与只读运维看板…');
     const auth = (await endpoint('staff/login',{method:'POST',body:{email,password}})).token;
     assert.ok(auth);
+    const home = (await endpoint('sections?where[sectionKey][equals]=copy-home&limit=1',{auth})).docs[0];
+    const titleRow = home.rows.find(row => row.source === '战略发展与Q&A');
+    assert.equal(titleRow.en, 'Edited strategy');
+    titleRow.en = 'Updated strategy';
+    await endpoint('sections/' + home.id, {method:'PATCH',auth,body:{rows:home.rows,_status:'published'}});
+    const refreshed = (await published()).copy;
+    assert.equal(refreshed['战略发展与Q&A'].en, 'Updated strategy');
+    assert.equal(refreshed['旧版标题']['zh-Hans'], '旧版自定义文字');
+    console.log('通过：旧首页文案改名、原有值保留与再次发布。');
     const livePartners = (await published()).sections.partners;
     assert.equal(livePartners[0].name, '运营已维护的伙伴');
     assert.equal(livePartners.filter(row => row.id === 'yuanfang-zhigu').length, 1);
@@ -756,6 +770,12 @@ async function run() {
     if (process.env.EVENT_ENTRY_BROWSER === '1') {
       const {verifyEventEntry} = await import('./verify-event-entry-browser.mjs');
       await verifyEventEntry({site:previewOrigin,operator,desk});
+    }
+    if (process.env.EDITOR_BROWSER === '1') {
+      await checked(['scripts/check-operations-editor.mjs'],root,{
+        ...env, COMMUNITY_PREVIEW_URL:previewOrigin,
+      });
+      console.log('通过：后台编辑器断网重试、冲突保护、相册切换及作品筛选。');
     }
     console.log('通过：正式迁移与构建、后台权限、素材上传与保护、预览与发布隔离、活动报名审核、运维看板。');
   } catch (error) {

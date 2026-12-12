@@ -1,4 +1,5 @@
 import { publishPlayerIndex } from './player-login-index.mjs';
+import { importBusinessProjects } from './business-projects.mjs';
 import { projectImages } from './project-images.mjs';
 import { publicPlayer } from './public-player.mjs';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
@@ -41,7 +42,7 @@ function newPassword(value) {
   return password;
 }
 
-export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE || resolve('.local/community.json'), demo = false, secure = false, adminEmail = process.env.COMMUNITY_ADMIN_EMAIL, adminPassword = process.env.COMMUNITY_ADMIN_PASSWORD, eventsFile = process.env.COMMUNITY_EVENTS_FILE, publicRoot = resolve('public'),
+export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE || resolve('.local/community.json'), demo = false, includeBusinessArchive = false, secure = false, adminEmail = process.env.COMMUNITY_ADMIN_EMAIL, adminPassword = process.env.COMMUNITY_ADMIN_PASSWORD, eventsFile = process.env.COMMUNITY_EVENTS_FILE, publicRoot = resolve('public'),
   staffSecret = process.env.COMMUNITY_STAFF_BRIDGE_SECRET, passwordQueue = runPasswordWork, revision, playerIndexFile } = {}) {
   if (revision !== undefined && !/^[a-f0-9]{40}$/.test(revision)) throw Error('业务运行时提交号无效。');
   const imageDirectory = resolve(dirname(dataFile), 'project-media');
@@ -69,9 +70,9 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
       sessionsByToken = new Map(next.sessions.map(session => [session.token, session]));
     state = next;
   }
-  const index=publishPlayerIndex(playerIndexFile);
+  const loginIndex = publishPlayerIndex(playerIndexFile);
   function persist(next) {
-    const syncIndex=index && (next.users!==state.users || next.sessions!==state.sessions);
+    const syncIndex = loginIndex && (next.users !== state.users || next.sessions !== state.sessions);
     if (next.events !== state.events) {
       rememberEventSeries(next);
       reconcileEventArchives(next);
@@ -79,16 +80,17 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
     if (next.events !== state.events || next.projects !== state.projects) pruneHomePins(next);
     mkdirSync(dirname(dataFile), { recursive: true, mode: 0o700 });
     writeFileSync(`${dataFile}.tmp`, JSON.stringify(next, null, 2), { mode: 0o600 });
-    if (syncIndex) index.invalidate();
+    if (syncIndex) loginIndex.invalidate();
     renameSync(`${dataFile}.tmp`, dataFile);
     useState(next);
-    if (syncIndex) index.publish(next);
+    if (syncIndex) loginIndex.publish(next);
   }
   const initial = { ...state, instanceId: state.instanceId || randomUUID() };
   if (eventsFile) {
     const catalog = JSON.parse(readFileSync(eventsFile, 'utf8'));
     initial.events = importCatalog(catalog, state.events, demo);
   }
+  if (includeBusinessArchive) importBusinessProjects(initial);
   initial.events = backfillHistoricalEvents(initial.events);
   rememberEventSeries(initial, historicalTimeMachineAlbums);
   initializeRegistrationState(initial);
@@ -96,7 +98,7 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
   pruneHomePins(initial);
   if (Object.keys(initial).some(key => initial[key] !== state[key])) persist(initial);
   else useState(initial);
-  index?.publish(state);
+  loginIndex?.publish(state);
   const registrations = openRegistrations(dataFile, () => state, persist);
   const admitEnrollment = createEnrollmentLimiter();
   const traffic = createSiteTraffic(dataFile);
@@ -192,7 +194,7 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
     persist(db);
     return { data: { ok: true }, setCookie: cookie() };
   }
-  const canRead = (project, user) => project.status === 'approved' || project.ownerId === user?.id || user?.role === 'admin';
+  const canRead = (project, user) => project.status === 'approved' || (user && project.ownerId === user.id) || user?.role === 'admin';
   async function api(req, res, next = () => { res.statusCode = 404; res.end(); }) {
     let requestUrl;
     try { requestUrl = new URL(req.url, 'http://localhost'); } catch { res.writeHead(400); res.end(); return; }
@@ -438,7 +440,7 @@ export function createCommunityApi({ dataFile = process.env.COMMUNITY_DATA_FILE 
   return Object.assign(api, {
     instanceId: state.instanceId,
     activeAccountRevision: createAccountRevisionReader(dataFile),
-    close: () => { index?.close(); registrations.close(); traffic.close(); },
+    close: () => { loginIndex?.close(); registrations.close(); traffic.close(); },
     resolveUser: req => publicUser(identity(req).user),
     canLinkProject: (id, user) => {
       const project = rowsById(state.projects).get(id);

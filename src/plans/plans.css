@@ -1,0 +1,107 @@
+.plan-page, .mark-picker {
+  --plan-rule: color-mix(in srgb, currentColor 18%, transparent);
+  --plan-dim: color-mix(in srgb, currentColor 68%, transparent);
+  min-height: 100svh;
+  color: var(--site-ink);
+  background: var(--site-background);
+}
+.plan-wrap { width: min(1100px, 88%); margin: 0 auto; padding: clamp(96px,8.5vw,128px) 0 54px; }
+.plan-wrap :is(h1,h2,p,dl,dd) { margin: 0; }
+.plan-wrap a { color: inherit; text-decoration: none; }
+.plan-hero, .plan-columns { display: grid; align-items: center; gap: 7%; }
+.plan-hero { grid-template-columns: 1fr 27%; grid-template-rows: 1fr 1fr; gap: 18px 7%; padding: 0 0 clamp(16px,2vw,28px); }
+.plan-hero h1 { align-self: end; font-size: clamp(46px,6.8vw,92px); font-weight: 750; letter-spacing: -.055em; line-height: 1.14; }
+.plan-hero p { align-self: start; max-width: 27em; text-wrap: balance; font-size: clamp(19px,2vw,26px); line-height: 1.6; font-weight: 500; }
+.plan-mark { grid-column: 2; grid-row: 1 / 3; width: 100%; height: auto; }
+[data-theme="light"] .plan-mark, .mark-picker[data-dark="false"] img { filter: invert(1); }
+.plan-columns { grid-template-columns: 26% 1fr; align-items: start; border-top: 1px solid currentColor; }
+.plan-columns nav { position: sticky; top: 110px; padding: 44px 0; display: grid; gap: 3px; }
+.plan-columns nav a { display: flex; gap: 18px; padding: 9px 0; color: var(--plan-dim); font-size: 15px; line-height: 1.5; }
+.plan-columns nav a span { font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.plan-columns nav :is(a:hover,[aria-current]) { color: inherit; font-weight: 650; }
+.plan-section { padding: 50px 0; scroll-margin-top: 86px; font-size: 17px; line-height: 1.95; text-wrap: pretty; }
+.plan-section + .plan-section { border-top: 1px solid var(--plan-rule); }
+.plan-section h2 { font-size: clamp(24px,2.3vw,32px); letter-spacing: -.03em; line-height: 1.38; margin-bottom: 24px; text-wrap: balance; }
+.plan-section p + p { margin-top: 16px; }
+.plan-section dl { margin-top: 24px; }
+.plan-section dl div { display: grid; grid-template-columns: 9em 1fr; gap: 16px; padding: 16px 0; border-top: 1px solid var(--plan-rule); }
+.plan-section dt, .plan-note, .plan-section summary { font-weight: 650; }
+.plan-section .plan-note { margin-top: 22px; padding-left: 20px; border-left: 3px solid; }
+.plan-section details { border-block-start: 1px solid var(--plan-rule); }
+.plan-section details:last-child { border-bottom: 1px solid var(--plan-rule); }
+.plan-section summary { cursor: pointer; padding: 14px 0; display: flex; justify-content: space-between; align-items: center; }
+.plan-section summary::-webkit-details-marker { display: none; }
+.plan-section summary::after { content: '+'; font-size: 22px; font-weight: 400; }
+.plan-section details[open] summary::after { content: '−'; }
+.plan-section details p { padding: 0 0 24px; white-space: pre-line; font-size: 16px; }
+.plan-columns nav .plan-join { color: inherit; margin-top: 12px; border-top: 1px solid var(--plan-rule); padding-top: 18px; align-items: center; gap: 8px; font-weight: 600; }
+.plan-columns nav .plan-join span { font-size: 16px; padding: 0; }
+.plan-join:hover { text-decoration: underline; text-underline-offset: 4px; }
+.plan-wrap .plan-action { display: inline-flex; gap: 24px; align-items: center; padding: 10px 20px; font-size: 15px; font-weight: 600; background: var(--site-ink); color: var(--site-background); border-radius: 12px; }
+.plan-next, .mark-picker :is(header,footer) { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+.plan-next { border-top: 1px solid var(--plan-rule); padding: 10px 0; font-size: 16px; }
+.plan-next a { display: inline-flex; align-items: center; min-height: 44px; }
+.plan-next a:last-child { font-size: clamp(17px,1.55vw,21px); font-weight: 650; }
+.plan-next span { margin-left: 15px; }
+.plan-next a:hover, .mark-picker a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.mark-picker { --paper: white; --ink: black; background: var(--paper); color: var(--ink); }
+.mark-picker[data-dark="true"] { --paper: black; --ink: white; }
+.mark-picker .plan-wrap { padding: 42px 0 0; }
+.mark-picker h1 { font-size: clamp(24px,3vw,36px); letter-spacing: -.04em; }
+.mark-picker h2 { font-size: 20px; }
+.mark-picker :is(p,a) { font-size: 14px; }
+.mark-picker p { margin: 12px 0 30px; line-height: 1.6; color: var(--plan-dim); }
+.mark-picker button { border: 1px solid var(--plan-rule); background: none; font: inherit; color: inherit; cursor: pointer; padding: 8px 16px; border-radius: 10px; }
+.mark-picker header button { font-size: 14px; }
+.mark-picker section { border-top: 1px solid var(--plan-rule); padding: 24px 0 28px; }
+.mark-options { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+.mark-options button { position: relative; padding: 21px 6px 12px; min-width: 0; }
+.mark-options img { width: min(87%,128px); aspect-ratio: 1; height: auto; display: block; margin: 0 auto 8px; }
+.mark-options span { font-size: 13px; font-weight: 650; }
+.mark-picker details { margin-top: 10px; }
+.mark-picker summary { width: fit-content; font-size: 13px; line-height: 2.2; color: var(--plan-dim); cursor: pointer; }
+.mark-options small { position: absolute; top: 7px; left: 9px; font-size: 11px; color: var(--plan-dim); }
+.mark-options b { font-weight: 400; margin-left: 6px; }
+.mark-options button:hover, .mark-options [aria-pressed="true"] { border-color: currentColor; }
+.mark-options [aria-pressed="true"]::before { content: '✓'; position: absolute; top: 7px; right: 7px; font: 600 12px/20px system-ui; width: 20px; border-radius: 50%; background: var(--ink); color: var(--paper); }
+.mark-picker footer { padding: 20px 0; background: var(--paper); border-top: 1px solid; }
+.mark-picker output { font-weight: 650; word-spacing: .4em; }
+.mark-picker footer a { background: var(--ink); color: var(--paper); border-radius: 10px; font-weight: 600; padding: 12px 16px; }
+@media (max-width: 760px) {
+  .plan-wrap { width: calc(100% - 40px); padding-top: 88px; }
+  .plan-hero { grid-template-columns: 1fr clamp(68px,21vw,96px); grid-template-rows: auto auto; gap: 8px 4px; padding: 0 0 24px; }
+  .plan-mark { grid-row: 1; justify-self: end; margin-right: -6px; }
+  .plan-hero h1 { align-self: center; font-size: clamp(29px,9.5vw,56px); }
+  .plan-hero p { grid-column: 1 / -1; font-size: 18px; }
+  .plan-next { padding: 5px 0; font-size: 15px; }
+  .plan-next a:last-child { font-size: 16px; }
+  .plan-next span { margin-left: 8px; }
+  .plan-columns nav .plan-join { margin: 0; border: 0; padding: 8px 0; min-height: 44px; }
+  .plan-wrap .plan-action { display: flex; justify-content: center; }
+  .plan-columns { display: block; }
+  .plan-columns nav { position: static; padding: 16px 0; border-bottom: 1px solid var(--plan-rule); }
+  .plan-columns nav a { padding: 6px 0; font-size: 14px; }
+  .plan-section { padding: 32px 0; font-size: 16px; line-height: 1.85; }
+  .plan-section h2 { margin-bottom: 16px; }
+  .plan-section dl div { grid-template-columns: 1fr; gap: 3px; }
+  .mark-options { grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .mark-options button { padding: 21px 2px 8px; }
+  .mark-options [aria-pressed="true"]::before { top: 2px; right: 2px; }
+  .mark-options b { margin-left: 1px; }
+  .mark-picker header button { padding: 9px; }
+  .mark-picker output { font-size: 14px; word-spacing: 0; }
+}
+.plan-section p + details { margin-top: 18px; }
+
+/* Keep the original and five refinements together on laptop displays. */
+@media (min-width: 761px) {
+  .mark-picker .plan-wrap { padding-top: 22px; }
+  .mark-picker p { margin: 6px 0 14px; }
+  .mark-picker section { padding: 12px 0 6px; }
+  .mark-picker h2 { font-size: 18px; }
+  .mark-picker details { margin-top: 2px; }
+  .mark-options { margin-top: 8px; }
+  .mark-options button { padding: 14px 4px 8px; }
+  .mark-options img { width: min(78%, clamp(78px, calc(33svh - 197px), 132px)); margin-bottom: 2px; }
+  .mark-picker footer { padding: 10px 0; }
+}

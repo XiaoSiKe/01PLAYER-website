@@ -7,6 +7,9 @@ export const homeSectionPaths = {
 export const pagePaths = {
   players: '/players',
   plaza: '/plaza',
+  rebirth: '/plans/rebirth',
+  wallbreakers: '/plans/wallbreakers',
+  creators: '/plans/creators',
   earth: '/earth',
   mentors: '/mentors',
   leadership: '/leadership',

@@ -190,6 +190,14 @@ export function HomePinBadge({ position }) {
   </span>;
 }
 
+export function ProjectAuthors({ project, from, className }) {
+  const href = user => link('plaza', { view: 'player', user, from });
+  if (!project.team?.length) return <a className={className} href={href(publicAuthorId(project))}>{project.author}</a>;
+  return <span className={className}>{project.team.map((member, index) =>
+    <span key={member.id}>{index > 0 && '、'}<a href={href(member.id)}>{member.name}</a></span>
+  )}</span>;
+}
+
 function ProjectCard({ project, events, listContext, reactionsLoading, isReactionPending, onReaction, showHomePins }) {
   const likes = project.likes || 0;
   const saves = project.saves || 0;
@@ -215,7 +223,7 @@ function ProjectCard({ project, events, listContext, reactionsLoading, isReactio
   >
     <div className="community-card-meta">
       {showHomePins && <HomePinBadge position={project.homePinPosition} />}
-      {project.author && (actions ? <a className="community-card-author" href={link('plaza',{view:'player',user:publicAuthorId(project),from:link('plaza',listContext)})}>{project.author}</a> : <span className="community-card-author">{project.author}</span>)}
+      {project.author && (actions ? <ProjectAuthors className="community-card-author" project={project} from={link('plaza',listContext)} /> : <span className="community-card-author">{project.author}</span>)}
       <span className="community-card-tags">
         {project.recruitment && (actions ? <a className="community-badge" href={linkWithSource(link('plaza',{project:project.id,...listContext})+'#project-recruitment',link('plaza',listContext))}><FiUsers aria-hidden="true" />招募中</a> : <span className="community-badge"><FiUsers aria-hidden="true" />招募中</span>)}
         {project.example && (actions ? <a className="community-badge" href={link('plaza',{q:'示例'})}>示例</a> : <span className="community-badge">示例</span>)}

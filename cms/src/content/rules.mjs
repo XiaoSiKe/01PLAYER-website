@@ -62,11 +62,22 @@ export function validUrl(value, media = false) {
     return !url.username && !url.password && (['https:','http:'].includes(url.protocol) || (!media && ['mailto:','tel:'].includes(url.protocol)));
   } catch { return false; }
 }
-export function validateRows(rows, section, defaults) {
+const rowKey = row => row.id || row.source;
+const renamedHomeCopy = new Map([
+  ['战略、架构与发展', '战略发展与Q&A'],
+  ['战略、架构与发展（新窗口）', '战略发展与Q&A（新窗口）'],
+]);
+
+export function validateRows(rows, section, defaults, previous) {
   if (section === 'earthGuide') return validateGuide(rows);
   const shape = templateFor(section);
   if (!shape || !Array.isArray(rows) || rows.length > 1000) return '栏目条目格式无效。';
   const allowed = defaults && isFixedSection(section) ? new Set(defaults.map(row => row.id || row.source)) : null;
+  // Old fixed slots can be carried forward verbatim, never added or edited.
+  const retired = new Map();
+  if (allowed && Array.isArray(previous)) {
+    for (const row of previous) if (row && !allowed.has(rowKey(row))) retired.set(rowKey(row), JSON.stringify(row));
+  }
   const seen = new Set();
   function check(v,k,depth) {
     if (depth>8 || ['__proto__','constructor','prototype'].includes(k)) throw Error('字段层级或名称无效。');
@@ -86,7 +97,7 @@ export function validateRows(rows, section, defaults) {
       if (!row || Array.isArray(row) || typeof row!=='object') throw Error('条目格式无效。');
       const identity=row.id || row.source || (section==='menu' ? row.label : section==='researchThemes' ? row.title : null);
       if(!identity || typeof identity!=='string' || seen.has(identity))throw Error('条目标识缺失或重复。');
-      if (allowed && !allowed.has(identity)) throw Error('本栏目的固定条目标识无效。');
+      if (allowed && !allowed.has(identity) && retired.get(identity) !== JSON.stringify(row)) throw Error('本栏目的固定条目标识无效。');
       seen.add(identity); check(row,'',0);
       if (row.id && section !== 'siteAssets' && !/^[a-z0-9_-]{1,120}$/i.test(row.id)) throw Error('固定标识格式无效。');
       for (const field of required[section]||[]) {
@@ -111,7 +122,14 @@ export function validateRows(rows, section, defaults) {
 // Keep drafts, order, removals and operator overrides. New immutable slots are appended.
 export function mergeCatalogDefaults(section, current, defaults) {
   if (!Array.isArray(current)) return structuredClone(defaults);
-  const identity = row => row.id || row.source || (section==='menu' ? row.label : section==='researchThemes' ? row.title : '');
+  if (section === 'copy-home') {
+    const existing = new Set(current.map(rowKey));
+    current = current.map(row => {
+      const source = renamedHomeCopy.get(row.source);
+      return source && !existing.has(source) ? { ...row, source } : row;
+    });
+  }
+  const identity = row => rowKey(row) || (section==='menu' ? row.label : section==='researchThemes' ? row.title : '');
   const originals = new Map(defaults.map(row=>[identity(row),row]));
   const previouslyUnkeyed = new Map(defaults.map(row=>[section==='menu' ? row.label : row.title,row]));
   const seen=new Set();

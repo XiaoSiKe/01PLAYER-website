@@ -18,7 +18,7 @@ import { publicAuthorId } from '../../../server/project-author.mjs';
 const listPageSize = 20;
 const unpinnedPosition = homePinLimit + 1;
 const activityFilters = { all: '全部', ...eventCategories };
-const projectSources = { all: '全部', event: '零一赛事', independent: '自主投稿' };
+const projectSources = { all: '全部', event: '玩家计划', independent: '自主投稿' };
 const statusIcons = { pending: FiClock, approved: FiCheckCircle, returned: FiCornerUpLeft, rejected: FiXCircle };
 const reviewDate = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -153,9 +153,11 @@ function Review({ row, events, tab, reload, onEdit, canManageProject, onDeleted 
         )}
         {project && row.author && <p className="op-review-author">
           <span>{t('作者')}</span>
-          <a href={row.accountId ? '/admin/community-users?user=' + encodeURIComponent(row.accountId)
+          {row.team?.length ? row.team.map(member => (
+            <a key={member.id} href={'/plaza?view=player&user=' + encodeURIComponent(member.id)}>{member.name} ↗</a>
+          )) : <a href={row.accountId ? '/admin/community-users?user=' + encodeURIComponent(row.accountId)
             : row.status === 'approved' && !row.ownerId ? '/plaza?view=player&user=' + encodeURIComponent(publicAuthorId(row))
-              : deskHref('projects', '&author=' + encodeURIComponent(row.author))}>{row.author} ↗</a>
+              : deskHref('projects', '&author=' + encodeURIComponent(row.author))}>{row.author} ↗</a>}
         </p>}
       </div>
     </details>
@@ -245,6 +247,9 @@ export default function Operations({ initialTab, isOwner }) {
         // Older shared community services return the existing event array for every view.
         const eventList = Array.isArray(eventData) ? eventData : eventData.events;
         const result = tab === 'events' ? eventList : recordData;
+        if (!Array.isArray(eventList) || (tab !== 'registrations' && !Array.isArray(result))) {
+          throw Error('运营服务暂时无法连接，请稍后重试。');
+        }
         if (tab === 'events') setSeriesNames(eventData.series ?? [...new Set(eventList.map(row => row.series).filter(Boolean))]);
         setEvents(eventList);
         if (tab === 'registrations') {

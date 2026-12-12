@@ -9,7 +9,12 @@ import { trafficPages } from './data/traffic-pages';
 import './styles.css';
 import './theme.css';
 
+const loadPlan = () => import('./plans/PlanPage');
 const pages = {
+  rebirth: loadPlan,
+  wallbreakers: loadPlan,
+  creators: loadPlan,
+  ...(import.meta.env.DEV ? { 'plan-marks': () => import('./plans/MarkPicker') } : {}),
   'time-machine': () => import('./time-machine/TimeMachinePage'),
   ...listingPages,
   earth: () => import('./earth-guide/EarthGuidePage'),

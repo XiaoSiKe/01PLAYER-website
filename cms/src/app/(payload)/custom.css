@@ -894,6 +894,7 @@ html[data-theme] .specular-button.op-action {
   align-items: end;
   gap: 8px;
   width: 100%;
+  grid-column: 1 / -1;
 }
 .op-event-editor .op-cover-field .op-action { min-height: 40px; padding-inline: 10px; white-space: nowrap; }
 @container event-editor (min-width: 560px) {
@@ -902,7 +903,10 @@ html[data-theme] .specular-button.op-action {
 }
 @container event-editor (min-width: 760px) {
   .op-event-editor .op-event-info-fields {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(98px, .65fr) minmax(204px, 1.65fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(98px, .72fr) minmax(128px, .95fr) minmax(210px, 1.52fr);
+  }
+  .op-event-info-fields .op-cover-field {
+    grid-column: auto;
   }
   .op-event-sections {
     grid-template-columns: minmax(170px, 223px) minmax(226px, 1.012fr) minmax(342px, 1.558fr);

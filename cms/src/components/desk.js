@@ -14,7 +14,7 @@ export async function readDeskJson(url, options, signal, timeoutMs = 20000) {
       error.status = res.status;
       throw error;
     }
-    if (result === null) throw Error('运营服务暂时无法连接，请稍后重试。');
+    if (!result || typeof result !== 'object') throw Error('运营服务暂时无法连接，请稍后重试。');
     return result;
   } catch (error) {
     if (signal?.aborted) throw signal.reason || error;
@@ -37,6 +37,10 @@ export async function readProjectUsers(signal) {
   let page = 1;
   while (true) {
     const result = await desk('staff/users', undefined, { status: 'all', page: String(page), pageSize: '100' }, signal);
+    if (!Array.isArray(result.items) || result.page !== page || !Number.isSafeInteger(result.totalPages)
+        || result.totalPages < 0 || (page < result.totalPages && !result.items.length)) {
+      throw Error('用户分页数据异常，请重新读取。');
+    }
     for (const user of result.items) users.set(user.id, user);
     if (result.page >= result.totalPages) return [...users.values()];
     page = result.page + 1;

@@ -37,6 +37,9 @@ try {
       await cards.first().waitFor();
       const order = () => cards.locator('.community-list-card-title').allTextContents();
       const initial = await order();
+      const all = page.locator('.plaza-results .community-list-card-title');
+      assert.deepEqual(await all.allTextContents(), ['Project d', 'Project c', 'Project b', 'Project a']);
+      assert.equal(await page.locator('.plaza-results .community-pin-badge').count(), pinned);
       if (pinned === 1) assert.equal(initial[0], 'Project a');
       if (pinned === 3) assert.deepEqual(initial, ['Project c', 'Project a', 'Project b']);
       const card = page.locator('.community-list-card').filter({ has: page.getByRole('link', { name: 'Project c', exact: true }) }).first();

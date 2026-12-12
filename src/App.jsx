@@ -35,7 +35,7 @@ import ShutterWordmark from './components/ShutterWordmark';
 import PerspectiveTunnelHero from './components/ui/perspective-tunnel-hero';
 import SocialIcon from './components/SocialIcon';
 import { socialChannels, extraFooterLinks } from './data/social';
-import { businesses } from './data/business';
+import { carouselPlans } from './plans/plans';
 import { contactQr, wechatChannel } from './data/community';
 import { homeSectionFromPath, homeSectionPaths, pagePaths } from './data/page-paths';
 import { COMMUNITY_SLOGAN, COMMUNITY_SLOGAN_EN, CORE_ENTRIES } from './data/positioning';
@@ -426,7 +426,7 @@ export default function App({ restorePosition = false }) {
             <ViewportMount className="home-business-carousel" minHeight="var(--business-placeholder-height, 640px)">
               <Suspense fallback={<LoadingSlot />}>
               <FlexCarousel
-                items={businesses}
+                items={carouselPlans}
                 preset="liquid"
                 intro="rise"
                 cardHeight={0.5}

@@ -196,7 +196,7 @@ export default buildConfig({
               data.title = originalDoc.title;
             }
             const defaults = catalog.find((item) => item.key === data.sectionKey)?.rows;
-            const ok = validateRows(data.rows ?? originalDoc?.rows, data.sectionKey, defaults);
+            const ok = validateRows(data.rows ?? originalDoc?.rows, data.sectionKey, defaults, originalDoc?.rows);
             if (ok !== true) throw new APIError(ok, 400);
             return data;
           },
