@@ -1,11 +1,10 @@
 import FilterSearch from '../FilterSearch';
 import useMediaQuery from '../../components/useMediaQuery';
-import { publicAuthorId } from '../../../server/project-author.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { FiArrowUpRight, FiBookmark, FiHeart, FiUsers } from 'react-icons/fi';
 import ChoiceMenu from '../../components/ChoiceMenu';
 import CommunityPage from '../CommunityPage';
-import { Button, DetailHero, DetailSections, DetailShare, Empty, Frame, ProjectGrid, RecruitmentInfo, Source } from '../CommunityUi';
+import { Button, DetailHero, DetailSections, DetailShare, Empty, Frame, ProjectAuthors, ProjectGrid, RecruitmentInfo, Source } from '../CommunityUi';
 import { communityLink as link } from '../api';
 import { listFilters, matchesSearch, selectedOption, updateFilters } from '../filters';
 import { accountLink, pageLocation, linkWithSource } from '../account/navigation';
@@ -34,9 +33,7 @@ function PlazaListing({ data, isReactionPending, reactToProject }) {
   useEffect(() => updateFilters('plaza', { q: search, source, sort }), [search, source, sort]);
   const eventNames = new Map(data.events.map(event => [event.id, event.name]));
   const filters = listFilters('plaza', {source, sort, q:search});
-  const filtering = Object.keys(filters).length > 0;
   const featured = useMemo(() => featuredInSlots([...data.projects].sort(newestProjectFirst), 3), [data.projects]);
-  const featuredIds = new Set(featured.map(project => project.id));
   const findProjects = query => data.projects.filter(project => {
     const origin = project.eventId ? 'club' : 'independent';
     return (selectedSource === 'all' || selectedSource === origin)
@@ -44,7 +41,6 @@ function PlazaListing({ data, isReactionPending, reactToProject }) {
       && matchesSearch([project.name, project.summary, project.author, eventNames.get(project.eventId), project.externalSource, project.example ? '示例' : '', project.recruitment ? '招募中' : ''], query);
   }).sort(sort === 'popular' ? mostLiked : newestProjectFirst);
   const projects = findProjects(search);
-  const listed = filtering ? projects : projects.filter(project => !featuredIds.has(project.id));
   const resultHref = project => linkWithSource(link('plaza', {project:project.id,...filters}),link('plaza',filters));
   return <>
     <section className="plaza-popular" aria-label="优先项目">
@@ -54,7 +50,7 @@ function PlazaListing({ data, isReactionPending, reactToProject }) {
     <section className="plaza-results" aria-labelledby="plaza-results-title">
       <header className="plaza-tools">
         <div className="plaza-results-heading">
-          <h2 id="plaza-results-title" className="plaza-results-title">更多项目</h2>
+          <h2 id="plaza-results-title" className="plaza-results-title">全部作品</h2>
           {!mobile && <Button size="sm" shineOnInteraction href={accountLink('publish', link('plaza', filters))}>发布项目</Button>}
         </div>
         <div className="community-filter-controls">
@@ -81,8 +77,8 @@ function PlazaListing({ data, isReactionPending, reactToProject }) {
         </div>
       </header>
       <p className="community-results" role="status">{projects.length} 个公开项目</p>
-      {(filtering || listed.length > 0) && <ProjectGrid projects={listed} listContext={filters} events={data.events} reactionsLoading={data.sessionPending} showHomePins
-        isReactionPending={isReactionPending} onReaction={reactToProject} empty="没有找到符合条件的项目。" />}
+      <ProjectGrid projects={projects} listContext={filters} events={data.events} reactionsLoading={data.sessionPending} showHomePins
+        isReactionPending={isReactionPending} onReaction={reactToProject} empty="没有找到符合条件的项目。" />
     </section>
   </>;
 }
@@ -96,7 +92,7 @@ function ProjectDetail({ data, user, isReactionPending, reactToProject }) {
     return () => cancelAnimationFrame(frame);
   }, [p?.id]);
   if (!p || p.unavailable) return <Empty>{p?.unavailable || '没有找到这个项目。'}</Empty>;
-  const authorLink = link('plaza',{view:'player',user:publicAuthorId(p),from:pageLocation()});
+  const authors = <ProjectAuthors className="project-author-link" project={p} from={pageLocation()} />;
   const statusLink = p.status === 'approved' ? link('plaza') : accountLink('account',pageLocation(),'plaza');
   const canEdit = user && p.ownerId === user.id;
   const sections = [];
@@ -122,7 +118,7 @@ function ProjectDetail({ data, user, isReactionPending, reactToProject }) {
   return <div className="discovery-detail discovery-detail--project">
     <DetailHero title={p.name} subtitle={p.summary}
       thumbnail={<ProjectArtwork project={p} avatar />} attribution={<>
-        <a className="project-author-link" href={authorLink}>{p.author}</a>
+        {authors}
         <Source project={p} events={data.events} />
         <a href={statusLink}>{reviewStatuses[p.status]}</a>
       </>}>
@@ -159,7 +155,7 @@ function ProjectDetail({ data, user, isReactionPending, reactToProject }) {
         </article>
         <aside className="project-detail-side detail-sidebar" aria-labelledby="project-info-title">
           <h2 id="project-info-title">项目信息</h2>
-          <dl className="project-detail-facts"><div><dt>作者</dt><dd><a className="project-author-link" href={authorLink}>{p.author}</a></dd></div>
+          <dl className="project-detail-facts"><div><dt>{p.team?.length ? '所属团队' : '作者'}</dt><dd>{authors}</dd></div>
             <div><dt>项目来源</dt><dd><Source project={p} events={data.events} /></dd></div>
             <div><dt>状态</dt><dd><a href={statusLink}>{reviewStatuses[p.status]}</a>{p.example && <> · <a href={link('plaza',{q:'示例'})}>示例作品</a></>}</dd></div></dl>
           {p.reviewNote && <p>修改建议：{p.reviewNote}</p>}

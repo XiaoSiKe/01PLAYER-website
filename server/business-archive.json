@@ -1,0 +1,137 @@
+[
+  {
+    "id": "business-ezcut",
+    "name": "零一快剪",
+    "summary": "把交付质量立住，客户看了不烧心！",
+    "demoUrl": "https://ezcut.01aiedu.com/",
+    "imageUrl": "/images/business-ezcut.png",
+    "team": [
+      {
+        "id": "roster-yuhua",
+        "name": "玉华",
+        "avatar": "/images/business-members-ezcut/01-yuhua.webp",
+        "university": ""
+      },
+      {
+        "id": "roster-CurvatureSoup",
+        "name": "徐裕恒",
+        "avatar": "/images/business-members-ezcut/02-xuyuheng.webp",
+        "university": "福州大学"
+      },
+      {
+        "id": "roster-wu-yaohui",
+        "name": "吴耀辉",
+        "avatar": "/images/business-members-ezcut/03-wuyaohui.webp",
+        "university": "福建农林大学"
+      }
+    ]
+  },
+  {
+    "id": "business-exdrink",
+    "name": "零一拓饮",
+    "summary": "从一杯好味道，到生活的小美好！",
+    "demoUrl": "https://exdrink.01aiedu.com/",
+    "imageUrl": "/images/business-exdrink.png",
+    "team": [
+      {
+        "id": "roster-Dirgerx",
+        "name": "王云重",
+        "avatar": "/images/business-members-exdrink/01-wangyunzhong.jpg",
+        "university": "福州大学"
+      },
+      {
+        "id": "roster-SadSan233",
+        "name": "San",
+        "avatar": "/images/business-members-exdrink/02-san.jpg",
+        "university": "韶关学院"
+      },
+      {
+        "id": "roster-miracle-fjnu",
+        "name": "Miracle",
+        "avatar": "/images/business-members-exdrink/03-miracle.jpg",
+        "university": "福建师范大学"
+      }
+    ]
+  },
+  {
+    "id": "business-smartbot",
+    "name": "零一智械",
+    "summary": "让 AI 触手可及，让好奇得到回应！",
+    "demoUrl": "https://smartbot.01aiedu.com/",
+    "imageUrl": "/images/business-smartbot.png",
+    "team": [
+      {
+        "id": "roster-huang-xuan",
+        "name": "黄铉",
+        "avatar": "/images/business-members-smartbot/01-huangxuan.jpg",
+        "university": "福建理工大学"
+      },
+      {
+        "id": "roster-Dirgerx",
+        "name": "王云重",
+        "avatar": "/images/business-members-exdrink/01-wangyunzhong.jpg",
+        "university": "福州大学"
+      }
+    ]
+  },
+  {
+    "id": "business-timetable",
+    "name": "零一课表",
+    "summary": "课表，本该如此简单。",
+    "demoUrl": "https://www.weiyanglab.cn",
+    "imageUrl": "/images/business-timetable.png",
+    "team": [
+      {
+        "id": "roster-Sparkfengtu",
+        "name": "Spark",
+        "avatar": "/images/pioneers/spark.jpg",
+        "university": "闽江大学"
+      }
+    ]
+  },
+  {
+    "id": "business-physicsos",
+    "name": "physicsOS",
+    "summary": "让物理看得见，让思考有过程！",
+    "demoUrl": "https://physics.dongsiwei.com/",
+    "imageUrl": "/images/business-physicsos.png",
+    "team": [
+      {
+        "id": "roster-122-syf-wcy",
+        "name": "冬思韦",
+        "avatar": "/images/pioneers/dong-siwei-upload.jpg",
+        "university": "六盘水师范学院"
+      }
+    ]
+  },
+  {
+    "id": "business-huoye",
+    "name": "零一活页",
+    "summary": "每一页，都有改写的余地。",
+    "demoUrl": "https://print.01aiedu.com/",
+    "imageUrl": "/images/business-huoye.png",
+    "team": [
+      {
+        "id": "roster-XiaoSiKe",
+        "name": "零一扬",
+        "avatar": "/images/business-members-exdrink/04-lingyiyang.jpg",
+        "university": "福州大学"
+      }
+    ]
+  },
+  {
+    "id": "business-architecture-atlas",
+    "name": "零一·建筑图谱",
+    "summary": "以玩家的方式，探索建筑。",
+    "demoUrl": "https://arch.01aiedu.com/",
+    "imageUrl": "/images/business-architecture-atlas.png",
+    "team": [
+      {
+        "id": "roster-XiaoSiKe",
+        "name": "零一扬",
+        "avatar": "/images/business-members-exdrink/04-lingyiyang.jpg",
+        "university": "福州大学"
+      }
+    ]
+  }
+]

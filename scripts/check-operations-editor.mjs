@@ -409,7 +409,7 @@ try {
   assert.equal(project.ownerId, 'project-user-101');
   assert.equal(project.author, '测试创作团队');
   const sources = page.getByRole('group', { name: '投稿来源' });
-  await sources.getByRole('button', { name: '零一赛事' }).click();
+  await sources.getByRole('button', { name: '玩家计划' }).click();
   await page.getByText('当前没有符合条件的记录。').waitFor();
   await sources.getByRole('button', { name: '自主投稿' }).click();
   const projectCard = page.locator('.op-review-card').filter({ hasText: project.name });

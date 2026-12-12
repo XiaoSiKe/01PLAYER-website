@@ -104,3 +104,22 @@ test('public manifest revalidates immediately across equal-size atomic publishes
   await publish('C');
   assert.equal((await (await fetch(url)).json()).sections.a, 'C');
 });
+
+test('旧版首页栏目改名后仍能修改、保存，并保留原有翻译和未改动的旧链接', () => {
+  const defaults = rowsOf('copy-home');
+  const previous = [
+    { source: '战略、架构与发展', zh: '', hant: '', en: 'Custom label' },
+    { source: '战略、架构与发展（新窗口）', zh: '', hant: '', en: '' },
+    { source: '旧版栏目', zh: '', hant: '', en: 'Archived copy' },
+  ];
+  const next = mergeCatalogDefaults('copy-home', previous, defaults);
+  assert.equal(next.find(row => row.source === '战略发展与Q&A')?.en, 'Custom label');
+  assert.equal(validateRows(next, 'copy-home', defaults, previous), true);
+  assert.equal(next.find(row => row.source === '旧版栏目')?.en, 'Archived copy');
+  const links = rowsOf('siteDestinations');
+  const old = [{id:'earth',title:'旧入口',href:'/earth'}];
+  const merged = mergeCatalogDefaults('siteDestinations', old, links);
+  assert.equal(validateRows(merged, 'siteDestinations', links, old), true);
+  assert.notEqual(validateRows(merged, 'siteDestinations', links), true);
+  assert.notEqual(validateRows([{...old[0],href:'/other'}], 'siteDestinations', links, old), true);
+});

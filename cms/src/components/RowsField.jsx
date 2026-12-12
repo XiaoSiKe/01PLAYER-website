@@ -17,7 +17,11 @@ export function MediaPicker({ onChoose, onClose }) {
     setError(''); setLoading(true);
     fetch('/cms-api/media?'+params,{signal:controller.signal}).then(async response => {
       if (!response.ok) throw Error('素材加载失败，请重新打开素材库。');
-      const data=await response.json(); setItems(data.docs); setMore(data.hasNextPage);
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data?.docs)) throw Error('素材加载失败，请重新打开素材库。');
+      setItems(data.docs);
+      setMore(Boolean(data.hasNextPage));
     }).catch(err=>{ if (!controller.signal.aborted) setError(err.message); })
       .finally(()=>{ if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();

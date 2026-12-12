@@ -68,17 +68,19 @@ const reactionsByProject = indexCollection(reactions => {
   return projects;
 });
 
-const listingFields = ['id', 'name', 'summary', 'art', 'imageUrl', 'bannerUrl', 'author', 'ownerId',
+const listingFields = ['id', 'name', 'summary', 'art', 'imageUrl', 'bannerUrl', 'team', 'author', 'ownerId',
   'eventId', 'externalSource', 'createdAt', 'reviewedAt', 'example'];
 
 export function serializeProject(project, user, db, listing = false) {
   const totals = reactionsByProject(db.reactions).get(project.id);
-  const { createdByStaff, ...publicFields } = project;
+  const { createdByStaff, reviewedBy, reviewNote, ...publicFields } = project;
   return {
     ...(listing ? {
       ...Object.fromEntries(listingFields.map(field => [field, project[field]])),
       recruitment: Boolean(project.recruitment),
-    } : publicFields), ...homePinTag(db, 'projects', project.id),
+    } : publicFields),
+    ...(!listing && user && project.ownerId === user.id && project.status === 'returned' && { reviewNote }),
+    ...homePinTag(db, 'projects', project.id),
     likes: totals?.likes ?? 0,
     saves: totals?.savedBy.size ?? 0,
     liked: Boolean(user && totals?.likedBy.has(user.id)),

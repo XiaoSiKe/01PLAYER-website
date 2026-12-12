@@ -67,10 +67,17 @@ try {
  await page.locator('a.community-card-link[href*="project=campus-agent"]').first().click();
  await page.locator('.detail-hero-media .community-art svg').waitFor();
  await page.goBack();
- const uploadedLink = page.getByRole('link', { name: '四图上传验收', exact: true });
- await uploadedLink.waitFor();
- const cardImage = page.locator('.community-list-card').filter({has: uploadedLink}).locator('.community-list-card-cover img');
- assert.equal(await cardImage.getAttribute('src'), project.bannerUrl);
+ const uploaded = page.getByRole('link', { name: '四图上传验收', exact: true });
+ for (const region of ['优先项目', '全部作品']) {
+   const card = page.getByRole('region', {name:region, exact:true}).locator('.community-list-card').filter({has:uploaded});
+   await card.waitFor();
+   assert.equal(await card.count(), 1);
+   await card.scrollIntoViewIfNeeded();
+   const img = card.locator('.community-list-card-cover img');
+   await page.waitForFunction(el => el.complete && el.naturalWidth > 0, await img.elementHandle());
+   assert.equal(await img.getAttribute('src'), project.bannerUrl);
+ }
+ const uploadedLink = page.getByRole('region',{name:'全部作品'}).getByRole('link',{name:'四图上传验收',exact:true});
  const imagePaths = [project.imageUrl, project.bannerUrl];
  const heldImages = url => imagePaths.includes(url.pathname);
  const { promise: release, resolve: releaseImages } = Promise.withResolvers();

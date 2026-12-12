@@ -23,13 +23,14 @@ function PosterGraphic({ art }) {
 }
 
 export default function ProjectArtwork({ project, large = false, avatar = false, fit = 'cover' }) {
+  const teamLogo = project.team?.length && !project.bannerUrl;
   const imageUrl = avatar ? project.imageUrl : projectCover(project);
   const [failed, setFailed] = useState('');
   const art = ['map','echo','orbit','lens','garden'].includes(project.art) ? project.art : 'grid';
   const showImage = imageUrl && failed !== imageUrl;
-  return <div className={`community-art${showImage ? '' : ' community-art--' + art}${large ? ' community-art--large' : ''}`}>
+  return <div className={`community-art${teamLogo && showImage ? ' community-art--team' : ''}${showImage ? '' : ' community-art--' + art}${large ? ' community-art--large' : ''}`}>
     {showImage
-      ? <ResponsiveImage key={imageUrl} src={imageUrl} alt={`${project.name}${avatar ? '项目头像' : '项目封面'}`} fit={fit} eager={large} fetchPriority={large ? 'high' : 'auto'} referrerPolicy="no-referrer" onError={() => setFailed(imageUrl)} />
+      ? <ResponsiveImage key={imageUrl} src={imageUrl} alt={`${project.name}${avatar ? '项目头像' : '项目封面'}`} fit={teamLogo ? 'contain' : fit} eager={large} fetchPriority={large ? 'high' : 'auto'} referrerPolicy="no-referrer" onError={() => setFailed(imageUrl)} />
       : <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><PosterGraphic art={art} /></svg>}
   </div>;
 }

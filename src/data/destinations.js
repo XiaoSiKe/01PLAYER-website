@@ -33,7 +33,7 @@ const defaultDestinations = [
   },
   {
     "id": "strategy",
-    "title": "战略、架构与发展",
+    "title": "战略发展与Q&A",
     "href": "https://scn96l2kzmbn.feishu.cn/wiki/Pw4FwagW6iPaVqkzyeNc7rRSnub"
   },
   {

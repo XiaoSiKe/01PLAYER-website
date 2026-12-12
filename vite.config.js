@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
   function attach(server) {
     server.middlewares.use(serveSiteContent);
     if (!playerOrigin) {
-      const community = createCommunityApi({ demo: true, staffSecret: previewBridgeKey() });
+      const community = createCommunityApi({ includeBusinessArchive: true, demo: true, staffSecret: previewBridgeKey() });
       server.middlewares.use(community);
       server.httpServer?.once('close', community.close);
     }

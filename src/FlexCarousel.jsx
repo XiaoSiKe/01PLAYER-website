@@ -40,7 +40,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Color, Renderer, Program, Mesh, Triangle, Plane, Texture, RenderTarget } from 'ogl';
 
 import SpecularButton from './SpecularButton';
-import AvatarStack from './components/AvatarStack';
 import { imageSource } from './components/imageSource';
 import ResponsiveImage from './components/ResponsiveImage';
 import './FlexCarousel.css';
@@ -1044,6 +1043,14 @@ const FlexCarousel = ({
             let x = homeX + rel + (fx ? fx.x : 0);
             let scale = shrink * (fx ? fx.scale : 1);
             let alpha = fx ? fx.alpha : 1;
+            // Three square plan marks fit in one row. Fade the outer copy
+            // across the wrap point instead of repeating it at both edges.
+            if (n === 3) {
+              const distance = Math.abs(rel) / (m.loop / 3);
+              const side = easeInOut(clamp01(distance));
+              alpha *= (1 - 0.5 * side) * clamp01((1.5 - distance) * 2);
+              scale *= 1 - 0.24 * side;
+            }
             if (focusAmount > 0) {
               if (i === focus.index && Math.abs(rel) < w) {
                 scale *= 1 + (focusScale - 1) * focusEase;
@@ -1493,13 +1500,11 @@ const FlexCarousel = ({
   const label = current ? current.title || current.alt || `Image ${active + 1}` : '';
   const credit = current?.captionCredit || captionCredit;
 
-  const members = Array.isArray(current?.members) ? current.members : [];
-
   return (
     <div className={`flex-carousel${className ? ` ${className}` : ''}`} style={style} data-revealed={revealed || undefined} data-captions={captions || undefined}>
       {current && (captions || focusOpen) && (
         <header className="flex-carousel__header">
-          {focusOpen && <SpecularButton className="flex-carousel__close" onClick={() => engineRef.current?.closeFocus()} ariaLabel={t("收起品牌标志")}>{t("收起")}</SpecularButton>}
+          {focusOpen && <SpecularButton className="flex-carousel__close" onClick={() => engineRef.current?.closeFocus()} ariaLabel={t("收起计划标志")}>{t("收起")}</SpecularButton>}
           {captions && <>
             <h3 key={active} className="flex-carousel__title">{t(current.title || current.alt)}</h3>
             {current.subtitle && <p className="flex-carousel__subtitle">{t(current.subtitle)}</p>}
@@ -1530,24 +1535,19 @@ const FlexCarousel = ({
       </div>
       {current && (captions || list.length > 1) && (
         <div className="flex-carousel__footer">
-          {captions && members.length > 0 && (
-            <div className="flex-carousel__members">
-              <AvatarStack key={current.id || current.src} items={members} max={4} size="lg" ariaLabel={t("{0}成员{1}", [current.title || current.alt, current.membersExample ? '示例' : ''])} />
-            </div>
-          )}
-          <div className="flex-carousel__actions" role="group" aria-label={t("项目操作")}>
+          <div className="flex-carousel__actions" role="group" aria-label={t("计划操作")}>
             {list.length > 1 && (
-              <SpecularButton size="md" className="flex-carousel__arrow" onClick={() => move(-1)} ariaLabel={t("上一个品牌")}>
+              <SpecularButton size="md" className="flex-carousel__arrow" onClick={() => move(-1)} ariaLabel={t("上一个计划")}>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
               </SpecularButton>
             )}
             {captions && current.href && (
-              <SpecularButton size="md" className="flex-carousel__website" href={current.href} target="_blank" rel="noopener noreferrer" ariaLabel={t("访问{0}项目官网（新窗口）", [current.title || current.alt])}>
-                <span className="flex-carousel__website-label">{t("访问项目官网 ")}<span aria-hidden="true">↗</span></span>
+              <SpecularButton size="md" className="flex-carousel__website" href={current.href} ariaLabel={t("了解计划详情")}>
+                <span className="flex-carousel__website-label">{t("了解计划详情 ")}<span aria-hidden="true">↗</span></span>
               </SpecularButton>
             )}
             {list.length > 1 && (
-              <SpecularButton size="md" className="flex-carousel__arrow" onClick={() => move(1)} ariaLabel={t("下一个品牌")}>
+              <SpecularButton size="md" className="flex-carousel__arrow" onClick={() => move(1)} ariaLabel={t("下一个计划")}>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
               </SpecularButton>
             )}
