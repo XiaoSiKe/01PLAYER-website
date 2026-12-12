@@ -198,9 +198,15 @@ try {
     await project.waitForFunction(() => document.body.dataset.arrived === 'yes');
     assert.ok(await project.evaluate(() => scrollY > 0));
     assert.equal(await recruitment.getAttribute('aria-current'), 'location');
-    await project.keyboard.press('Home');
+    await recruitment.press('Home');
     await project.waitForFunction(() => scrollY === 0);
     await project.waitForFunction(() => document.querySelector('.detail-section-links [aria-current]')?.hash === '#project-overview');
+    const overview = nav.getByRole('link', {name:'项目介绍', exact:true});
+    assert.ok(await overview.evaluate(link => document.activeElement === link));
+    await overview.press('End');
+    await project.waitForFunction(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2);
+    await project.waitForFunction(() => document.querySelector('.detail-section-links [aria-current]')?.hash === '#project-recruitment');
+    assert.ok(await recruitment.evaluate(link => document.activeElement === link));
     await project.close();
   }
   assert.deepEqual(errors,[]);

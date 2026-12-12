@@ -109,7 +109,17 @@ export function DetailSections({ label, sections, children }) {
     const anchor = event.target.closest('a[href^="#"]');
     if (anchor) select(anchor.getAttribute('href').slice(1));
   }}>
-    <div className="detail-section-links">
+    <div className="detail-section-links" onKeyDown={event => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.key !== 'Home' && event.key !== 'End') return;
+      // The horizontal link strip can consume the browser's native scroll key.
+      // Keep focus and document position together when jumping to either end.
+      event.preventDefault();
+      const first = event.key === 'Home';
+      const links = event.currentTarget;
+      (first ? links.firstElementChild : links.lastElementChild)?.focus({ preventScroll: true });
+      window.scrollTo({ top: first ? 0 : document.documentElement.scrollHeight });
+    }}>
       {sections.map(section => <a key={section.id} href={`#${section.id}`}
         aria-current={current === section.id ? 'location' : undefined}>{section.label}</a>)}
     </div>
