@@ -177,6 +177,19 @@ try {
     await project.waitForTimeout(650);assert.equal(await recruitment.getAttribute('aria-current'),'location');
     await nav.getByRole('link',{name:'项目介绍',exact:true}).click();
     await project.waitForTimeout(650);assert.equal(await nav.getByRole('link',{name:'项目介绍',exact:true}).getAttribute('aria-current'),'location');
+    // Simulate a browser that has accepted the click but has not started moving yet.
+    // Keep the real navigation checks above, including the immediate aria-current assertion.
+    await project.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
+    await recruitment.evaluate(link => {
+      link.addEventListener('click', event => event.preventDefault(), { once: true });
+      link.click();
+    });
+    await project.waitForTimeout(300);
+    assert.equal(await project.evaluate(() => scrollY), 0);
+    assert.equal(await recruitment.getAttribute('aria-current'), 'location', '滚动首帧延迟时应保持目标高亮');
+    await project.evaluate(() => document.getElementById('project-recruitment').scrollIntoView({behavior:'instant'}));
+    await project.keyboard.press('Home');
+    await project.waitForFunction(() => scrollY === 0 && document.querySelector('.detail-section-links [aria-current]')?.hash === '#project-overview');
     await project.close();
   }
   assert.deepEqual(errors,[]);
